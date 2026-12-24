@@ -152,9 +152,12 @@ AC-9, AC-10, AC-11, AC-12, AC-13, AC-14, AC-15, AC-16, AC-17, AC-18.
 
 ## Phase 3: Time tracking and timesheets
 
-**Status:** IN PROGRESS — Acceptance → Implement → Independent Verify chain
-launched on `factory/phase-3-timesheets` (detailed tasks P3-T1–P3-T8 in
-`TASKS.md`).
+**Status:** COMPLETE — Independent Verifier round-2 PASS at `60eaaf0` on
+`factory/phase-3-timesheets` (`.pipeline/verify-60eaaf0.md`; AC-19..AC-23 +
+regression AC-1..AC-18, AC-33, AC-34, AC-35 met; 0 gaps; 1 verify ⇄ fix round
+used of 3). Round 1 at `95afc56` failed on sub-minute clock-out validation and
+overnight entry UI handling; both resolved via RYA-41 → RYA-42 → RYA-43.
+Detailed tasks P3-T1–P3-T5 in `TASKS.md`.
 
 **Branch:** `factory/phase-3-timesheets` (from verified Phase 2 HEAD)
 
@@ -218,6 +221,10 @@ AC-19, AC-20, AC-21, AC-22, AC-23.
   variance display on a scheduled vs unscheduled entry.
 
 ## Phase 4: Australia payroll-ready payroll
+
+**Status:** IN PROGRESS — Acceptance → Implement → Independent Verify chain
+launched on `factory/phase-4-payroll` (detailed tasks P4-T1–P4-T5 in
+`TASKS.md`).
 
 **Branch:** `factory/phase-4-payroll` (from verified Phase 3 HEAD)
 

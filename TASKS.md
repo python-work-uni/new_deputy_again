@@ -2,10 +2,10 @@
 
 ## Current phase
 
-**Phase 3 — Time tracking and timesheets**
-(planned 2026-12-25 after Phase 2 verified PASS; executing on phase branch
-`factory/phase-3-timesheets` from Phase 2 branch HEAD on
-`factory/phase-2-rostering`).
+**Phase 4 — Australia payroll-ready payroll**
+(planned 2026-12-25 after Phase 3 verified PASS; executing on phase branch
+`factory/phase-4-payroll` from Phase 3 branch HEAD on
+`factory/phase-3-timesheets`).
 
 **Phase 1 status:** VERIFIED PASS at commit `cdf4251` on
 `factory/phase-1-foundation` (Independent Verifier report
@@ -24,11 +24,21 @@ Advisories (non-blocking): assigned-shift UI Duplicate button surfaces AC-11
 overlap for same-slot copies (open shifts duplicate; API overrides supported);
 manual taste review remains manual.
 
-Execution chain for Phase 3 (Paperclip sub-issues): Acceptance Engineer →
+**Phase 3 status:** VERIFIED PASS at commit `60eaaf0` on
+`factory/phase-3-timesheets` (Independent Verifier round-2 report
+`.pipeline/verify-60eaaf0.md`; RYA-38 → RYA-39 → RYA-40 FAIL → RYA-41
+acceptance correction → RYA-42 fix round 1 → RYA-43 PASS). Covers AC-19..AC-23
+plus Phase 1/2 regression; 0 open findings, 0 gaps. 1 verify ⇄ fix round used
+of the 3-round cap. Round-1 findings resolved: forced-60s/min-1 sub-minute
+clock-out bypass removed (payable = duration − breaks, consistent variance) and
+explicit `End date` controls added to edit/manual-entry dialogs for overnight
+entries. Non-blocking advisories: manual subjective taste review remains manual.
+
+Execution chain for Phase 4 (Paperclip sub-issues): Acceptance Engineer →
 Implementer (blocked by Acceptance) → Independent Verifier (blocked by
 Implementer). Local-only; no push, merge or PR without explicit Board approval.
 
-Phase 3 is detailed below (P3-T1–P3-T8). Later phases are described only in
+Phase 4 is detailed below (P4-T1–P4-T5). Later Phase 5 is described only in
 `ROADMAP.md` and will be detailed here after the previous phase receives an
 independent verified `PASS`. Tasks are marked complete only from verified PASS
 evidence, never from an implementer report alone.
@@ -68,7 +78,244 @@ and `Q-010` in `ANSWERS.md`):
   `maya@kestrel.test` and eight seeded employee accounts, all password
   `demo1234` documented in `README.md`.
 
-## Phase 3 tasks (planned 2026-12-25)
+## Phase 4 tasks (planned 2026-12-25)
+
+Phase 4 builds on verified Phase 3 (`timesheet_entries` approved/pending/
+rejected states with nullable `pay_run_id` lock hook, `/payroll` placeholder
+route, desktop/mobile shell, notification store, Phase 1 staff pay rates and
+RBAC, `src/lib/rostering.ts` timezone helpers and business settings). All
+Phase 4 work stays local on `factory/phase-4-payroll`. Money is stored,
+computed and returned as integer AUD cents and durations as integer minutes;
+no floating-point money is persisted. Payroll calculations are deterministic
+pure functions in `src/lib/payroll.ts` (no DB/React imports) using the
+business timezone from settings (`Australia/Sydney` default). PAYG and
+superannuation are explicitly **estimates only** — label them in the UI and
+exclude STP/ATO lodgement and bank payments. Keep Phase 1–3 tests, acceptance
+contracts and timesheet approval/reopen semantics intact.
+
+### P4-T1 Migration 004, payroll schema/seed and pure calculation engine
+
+- **Scope:** add additive migration `004_phase4_payroll` (keep Phase 3 schema/
+  tests intact):
+  - `payroll_settings`: single-row config with integer units — super rate
+    (basis points; default 12%), daily overtime threshold minutes (default
+    480), overtime multiplier (basis points; default 1.5×), weekday/Saturday/
+    Sunday/public-holiday penalty multipliers (defaults 1.0/1.25/1.5/2.5×),
+    timestamps. Seed deterministic defaults; validation bounds in contract.
+  - `public_holidays`: id, date (`YYYY-MM-DD`, unique), name non-empty,
+    created_at/updated_at; seed deterministic Australian (NSW) public holidays;
+    no random seed IDs.
+  - `tax_brackets`: seeded 2025–26 resident brackets (nil to $18,200; 16% over
+    $18,200; $4,288 + 30% over $45,000; $31,288 + 37% over $135,000; $51,638 +
+    45% over $190,000) plus 2% Medicare levy, stored as integer cents
+    thresholds/rate basis points; surfaced read-only in payroll settings/PAYG
+    UI and used by the estimator.
+  - `pay_runs`: id, date range start/end, status `draft|finalised`, nullable
+    unique sequential `run_number` (assigned on finalise), created_by/at,
+    updated_at, finalised_by/at, frozen settings/totals snapshot columns,
+    period-day count; draft rows never linked to timesheets until finalise.
+  - `pay_run_adjustments`: id, pay_run_id (FK), employee_id (FK users), type
+    `allowance|deduction`, label non-empty, amount_cents positive integer,
+    created_by/at, updated_at.
+  - `payslips`: id, pay_run_id, employee_id, pay_period_start/end, run_number,
+    ordinary/overtime minutes, hourly rate cents, ordinary/overtime/allowance
+    earnings, deductions, gross/taxable gross, super, PAYG estimate, net (all
+    integer cents), created_at; unique `(pay_run_id, employee_id)`.
+  - `payslip_lines`: id, payslip_id, ordered line/date/day-type/minutes/rate/
+    multiplier/amount_cents/description snapshot rows (ordinary, overtime,
+    penalty/day split lines, super/PAYG/deduction reference lines as pinned in
+    contract).
+  - Link `timesheet_entries.pay_run_id` (already added in 003) to `pay_runs`
+    for finalise locking; indexes for pay_run, employee, date range and
+    finalised inclusion.
+- **Pure calculation module (`src/lib/payroll.ts`):** implement AC-24/25/26
+  rules exactly:
+  - allocate each approved entry's payable time (duration − unpaid break)
+    sequentially from its local start across local midnights into per-day
+    segments in `Australia/Sydney`, DST-aware; day type priority public
+    holiday > Saturday > Sunday > weekday; daily ordinary minutes =
+    min(day minutes, threshold) and overtime = remainder (aggregation per
+    employee/local day as pinned in the Phase 4 acceptance contract; never
+    split break/segment minutes inconsistently);
+  - ordinary pay = rounded(ordinaryMinutes / 60 × hourlyRate × dayMultiplier),
+    overtime pay = rounded(overtimeMinutes / 60 × hourlyRate ×
+    overtimeMultiplier × dayMultiplier) in cents; deterministic cent rounding
+    documented/tested with no float leakage into persisted values;
+  - allowances add to gross/taxable gross; deductions subtract post-tax from
+    net only; superannuation = rounded(super rate × ordinary-time earnings
+    excluding overtime and allowances); PAYG estimate = annualise taxable
+    gross by periodDays (taxableGross × 365 / periodDays), apply seeded
+    brackets + 2% Medicare levy, de-annualise by periodDays / 365, round to
+    cents; net = taxableGross − PAYG estimate − deductions; totals across
+    employees;
+  - golden-vector unit tests for weekday, Saturday, Sunday, public holiday,
+    weekday overtime, weekend overtime, overnight split, multiple entries per
+    day/employee, allowances/deductions, super base exclusion, PAYG
+    annualise/de-annualise, cent rounding and DST-boundary periods.
+- **Acceptance criteria:** AC-24, AC-25, AC-26 (groundwork), AC-33.
+- **Automated validation:** `npm test` (new golden vectors for AC-25/AC-26,
+  settings/tax/holiday seed checks, migration idempotence, existing Phase 1–3
+  tests); `npm run db:reset`; `npm run gate`.
+- **Manual validation:** `npm run db:reset` clean on existing Phase 3 DB and
+  fresh DB; no DB files tracked.
+- **Dependencies or blockers:** verified Phase 3 HEAD (`60eaaf0`).
+- **Rollback:** revert P4-T1 commits; migrations additive and `db:reset`
+  restores baseline.
+
+### P4-T2 Payroll settings, tax/PAYG display and public holiday management APIs + UI
+
+- **Scope:** manager-owned payroll configuration APIs with Phase 1–3 auth/
+  validation/error conventions (exact paths pinned in the Phase 4 acceptance
+  contract):
+  - read/update payroll settings: superannuation rate, daily overtime
+    threshold hours, overtime multiplier and weekday/Saturday/Sunday/public
+    holiday penalty multipliers, integer/range validation, all-or-nothing
+    `400` JSON errors, manager-only mutations (`403` employees), authenticated
+    reads, no floats; invalid payloads make no partial writes; audit/update
+    timestamps;
+  - public holidays CRUD: list (auth), manager create/edit/delete; date
+    `YYYY-MM-DD` and name non-empty validation; duplicate date `409`;
+    unknown `404`; employee mutations `403`; deleting/editing only affects
+    future draft recalculation and never mutates finalised payslip snapshots;
+  - display seeded PAYG estimator brackets, Medicare levy and a clear
+    "estimate only — not statutory payroll/STP" disclaimer.
+- **UI:** manager `/payroll` configuration area (tabs/sections per contract)
+  with labelled settings inputs, Save action, validation/error `role="alert"`,
+  public holiday list with Add/Edit/Remove dialogs/rows, seeded NSW holidays
+  shown, PAYG rules/estimate-only disclaimer visible; responsive desktop
+  1280px and mobile 390px with no horizontal overflow, accessible labels/
+  focus/Escape/backdrop.
+- **Acceptance criteria:** AC-24, AC-33, AC-35.
+- **Automated validation:** `npm test` (validation, uniqueness, RBAC, no
+  partial writes, finalised snapshot isolation); `npm run test:e2e` (manager
+  edits settings/holidays, reload persists, employee forbidden, mobile/
+  desktop no overflow); `npm run gate`.
+- **Manual validation:** settings/holidays visual review desktop + 390px;
+  confirm finalised payslip arithmetic unaffected by later settings/holiday
+  edits.
+- **Dependencies or blockers:** P4-T1.
+- **Rollback:** revert P4-T2 commits; `/payroll` configuration reverts to
+  placeholder while seeded settings/holidays remain inert.
+
+### P4-T3 Pay-run draft builder, preview, adjustments and manager history UI/APIs
+
+- **Scope:** manager-only pay-run APIs (employee callers `403`; unauthenticated
+  `401`):
+  - list pay runs (draft/finalised) and get pay-run detail with frozen/live
+    preview; create draft for a date range (default/selected Mon–Sun local
+    week), rejecting invalid/reversed/over-24h-style ranges `400`;
+  - draft preview includes all **approved** timesheet entries whose local
+    `work_date` falls in the range and whose `pay_run_id` is NULL (not already
+    included in a finalised run), grouped per employee with per-day/penalty
+    ordinary/overtime line breakdown, hourly rate, adjustments, super, PAYG
+    estimate, gross, deductions, net and run totals; draft preview never
+    mutates timesheets or locks entries;
+  - add/edit/delete per-employee adjustment lines (allowance/deduction, label
+    and positive integer amount cents, employee must have included approved
+    entries or valid employee per contract; validation `400`, unknown `404`);
+    recalculate preview after adjustments/settings/holiday changes;
+  - delete draft only (cascades its adjustments; never touches timesheets);
+    finalised runs reject edits/deletes/recalculation with `409` JSON and no
+    state change; draft creation/history must not duplicate finalised runs
+    and must exclude already-included timesheets when re-running a period.
+  - all multi-row writes transactional; deterministic totals ordering.
+- **UI:** manager `/payroll` pay-run builder/history: date range inputs,
+  Create draft, grouped per-employee preview cards/tables with ordinary/
+  overtime/penalty lines, hours, rate, adjustments add/remove, recalculate,
+  delete draft, draft/finalised status and run number in history, empty/
+  error states; variance/estimate labels clear; responsive 1280px/390px no
+  overflow; accessible dialogs/labels/focus/alert.
+- **Acceptance criteria:** AC-25, AC-26, AC-27, AC-33, AC-35.
+- **Automated validation:** `npm test` (preview inclusion/exclusion,
+  adjustments math/validation, draft-only delete, recalc, RBAC, duplicates);
+  `npm run test:e2e` (create draft, preview spot-check ordinary/overtime/
+  penalty/super/PAYG/net, add allowance/deduction and recalc, delete draft,
+  employee denied, mobile/desktop no overflow); `npm run gate`.
+- **Manual validation:** compare a seeded-week preview against manual SPEC
+  formula arithmetic; desktop + 390px builder/history visual review.
+- **Dependencies or blockers:** P4-T1, P4-T2.
+- **Rollback:** revert P4-T3 commits; drafts/adjustments become inert and
+  `/payroll` reverts to completed config/history placeholder.
+
+### P4-T4 Finalise/immutability, timesheet locking, payslips, CSV export and notifications
+
+- **Scope:** finalisation and employee-facing outputs (manager mutation/
+  export only; own payslip only for employees):
+  - `finalise` pay run atomically inside a transaction: validate draft,
+    recompute/snapshot from current approved unlinked entries + settings +
+    public holidays + adjustments, assign next sequential unique run number,
+    freeze payslips/payslip lines/totals/settings snapshot, set
+    `timesheet_entries.pay_run_id` for included entries, mark finalised,
+    store finalised_by/at; idempotent against double submission/races (only
+    one finalise succeeds; second `409` and never duplicates run number/
+    payslips/links); any validation/conflict rolls back all-or-nothing;
+  - finalised immutability: reject edit/delete/adjust/recalculate/finalise
+    again `409`; re-running the same/overlapping period excludes already
+    included timesheets and does not duplicate payslips; settings/holiday
+    changes never alter frozen snapshots; duplicate-period protection per
+    contract;
+  - timesheet lock integration: approved entry linked to a finalised pay run
+    cannot be reopened/edited/deleted (manager reopen returns `409` JSON; no
+    state change); existing Phase 3 non-finalised reopen semantics remain;
+  - payslip APIs: list/detail for own employee only, manager all; payslip
+    view exposes pay period, hours, hourly rate, line/penalty breakdown,
+    allowances, deductions, gross, super, PAYG estimate (labelled estimate),
+    net; cross-user access `403`/`404` with no data leak; unauthenticated
+    `401`; manager payslip detail for any employee; employee never sees
+    another employee's data;
+  - manager CSV export of a finalised pay run with stable columns: employee,
+    email, period start, period end, ordinary hours, overtime hours, ordinary
+    pay, overtime pay, allowances, deductions, gross, super, payg, net; exact
+    2-decimal AUD values from frozen cents, proper CSV escaping, auth/role
+    enforced (`403` employees for run export; unknown `404`); export headers
+    and deterministic row order;
+  - issuance notification per included employee on finalise (type pinned in
+    contract e.g. `payslip_issued`, own-only, related pay run/payslip), visible
+    in notification bell/list;
+  - payslip UI for employees and managers, printing-friendly/responsive
+    390px/1280px no overflow; payslip list/detail reachable from `/payroll`
+    and/or account for employee per contract.
+- **Acceptance criteria:** AC-26, AC-27, AC-28, AC-18 (notification),
+  AC-33, AC-35.
+- **Automated validation:** `npm test` (atomic finalise/double-submit,
+  sequential run number, snapshot immutability, lock/ reopen `409`,
+  re-run exclusion, payslip own-only RBAC, CSV value/cents formatting,
+  notifications); `npm run test:e2e` (draft → finalise, locked timesheet
+  reopen denied, immutability after settings edits, duplicate-period
+  protection, manager/employee payslip access, CSV download contents,
+  notifications, mobile/desktop no overflow); `npm run gate`.
+- **Manual validation:** review a finalised payslip against manual SPEC
+  arithmetic; open exported CSV and verify headers/2-decimal values; check
+  payslip layout handset/desktop; confirm employee sees only own payslips.
+- **Dependencies or blockers:** P4-T1–P4-T3.
+- **Rollback:** revert P4-T4 commits; existing drafts remain, but no
+  finalised outputs or links are created.
+
+### P4-T5 Phase 4 authorization, offline-write, regression, docs and gate hardening
+
+- **Scope:** consolidate/extend unit + E2E coverage for AC-24..AC-28 (desktop
+  + 390px); explicit auth/RBAC/own-resource tests on every new payroll route/
+  page/export; verify offline payroll/pay-run write attempts fail cleanly and
+  no offline mutation queue/cache is introduced (Phase 5 adds offline read
+  caching); verify all Phase 1–3 tests/contracts unchanged and green; update
+  `README.md` (payroll settings/holidays, draft pay run, adjustments,
+  finalise/lock, payslips, CSV, estimate-only disclaimer, demo accounts) and
+  `AGENTS.md` if commands change; `git diff --check`; no secrets/generated
+  DBs/`.pipeline`/taste files tracked.
+- **Acceptance criteria:** AC-24, AC-25, AC-26, AC-27, AC-28 + regression
+  AC-1..AC-23, AC-33, AC-34, AC-35.
+- **Automated validation:** `npm run db:reset`; `npm run gate`; `npm run
+  test:e2e`; `git diff --check`; `git status --short`.
+- **Manual validation:** end-to-end manager + employee walkthrough from fresh
+  `db:reset`: approve a timesheet week, configure payroll/holidays, create
+  draft, add allowance/deduction, recalc, finalise, verify immutable/locked
+  timesheet, view payslip, download CSV, employee views only own payslip and
+  notification; desktop + 390px visual/taste check; no horizontal overflow.
+- **Dependencies or blockers:** P4-T1–P4-T4.
+- **Rollback:** revert specific task commits; final Phase 4 rollback is
+  reverting all `factory/phase-4-payroll` commits locally.
+
+## Phase 3 tasks (completed — verified PASS at 60eaaf0)
 
 Phase 3 builds on verified Phase 2 (`src/lib/rostering.ts` time helpers,
 `schedule-store.ts` published shifts, Phase 1/2 auth guards, notification
@@ -1650,3 +1897,28 @@ of brittle automated assertions:
   button surfaces AC-11 same-slot overlap (open shifts duplicate; API overrides
   supported) — consider pre-populated add-shift UX; manual subjective taste
   review remains manual.
+
+### Phase 3 — Time tracking and timesheets (VERIFIED PASS)
+
+- **Verified commit:** `60eaaf0d0dce6718e431341d550450911b402267` on
+  `factory/phase-3-timesheets` (implementation `95afc56`, acceptance
+  correction `faae7ee`, fix round 1 `2c052d8` → `60eaaf0`).
+- **Independent Verifier evidence:** `.pipeline/verify-60eaaf0.md` (round 2) —
+  Verdict `PASS`, 0 blocking gaps, 0 open findings, 6 advisories. Round 1 at
+  `95afc56` was `FAIL` with 2 gaps (`.pipeline/verify-95afc56.md`): sub-minute
+  clock-out bypassed payable > 0 validation via a forced 60s/min-1 patch, and
+  overnight entries could not be edited/created via the UI dialogs; both fixed
+  and verified resolved. Commands passed: `npm run db:reset`, `npm run gate`
+  (26/26 unit tests, 48-route build), `npm run test:e2e` (93/93 Chromium),
+  `git diff --check`.
+- **ACs verified:** AC-19, AC-20, AC-21, AC-22, AC-23 + regression AC-1..AC-18,
+  AC-33, AC-34, AC-35 new-screen quality.
+- **Tasks complete:** P3-T1, P3-T2, P3-T3, P3-T4, P3-T5 (verified through
+  RYA-38 → RYA-39 → RYA-40 → RYA-41 → RYA-42 → RYA-43).
+- **Verify ⇄ fix rounds used:** 1 of max 3 (round 1 failed; round 2 passed).
+- **Non-blocking advisories carried forward:** ClockCard clock-skew cosmetic
+  local display; live elapsed/break ticking remains action/reload-driven;
+  empty-body clock-out JSON parsing contract; Phase 2 legacy null-timing
+  entries not timing-PATCHable; active clock session with shift deletion
+  `ON DELETE SET NULL` worth revisiting with Phase 4 locks; single-process
+  clock-out race guard noted; manual subjective taste review remains manual.
