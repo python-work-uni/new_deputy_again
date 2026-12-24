@@ -315,6 +315,540 @@ contracts and timesheet approval/reopen semantics intact.
 - **Rollback:** revert specific task commits; final Phase 4 rollback is
   reverting all `factory/phase-4-payroll` commits locally.
 
+## Phase 4 acceptance contract (adopted at /acceptance, 2026-12-25)
+
+These are the exact test-harness interfaces the Phase 4 red acceptance tests in
+`tests/acceptance/` and `e2e/` address. They are derived from `SPEC.md`
+AC-24..AC-28 (plus AC-3/AC-18/AC-33/AC-35 and Phase 1–3 regression) and
+P4-T1..P4-T5; the Implementer must wire the app to them without changing product
+scope. All dates are local `Australia/Sydney` calendar dates `YYYY-MM-DD`; API
+timestamps are UTC ISO-8601 strings (`...Z`). Money is stored, computed and
+returned as integer AUD cents; durations/thresholds are integer minutes; rates
+and multipliers are stored as integer basis points (`10000` bps = `1.0`). All
+API errors use the Phase 1 consistent `{ "error": string }` JSON shape with
+`400/401/403/404/409` and never leak stacks/hashes/tokens/passwords. Unknown
+fields in mutation bodies are rejected `400` (consistent with
+`rejectUnknownKeys`); malformed JSON `400`; malformed path ids `400`; unknown
+numeric path ids `404`. PAYG and superannuation are **estimates only** and the
+UI/API must label them as such.
+
+### Schema (migration `004_phase4_payroll`)
+
+`npm run db:reset` on an empty or existing Phase 1/2/3 DB must apply
+`004_phase4_payroll` (row in `migrations`) additively without breaking the
+Phase 1–3 tables/seed/tests, and repeated `db:reset` must stay deterministic.
+New tables/columns (snake_case; extra columns/indexes allowed; required columns
+and seeded values below are pinned):
+
+- `payroll_settings`: single-row config (`id INTEGER PRIMARY KEY CHECK (id = 1)`)
+  columns `id, super_rate_bps, overtime_threshold_minutes, overtime_multiplier_bps,
+  weekday_multiplier_bps, saturday_multiplier_bps, sunday_multiplier_bps,
+  public_holiday_multiplier_bps, medicare_levy_bps, updated_at`. Seeded row
+  (`id = 1`): `super_rate_bps = 1200`, `overtime_threshold_minutes = 480`,
+  `overtime_multiplier_bps = 15000`, `weekday_multiplier_bps = 10000`,
+  `saturday_multiplier_bps = 12500`, `sunday_multiplier_bps = 15000`,
+  `public_holiday_multiplier_bps = 25000`, `medicare_levy_bps = 200`.
+- `public_holidays`: `id, date` (`YYYY-MM-DD`, UNIQUE), `name` (non-empty),
+  `created_at, updated_at`. Seed deterministic Australian (NSW) public holidays
+  for 2026 at minimum, with no random IDs: `2026-01-01` New Year's Day,
+  `2026-01-26` Australia Day, `2026-04-03` Good Friday, `2026-04-04` Easter
+  Saturday, `2026-04-05` Easter Sunday, `2026-04-06` Easter Monday, `2026-04-25`
+  Anzac Day, `2026-06-08` King's Birthday, `2026-10-05` Labour Day,
+  `2026-12-25` Christmas Day, `2026-12-26` Boxing Day. Additional years/rows are
+  allowed.
+- `tax_brackets`: `id, tax_year, lower_bound_cents, upper_bound_cents` (nullable
+  for top bracket), `base_tax_cents, rate_bps, created_at, updated_at`. Seed
+  deterministic `tax_year = '2025-26'` resident brackets (5 rows):
+  `(0, 1820000, 0, 0)`, `(1820000, 4500000, 0, 1600)`,
+  `(4500000, 13500000, 428800, 3000)`, `(13500000, 19000000, 3128800, 3700)`,
+  `(19000000, NULL, 5163800, 4500)`. Medicare levy is `2%` /
+  `medicare_levy_bps = 200` seeded on `payroll_settings`.
+- `pay_runs`: `id, period_start, period_end, status` (`draft|finalised`,
+  default `'draft'`), nullable UNIQUE `run_number`, `period_days`,
+  `created_by, created_at, updated_at, finalised_by` (nullable), `finalised_at`
+  (nullable), `settings_snapshot` (nullable TEXT JSON), `totals_snapshot`
+  (nullable TEXT JSON). Draft rows have `run_number/finalised_by/finalised_at/
+  *_snapshot = NULL`.
+- `pay_run_adjustments`: `id, pay_run_id` (FK `pay_runs` ON DELETE CASCADE),
+  `employee_id` (FK `users`), `type` (`allowance|deduction`), `label` (non-empty),
+  `amount_cents` (positive integer CHECK > 0), `created_by, created_at,
+  updated_at`.
+- `payslips`: `id, pay_run_id, employee_id, pay_period_start, pay_period_end,
+  run_number, ordinary_minutes, overtime_minutes, hourly_rate_cents,
+  ordinary_pay_cents, overtime_pay_cents, allowances_cents, deductions_cents,
+  gross_cents, taxable_gross_cents, super_cents, payg_cents, net_cents,
+  created_at`; UNIQUE `(pay_run_id, employee_id)`.
+- `payslip_lines`: `id, payslip_id` (FK `payslips` ON DELETE CASCADE),
+  `line_order, line_type` (`ordinary|overtime|allowance|deduction|super|payg`),
+  nullable `work_date, day_type, minutes, hourly_rate_cents,
+  day_multiplier_bps, overtime_multiplier_bps`, `amount_cents` (integer),
+  `description` (non-empty). Frozen snapshot rows for each payslip.
+- `timesheet_entries.pay_run_id` (already added in `003_phase3_timesheets`)
+  remains nullable and is the lock link to `pay_runs`; do **not** add an
+  enforcing FK/table rebuild that breaks existing Phase 2 minimal inserts or
+  Phase 3 acceptance fixtures that directly seed arbitrary `pay_run_id` values.
+  Indexes for `timesheet_entries(pay_run_id)`, `pay_runs(status, period_start,
+  period_end)` and `payslips(employee_id)` are expected.
+- `db:reset` on an existing Phase 3 DB and on a fresh DB must succeed; no DB
+  files are tracked.
+
+### Pure calculation module (`src/lib/payroll.ts`, P4-T1)
+
+`src/lib/payroll.ts` must exist and export these pure functions/values (no DB/
+React imports; may import pure helpers from `./rostering`), exercised by
+`tests/acceptance/ac-24-to-28-domain.test.mjs`:
+
+- **Constants** —
+  `DEFAULT_PAYROLL_SETTINGS` = `{ superRateBps: 1200, overtimeThresholdMinutes:
+  480, overtimeMultiplierBps: 15000, weekdayMultiplierBps: 10000,
+  saturdayMultiplierBps: 12500, sundayMultiplierBps: 15000,
+  publicHolidayMultiplierBps: 25000, medicareLevyBps: 200 }`.
+  `DEFAULT_TAX_BRACKETS` = five entries with `{ taxYear: "2025-26",
+  lowerBoundCents, upperBoundCents, baseTaxCents, rateBps }` matching the seeded
+  rows `(0,1820000,0,0)`, `(1820000,4500000,0,1600)`,
+  `(4500000,13500000,428800,3000)`, `(13500000,19000000,3128800,3700)`,
+  `(19000000,null,5163800,4500)`.
+- **Rounding** — `roundHalfUpRatio(numerator: number, denominator: number):
+  number` for non-negative integers: returns `floor((2 * numerator + denominator)
+  / (2 * denominator))` (exact half-up on rational values; no floating point
+  persistence). All money component rounding uses this rule.
+- **Period days** — `getPeriodDays(startDate: string, endDate: string): number`
+  returns inclusive calendar days (`end - start + 1` in UTC date arithmetic), or
+  `0` when `endDate < startDate`; DST-independent.
+- **Day type** — `classifyDayType(date: string, publicHolidays: string[] = []):
+  "public_holiday" | "saturday" | "sunday" | "weekday"` with priority configured
+  public holiday date > Saturday > Sunday > weekday. Weekday is derived from the
+  calendar date (not UTC instant) in `Australia/Sydney`.
+- **Segment allocation** — `allocateEntrySegments({ startedAt, endedAt,
+  breakMinutes = 0, timezone = "Australia/Sydney", publicHolidays = [] }):
+  Array<{ workDate: string, dayType, minutes: number }>`. Computes
+  `payableMinutes = floor((endedAt - startedAt) / 60000) - breakMinutes`; when
+  `payableMinutes <= 0` returns `[]`. Break is deducted before allocation and
+  payable time is allocated sequentially forward from `startedAt` across local
+  midnight boundaries in `timezone` (DST-aware real elapsed minutes, so a shift
+  spanning a DST transition uses actual elapsed time; the local day length may
+  be 23/25 hours). Only segments with `minutes > 0` are returned, ordered
+  chronologically, adjacent segments on the same local date merged; `dayType`
+  via `classifyDayType(workDate, publicHolidays)`.
+- **PAYG estimate** — `calculatePaygEstimate({ taxableGrossCents, periodDays,
+  taxBrackets = DEFAULT_TAX_BRACKETS, medicareLevyBps = 200 })` returns
+  `{ annualisedTaxableCents, annualTaxCents, medicareLevyCents,
+  annualPaygCents, paygCents }` (all integer cents). Exact rational arithmetic:
+  annualised taxable = `taxableGrossCents × 365 / periodDays`; select the
+  highest bracket whose `lowerBoundCents <= annualisedTaxable`; annual tax =
+  `baseTaxCents + rateBps/10000 × max(0, annualisedTaxable - lowerBoundCents)`;
+  Medicare levy = `medicareLevyBps/10000 × annualisedTaxable`; annual PAYG =
+  annual tax + Medicare levy; de-annualise `× periodDays / 365` and round
+  half-up to cents for `paygCents`. Returned display fields:
+  `annualisedTaxableCents` = rounded annualised taxable;
+  `annualTaxCents`/`medicareLevyCents` = half-up rounded components;
+  `annualPaygCents = annualTaxCents + medicareLevyCents`. Only the final
+  `paygCents` rounding is used for payroll math.
+- **Payslip calculation** — `calculatePayslip({ hourlyRateCents, periodStart,
+  periodEnd, entries, adjustments = [], settings = {}, publicHolidays = [],
+  taxBrackets = DEFAULT_TAX_BRACKETS, timezone = "Australia/Sydney" })` where
+  `entries` is `Array<{ id?: number, startedAt, endedAt, breakMinutes?: number
+  }>`, `adjustments` is `Array<{ type: "allowance"|"deduction", label,
+  amountCents: number }>`, and `settings` is a partial `PayrollSettings` merged
+  over `DEFAULT_PAYROLL_SETTINGS`. Returns `{ periodStart, periodEnd, periodDays,
+  hourlyRateCents, ordinaryMinutes, overtimeMinutes, ordinaryPayCents,
+  overtimePayCents, allowancesCents, deductionsCents, grossCents,
+  taxableGrossCents, superCents, paygCents, netCents, days }` where `days` is
+  `Array<{ workDate, dayType, minutes, ordinaryMinutes, overtimeMinutes,
+  ordinaryPayCents, overtimePayCents }>` sorted by `workDate` ascending.
+  Exact rules:
+  - allocate every entry with `allocateEntrySegments` (same settings/timezone/
+    publicHolidays) and **aggregate minutes per local `workDate` across all
+    entries for the employee** before splitting ordinary/overtime;
+  - per local day: `ordinaryMinutes = min(dayMinutes, overtimeThresholdMinutes)`,
+    `overtimeMinutes = dayMinutes - ordinaryMinutes`;
+  - per local day: `ordinaryPayCents = roundHalfUpRatio(ordinaryMinutes ×
+    hourlyRateCents × dayMultiplierBps, 60 × 10000)` and `overtimePayCents =
+    roundHalfUpRatio(overtimeMinutes × hourlyRateCents × overtimeMultiplierBps ×
+    dayMultiplierBps, 60 × 10000 × 10000)`; day multiplier selected by day type
+    (weekday/Saturday/Sunday/public holiday); totals sum the rounded per-day
+    components;
+  - `allowancesCents` = sum of allowance adjustment `amountCents`;
+    `deductionsCents` = sum of deduction adjustment `amountCents`;
+  - `grossCents = ordinaryPayCents + overtimePayCents + allowancesCents`;
+    `taxableGrossCents = grossCents` (allowances are taxable);
+  - `superCents = roundHalfUpRatio(superRateBps × ordinaryPayCents, 10000)`
+    (ordinary-time earnings only; excludes overtime and allowances);
+  - `paygCents = calculatePaygEstimate({ taxableGrossCents, periodDays:
+    getPeriodDays(periodStart, periodEnd), taxBrackets, medicareLevyBps:
+    settings.medicareLevyBps }).paygCents`;
+  - `netCents = taxableGrossCents - paygCents - deductionsCents` (deductions
+    post-tax; do not reduce taxable gross, PAYG or super).
+- **Golden vectors pinned** (all default settings except where noted at
+  `Australia/Sydney`, `hourlyRateCents = 3000`): weekday 8h `09:00–17:00` →
+  ordinary 480m / `24000` ordinary / `0` overtime / super `2880`; weekday 9h
+  `09:00–18:00` → `24000` + `4500` overtime / super `2880`; Saturday 8h →
+  `30000`; Sunday 8h → `36000`; public holiday 8h → `60000`; Saturday 10h →
+  `30000` ordinary + `11250` overtime; Friday 2028-03-10 22:00 → Saturday
+  2028-03-11 06:00 → `120` weekday minutes (`6000`) + `360` Saturday minutes
+  (`22500`), total ordinary `28500`; 2026-04-04 22:00 → 2026-04-05 06:00 (DST end) = 540 real payable
+  minutes split `120` Saturday + `420` Sunday; 2026-10-03 22:00 → 2026-10-04
+  06:00 (DST start) = 420 real payable minutes split `120` Saturday + `300`
+  Sunday; two weekday entries of 4h and 5h on the same date aggregate to
+  480m ordinary (`24000`) + 60m overtime (`4500`). Cent rounding:
+  `hourlyRateCents = 3001`, weekday 30m → ordinary `1501`; weekday 9h →
+  ordinary `24008` + overtime `4502`; custom `superRateBps = 1250`,
+  `hourlyRateCents = 100`, weekday 60m → ordinary `100`, super `13`.
+  PAYG (periodDays 365): taxable `1820000` → `36400`; `4500000` → `518800`;
+  `13500000` → `3398800`; `19000000` → `5543800`; `20000000` → `6013800`;
+  periodDays 7 taxable `70000` → `7015`; periodDays 7 taxable `50000` →
+  `3415`; periodDays 14 taxable `300000` → `60666`.
+
+### HTTP/API contract
+
+All endpoints require the Phase 1 session cookie (`harbourline_session`);
+unauthenticated calls return `401` JSON. Authenticated **reads** of payroll
+settings and public holidays are allowed for any signed-in user; manager-only
+mutations return `403` to employees without changing data. All `/api/payroll/
+pay-runs*` endpoints (including export) are manager-only (`403` employees).
+Payslips are readable by their owning employee and by managers, with strict
+own-only filtering. Payroll pages (`/payroll`, `/payroll/payslips/[id]`) are
+server-protected (`/login` redirect when unauthenticated). Errors use
+`{ error: string }` and make no partial writes.
+
+**PayrollSettings JSON** (API camelCase):
+`{ superRateBps, overtimeThresholdMinutes, overtimeMultiplierBps,
+weekdayMultiplierBps, saturdayMultiplierBps, sundayMultiplierBps,
+publicHolidayMultiplierBps, updatedAt }`.
+
+**TaxRules JSON**: `{ taxYear: "2025-26", medicareLevyBps: 200, brackets:
+[{ lowerBoundCents, upperBoundCents, baseTaxCents, rateBps }], disclaimer }`
+where `disclaimer` is `"PAYG withholding estimate only — not ATO-certified."`
+(brackets ordered by `lowerBoundCents ASC`).
+
+**Holiday JSON**: `{ id, date, name, createdAt, updatedAt }`.
+
+- `GET /api/payroll/settings` (auth) → `200 { settings: PayrollSettings, taxRules:
+  TaxRules }`.
+- `PATCH /api/payroll/settings` (manager only) body any non-empty subset of
+  `{ superRateBps, overtimeThresholdMinutes, overtimeMultiplierBps,
+  weekdayMultiplierBps, saturdayMultiplierBps, sundayMultiplierBps,
+  publicHolidayMultiplierBps }` (all integer numbers; unknown keys including
+  read-only `medicareLevyBps` → `400`; empty body → `400`). Ranges:
+  `superRateBps` `0..10000`; `overtimeThresholdMinutes` `1..1440`;
+  `overtimeMultiplierBps` `10000..40000`; all four day multipliers
+  `10000..50000` (all inclusive). Any invalid field → `400` all-or-nothing with
+  no partial update; success updates `updated_at` and returns
+  `200 { settings }`.
+- `GET /api/payroll/holidays` (auth) → `200 { holidays: Holiday[] }` sorted
+  `date ASC, id ASC`.
+- `POST /api/payroll/holidays` (manager only) body `{ date, name }` (unknown
+  keys `400`; valid `YYYY-MM-DD` date; trimmed non-empty name max 120; duplicate
+  date → `409`) → `201 { holiday }`.
+- `PATCH /api/payroll/holidays/[id]` (manager only) body non-empty subset of
+  `{ date?, name? }`; validates; unknown id `404`; duplicate date `409` →
+  `200 { holiday }`.
+- `DELETE /api/payroll/holidays/[id]` (manager only) → `200 { deleted: true, id }`;
+  unknown `404`.
+
+**PayRun JSON** (detail/list): `{ id, periodStart, periodEnd, status
+("draft"|"finalised"), runNumber (number|null), periodDays, createdBy,
+createdByName, createdAt, updatedAt, finalisedBy (number|null), finalisedByName
+(string|null), finalisedAt (ISO|null), totals, employees }`. `totals` = `{
+employeeCount, ordinaryMinutes, overtimeMinutes, ordinaryPayCents,
+overtimePayCents, allowancesCents, deductionsCents, grossCents,
+taxableGrossCents, superCents, paygCents, netCents }` (sums across included
+employees; empty = zeros). `employees` (included employees sorted `employeeId
+ASC`) each: `{ employeeId, employeeName, email, hourlyRateCents,
+ordinaryMinutes, overtimeMinutes, ordinaryPayCents, overtimePayCents,
+allowancesCents, deductionsCents, grossCents, taxableGrossCents, superCents,
+paygCents, netCents, days: [{ workDate, dayType, minutes, ordinaryMinutes,
+overtimeMinutes, ordinaryPayCents, overtimePayCents }], adjustments: [{ id,
+employeeId, type, label, amountCents }], timesheetEntryIds: number[],
+payslipId: number|null }`. For drafts, `payslipId` is `null` and the preview is
+computed live (GET never mutates DB rows). For finalised runs, `employees`,
+`totals`, `days`, `adjustments`, `payslipId` come from frozen snapshots and
+never change when settings/holidays change. List summaries:
+`GET` returns `{ payRuns: Array<{ id, periodStart, periodEnd, status, runNumber,
+periodDays, createdBy, createdByName, createdAt, updatedAt, finalisedAt,
+totals }> }` sorted `createdAt DESC, id DESC`.
+
+- `GET /api/payroll/pay-runs` (manager) → `200 { payRuns }`.
+- `POST /api/payroll/pay-runs` (manager) body `{ periodStart, periodEnd }`
+  (valid `YYYY-MM-DD`, `periodEnd >= periodStart`, inclusive range <= 366 days;
+  else `400`; unknown keys `400`) → `201 { payRun }` draft with `runNumber: null`
+  and live preview. Preview includes **only** `approved` `timesheet_entries`
+  whose `work_date` is within `[periodStart, periodEnd]` inclusive, whose
+  `pay_run_id IS NULL`, and whose employee is active; grouped per employee.
+  Pending/rejected/out-of-range/already-included entries are excluded. Draft
+  preview/creation never modifies `timesheet_entries` (no `pay_run_id` set, no
+  status change) and creates no payslips/notifications.
+- `GET /api/payroll/pay-runs/[id]` (manager) → `200 { payRun }`; unknown `404`.
+- `DELETE /api/payroll/pay-runs/[id]` (manager) draft only → `200 { deleted:
+  true, id }`, cascades its adjustments/payslip rows (drafts have none), never
+  touches `timesheet_entries`; finalised → `409` error matching `/finalis|
+  immutable|locked/i` with no state change; unknown `404`.
+- `POST /api/payroll/pay-runs/[id]/recalculate` (manager) body `{}` (unknown keys
+  `400`) draft only → `200 { payRun }` refreshed live preview; finalised `409`
+  with no state change; unknown `404`.
+- Adjustments (all manager-only, draft only; finalised → `409` with no state
+  change; unknown run/adjustment → `404`; validations `400` no partial write):
+  - `POST /api/payroll/pay-runs/[id]/adjustments` body `{ employeeId, type
+    ("allowance"|"deduction"), label, amountCents }` (`employeeId` active user
+    with profile else `400`; trimmed non-empty label max 120; positive integer
+    `amountCents >= 1`; unknown keys `400`) → `201 { adjustment }` where
+    adjustment = `{ id, payRunId, employeeId, type, label, amountCents,
+    createdAt, updatedAt }`.
+  - `PATCH /api/payroll/pay-runs/[id]/adjustments/[adjustmentId]` body non-empty
+    subset of `{ type?, label?, amountCents? }`; adjustment must belong to run
+    (else `404`) → `200 { adjustment }`.
+  - `DELETE /api/payroll/pay-runs/[id]/adjustments/[adjustmentId]` → `200
+    { deleted: true, id }`.
+  - Adjustments add to `grossCents`/`taxableGrossCents` (allowance) or subtract
+    post-tax from `netCents` only (deduction, no effect on taxable gross, PAYG
+    or super). Employees with an adjustment but no included timesheets may
+    appear with zero minutes if applicable; adjustment rows are included in
+    preview and snapshot.
+- `POST /api/payroll/pay-runs/[id]/finalise` (manager) body `{}` (unknown keys
+  `400`) — atomic single transaction:
+  - unknown run `404`; already finalised `409` error matching `/finalis|
+    immutable/i`; draft with no included employees/entries → `409` error
+    matching `/no .*entries|no employee|empty/i` and changes nothing;
+  - recompute preview from current approved unlinked timesheets + current
+    settings + public holidays + adjustments; assign `runNumber = (max existing
+    finalised run_number or 0) + 1` (first finalised run = `1`; never reused);
+  - insert one immutable `payslips` row per included employee (with frozen
+    values and `run_number`) plus ordered `payslip_lines` snapshot rows
+    (`ordinary`/`overtime` per day lines; `allowance`/`deduction` adjustment
+    lines; `super` and `payg` reference lines; `line_order` ascending; non-empty
+    descriptions; integer cents);
+  - update pay run `status='finalised'`, `run_number`, `finalised_by`,
+    `finalised_at`, `settings_snapshot` (JSON of settings + tax rules +
+    public holidays used), `totals_snapshot` (JSON totals);
+  - set `timesheet_entries.pay_run_id = run.id` for included entries only;
+  - create one notification per included employee: `type: "payslip_issued"`,
+    title `"Payslip issued"`, non-empty body including the pay period
+    (`periodStart` and `periodEnd`), `entityType: "payslip"`,
+    `entityId: payslip.id`, `readAt: null` (own-only via existing notification
+    endpoints);
+  - any error rolls back everything (no run number consumed, no payslips/lines/
+    links/notifications, run remains draft). Double submission/idempotency:
+    only one finalise succeeds; a second call returns `409` and creates no
+    duplicate run number, payslip, link or notification → `200 { payRun }`
+    (finalised detail with `employees[].payslipId` set).
+- Re-running a same/overlapping period after finalisation is allowed: the new
+  draft excludes entries already linked to any finalised run and does not
+  duplicate payslips; finalising it assigns the next sequential run number and
+  leaves prior finalised runs/payslips unchanged.
+
+**Payslip JSON** (detail): `{ id, payRunId, runNumber, employeeId, employeeName,
+email, payPeriodStart, payPeriodEnd, periodDays, hourlyRateCents,
+ordinaryMinutes, overtimeMinutes, ordinaryPayCents, overtimePayCents,
+allowancesCents, deductionsCents, grossCents, taxableGrossCents, superCents,
+paygCents, netCents, days, lines, adjustments, createdAt }` where `days` is the
+per-day breakdown above, `lines` = `[{ id?, lineOrder, lineType, description,
+workDate (string|null), dayType (string|null), minutes (number|null),
+hourlyRateCents (number|null), dayMultiplierBps (number|null),
+overtimeMultiplierBps (number|null), amountCents }]` ordered `lineOrder ASC`,
+`adjustments` = `[{ type, label, amountCents }]`. PayslipSummary (list item) =
+`{ id, payRunId, runNumber, employeeId, employeeName, payPeriodStart,
+payPeriodEnd, ordinaryMinutes, overtimeMinutes, grossCents, superCents,
+paygCents, deductionsCents, netCents, createdAt }`.
+
+- `GET /api/payroll/payslips` (auth): employees get only their own issued
+  payslips; manager gets all; optional `employeeId` query filter allowed for
+  manager (invalid → `400`), employee naming another employee → `403`. Returns
+  `200 { payslips: PayslipSummary[] }` sorted `payPeriodStart DESC, id DESC`;
+  draft pay runs never appear.
+- `GET /api/payroll/payslips/[id]` (auth): owning employee or manager → `200
+  { payslip }`; another employee's payslip → `403`; unknown → `404`; no data
+  leaked in errors.
+- `GET /api/payroll/pay-runs/[id]/export.csv` (manager only): finalised run →
+  `200` with `Content-Type: text/csv; charset=utf-8` and
+  `Content-Disposition: attachment; filename="pay-run-<runNumber>.csv"`; draft
+  run → `409` matching `/finalis|draft/i`; unknown `404`; employee `403`;
+  unauth `401`. Exact header row (comma-separated, stable order):
+  `employee,email,period_start,period_end,ordinary_hours,overtime_hours,ordinary_pay,overtime_pay,allowances,deductions,gross,super,payg,net`.
+  One row per payslip sorted `employee_id ASC, payslip.id ASC`; `employee` is
+  full name (`First Last`); `email`; period dates; hours = minutes/60 formatted
+  with exactly 2 decimals (`7.50`, `8.00`); all money columns are frozen cents
+  ÷ 100 formatted exactly 2 decimals with no currency symbol or thousands
+  separators (`240.00`, `600.00`); proper CSV escaping for commas/quotes; `\n`
+  or `\r\n` line endings accepted, trailing newline; values reflect frozen
+  finalised snapshot even after later settings/holiday edits.
+
+**Notifications:** `payslip_issued` only for included employees on successful
+finalise, delivered newest-first by existing `GET /api/notifications` with
+`entityType: "payslip"` and `entityId: payslip.id`; other users never see it;
+failed/duplicate finalise creates none. Existing notification bell/popover and
+mobile notifications list render it generically.
+
+### State, locking and snapshot rules
+
+- Draft pay runs are live previews; GET detail/recalculate/adjustment changes
+  never mutate or lock `timesheet_entries`; draft delete cascades its own
+  adjustments only.
+- Finalised pay runs are immutable: delete/recalculate/adjustment create/edit/
+  delete/finalise-again all return `409` JSON with no state change; no API
+  mutates pay-run header/period/run number/payslips after finalise.
+- Finalise is atomic/idempotent: one transaction writes run status/run number/
+  snapshots, payslips, payslip lines, timesheet `pay_run_id` links, and
+  notifications; any failure rolls back all. Only one concurrent/subsequent
+  finalise succeeds; second `409`; run numbers strictly sequential and unique.
+- Timesheet lock integration: approved entries linked by a finalised pay run
+  (`pay_run_id IS NOT NULL`) cannot be reopened or edited: Phase 3
+  `POST /api/timesheets/[id]/reopen` and `PATCH /api/timesheets/[id]` return
+  `409` matching `/pay run|locked|finalis/i` with no state change. Approved
+  entries not linked retain existing Phase 3 reopen semantics.
+- Finalised settings/holiday snapshots are frozen: editing payroll settings or
+  adding/editing/deleting public holidays after finalise never alters finalised
+  pay-run detail, payslips, CSV export, or existing payslip lines; changes
+  affect only draft previews/recalculations/future runs.
+- Duplicate/re-run protection: included entries are excluded from later drafts
+  via `pay_run_id`; re-running/finalising overlapping periods never duplicates
+  payslips/notifications for already-included entries.
+- Deactivated users are excluded from new draft preview inclusion/finalise; own
+  payslip history remains readable by manager.
+
+### UI, responsive and accessibility contract (AC-24..AC-28, AC-35)
+
+All authenticated pages keep the Phase 1 shell (`h1`, nav, focus-visible,
+Escape/backdrop dialogs with focus restore via existing accessible patterns,
+`role="alert"` errors, touch targets >= 40px on mobile primary controls, no
+horizontal overflow at 1280px/390px). `/payroll` is server-protected and
+role-aware; employees never see manager config/builder controls.
+
+**Manager `/payroll` (desktop 1280px + mobile 390px):** `h1` includes `Payroll`;
+container `[data-testid="payroll-manager"]` visible. Sections:
+- **Settings** `[data-testid="payroll-settings"]` with labelled inputs
+  `Superannuation rate (%)` (default displays `12`), `Daily overtime threshold
+  (hours)` (default `8`), `Overtime multiplier` (`1.5`), `Weekday multiplier`
+  (`1`), `Saturday multiplier` (`1.25`), `Sunday multiplier` (`1.5`), `Public
+  holiday multiplier` (`2.5`), button `Save payroll settings`, and error
+  `[data-testid="payroll-settings-error"]` with `role="alert"` (rendered only
+  when an error exists). UI converts percent to `bps` (×100), hours to minutes
+  (×60 rounded to integer minutes), multipliers to bps (×10000) using safe
+  decimal parsing (2 decimal places accepted) and validates the same bounds as
+  the API; invalid input shows an alert with no API mutation. Save persists via
+  `PATCH /api/payroll/settings` and reload retains values.
+- **PAYG rules/disclaimer** `[data-testid="payg-rules"]` visible showing
+  `2025-26` resident brackets (`$18,200`/`16%`, `$45,000`/`30%`,
+  `$135,000`/`37%`, `$190,000`/`45%`), `2% Medicare levy`, and
+  `[data-testid="payg-disclaimer"]` with visible text matching `/estimate
+  only/i` and `/not ATO/i`.
+- **Public holidays** `[data-testid="public-holidays"]`: list rows
+  `[data-testid="holiday-row"][data-holiday-id][data-holiday-date]` showing
+  date and name (seeded 2026 NSW holidays visible; newest/date order stable);
+  button `Add public holiday`; row buttons `Edit` and `Remove`; error
+  `[data-testid="payroll-holiday-error"]` `role="alert"`. `Add public holiday`
+  opens `role="dialog"` accessible name `Add public holiday` with labelled
+  inputs `Date` (`type="date"`) and `Name`, buttons `Save holiday`, `Cancel`;
+  blank name/invalid date/duplicate date shows `role="alert"` inside the
+  dialog, keeps it open and writes nothing; valid save closes, persists via
+  API, refreshes rows. `Edit` opens `role="dialog"` accessible name `Edit public
+  holiday` prefilled with `Date`/`Name`, `Save holiday`/`Cancel`. `Remove`
+  deletes directly (no confirmation dialog) via API and removes the row. Escape
+  closes dialogs and restores focus to the trigger; dialogs fit inside 390px.
+- **Pay-run builder/history** `[data-testid="pay-run-builder"]` with labelled
+  date inputs `Period start` and `Period end` (`type="date"`), button `Create
+  draft`; error `[data-testid="pay-run-error"]` `role="alert"`.
+  `[data-testid="pay-run-history"]` lists rows
+  `[data-testid="pay-run-row"][data-pay-run-id][data-status]` newest first with
+  period text, status text (`Draft`/`Finalised`), `Run #<n>` when finalised,
+  button `View` opening the detail, and for drafts button `Delete draft`; empty
+  state `[data-testid="pay-run-empty"]` when no runs. Creating a draft calls
+  `POST /api/payroll/pay-runs` and shows live detail
+  `[data-testid="pay-run-detail"][data-pay-run-id][data-status="draft"]` (also
+  shown after `View`). Invalid/reversed range shows `role="alert"` in
+  `[data-testid="pay-run-error"]` and keeps the form usable.
+- **Draft detail** includes period text, employee cards
+  `[data-testid="pay-run-employee"][data-employee-id]` (sorted employeeId ASC)
+  with employee name, days rows `[data-testid="pay-line"][data-work-date]
+  [data-day-type]`, adjustments rows `[data-testid="adjustment-row"]
+  [data-adjustment-id][data-type]` showing label and `$X.XX` with `Edit` and
+  `Remove` buttons; buttons `Add adjustment`, `Recalculate`, `Delete draft`,
+  `Finalise pay run`. Totals elements `[data-testid="pay-run-total"]
+  [data-total="ordinaryPay|overtimePay|allowances|deductions|gross|super|payg|net"]`
+  and per-employee totals `[data-testid="employee-total"]
+  [data-total="gross|super|payg|deductions|net"]` each expose `data-cents="<int>"`
+  and visible `$X.XX`; hours `[data-testid="employee-hours"]
+  [data-hours-kind="ordinary|overtime"]` visible (`X.XX h`). Empty preview
+  `[data-testid="pay-run-empty-preview"]` matching `/no approved|no timesheet|
+  no entries/i`. `Add adjustment` opens `role="dialog"` accessible name `Add
+  adjustment` with labelled select `Employee` (included employees by full
+  name), select `Type` (options `Allowance` value `allowance`, `Deduction`
+  value `deduction`), input `Label`, input `Amount (AUD)` (decimal parsed to
+  cents, e.g. `50.00` → `5000`), buttons `Save adjustment`, `Cancel`; validation
+  errors show `role="alert"` inside dialog keeping it open with no write.
+  `Edit` on an adjustment opens `role="dialog"` accessible name `Edit
+  adjustment` prefilled with `Save adjustment`/`Cancel`; `Remove` deletes
+  directly. Successful add/edit/remove/`Recalculate` refreshes the detail
+  (call `POST .../recalculate` or refetch detail) showing updated adjusted
+  values; `Delete draft` deletes directly and clears the detail (or shows
+  empty); `Finalise pay run` acts directly (no confirmation dialog), calls
+  finalise and shows finalised detail. All actions surface API errors in
+  `[data-testid="pay-run-error"]` `role="alert"` without optimistic state.
+- **Finalised detail** `[data-testid="pay-run-detail"][data-status="finalised"]`
+  shows `Run #<n>` (`[data-testid="pay-run-run-number"]`), finalised status
+  text, frozen totals/employees/days/adjustments; hides or disables
+  `Add adjustment`/`Edit`/`Remove`/`Recalculate`/`Delete draft`/`Finalise pay
+  run`; each employee card exposes link/button `View payslip` (`href=
+  "/payroll/payslips/<payslipId>"`, `[data-testid="view-payslip-link"]`) and the
+  detail exposes link `Export CSV` (`href="/api/payroll/pay-runs/<id>/export.csv"`,
+  `[data-testid="export-csv"]`, clicking downloads the CSV).
+
+**Employee `/payroll`:** `h1` includes `Payroll`; container
+`[data-testid="payroll-employee"]` visible; no `[data-testid="payroll-manager"]`
+or manager mutation controls; list `[data-testid="payslip-list"]` with rows
+`[data-testid="payslip-row"][data-payslip-id]` showing pay period and money,
+link `View payslip` to `/payroll/payslips/<id>`; empty state
+`[data-testid="payslip-empty"]`. Employees never see another employee's
+payslip row.
+
+**Payslip detail page `/payroll/payslips/[id]` (employee own + manager any):**
+server-protected; unauthenticated redirects `/login`; employee requesting
+another employee's or unknown payslip returns HTTP `404` (not-found) without
+data leak; manager can open any. Container `[data-testid="payslip-detail"][data-payslip-id]`
+shows `[data-testid="payslip-period"]` (period start/end),
+`[data-testid="payslip-run-number"]` (`Run #<n>`), `[data-testid="payslip-employee"]`
+name, hours `[data-testid="payslip-hours"][data-hours-kind="ordinary|overtime"]`
+visible, rate `[data-testid="payslip-rate"]`, line breakdown rows
+`[data-testid="payslip-line"][data-line-type][data-day-type]`, adjustments rows
+`[data-testid="payslip-adjustment"][data-type]`, and money elements
+`[data-testid="payslip-amount"][data-field="ordinaryPay|overtimePay|allowances|
+deductions|gross|super|payg|net"]` with `data-cents="<int>"` and visible
+`$X.XX` (gross, super, PAYG estimate, deductions and net shown separately),
+plus `[data-testid="payslip-payg-disclaimer"]` text matching `/estimate only/i`
+and `/not ATO/i`. Printing-friendly/responsive at 1280px and 390px with no
+horizontal overflow; primary links/buttons >= 40px tall on mobile.
+
+**Manager payslip access:** manager can open `/payroll/payslips/<id>` for any
+employee (same `[data-testid="payslip-detail"]` content, including employee
+name), and sees `View payslip`/`Export CSV` on finalised pay-run detail. CSV
+download link responds with attachment CSV (see API contract). `payslip_issued`
+notifications appear in the existing desktop bell popover and mobile
+notifications list.
+
+### Manual validation (Phase 4 acceptance)
+
+Inherently subjective/manual checks recorded here instead of brittle automated
+assertions:
+
+- Visual taste review of `/payroll` manager config/holiday/pay-run builder/
+  history/detail and employee payslip list/detail at desktop 1280px and mobile
+  390px against `deputy_extract_taste/`: typography, spacing, colour tokens,
+  cards/tables, no pure-black text/heavy shadows/pill primary CTAs, touch
+  sizing, readable payslip layout/print view.
+- Manual arithmetic review of a seeded/finalised week's payslip against
+  `SPEC.md` formulas (ordinary/overtime/penalty rounding, super base, PAYG
+  annualise/de-annualise + Medicare, post-tax deductions, net).
+- Open an exported CSV in a spreadsheet and confirm headers, row order,
+  exact 2-decimal values and frozen totals against the payslip.
+- Full fresh `db:reset` manager + employee walkthrough: approve timesheets,
+  configure payroll/holidays, create draft, add allowance/deduction, recalc,
+  finalise, verify locked timesheet reopen denied, immutability after settings/
+  holiday edits, duplicate-period exclusion, payslip view/download, CSV
+  export, employee sees only own payslips and `payslip_issued` notification;
+  desktop + 390px visual check; no horizontal overflow.
+- Confirm finalised snapshot arithmetic remains unchanged after later settings/
+  holiday edits and that PAYG/super estimate-only disclaimers are clear and
+  visible.
+
 ## Phase 3 tasks (completed — verified PASS at 60eaaf0)
 
 Phase 3 builds on verified Phase 2 (`src/lib/rostering.ts` time helpers,
