@@ -48,11 +48,18 @@ function mapSwapRow(row: Row, viewer?: { id: number; role: string }): SwapRecord
   };
   const requesterShift = getShiftById(swap.requesterShiftId);
   const targetShift = getShiftById(swap.targetShiftId);
-  if (requesterShift) swap.requesterShift = requesterShift;
-  if (targetShift) swap.targetShift = targetShift;
+  const bothPublished =
+    requesterShift?.status === "published" && targetShift?.status === "published";
+  const maskDraftShifts = viewer !== undefined && viewer.role !== "manager";
+  if (requesterShift && (!maskDraftShifts || requesterShift.status === "published")) {
+    swap.requesterShift = requesterShift;
+  }
+  if (targetShift && (!maskDraftShifts || targetShift.status === "published")) {
+    swap.targetShift = targetShift;
+  }
   if (viewer) {
     if (viewer.role === "employee") {
-      swap.canAccept = viewer.id === targetEmployeeId && status === "pending";
+      swap.canAccept = viewer.id === targetEmployeeId && status === "pending" && bothPublished;
       swap.canWithdraw =
         viewer.id === requesterId && (status === "pending" || status === "accepted");
     } else {
@@ -209,6 +216,20 @@ export function acceptSwap(
     throw new ApiError(403, "Only the target employee can accept this swap");
   }
   if (!userActive(user.id)) throw new ApiError(409, "Your account is not active");
+  const requesterShift = db
+    .prepare("SELECT id, status FROM shifts WHERE id = ?")
+    .get(Number(row.requester_shift_id)) as Row | undefined;
+  const targetShift = db
+    .prepare("SELECT id, status FROM shifts WHERE id = ?")
+    .get(Number(row.target_shift_id)) as Row | undefined;
+  if (
+    !requesterShift ||
+    !targetShift ||
+    String(requesterShift.status) !== "published" ||
+    String(targetShift.status) !== "published"
+  ) {
+    throw new ApiError(409, "Both shifts must still be published to accept this swap");
+  }
   const now = new Date().toISOString();
   withTransaction(db, () => {
     db.prepare(

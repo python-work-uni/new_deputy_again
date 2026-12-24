@@ -91,10 +91,13 @@ function mapOfferRow(
       row.decided_at === null || row.decided_at === undefined ? null : String(row.decided_at),
     createdAt: String(row.created_at),
   };
+  const shift = opts.includeShift ? getShiftById(Number(row.shift_id)) : null;
+  const shiftPublished = shift?.status === "published";
   if (viewer) {
     let canAccept = false;
     if (
       status === "pending" &&
+      shiftPublished &&
       viewer.role === "employee" &&
       viewer.active &&
       viewer.id !== originalEmployeeId
@@ -108,9 +111,8 @@ function mapOfferRow(
     }
     offer.canAccept = canAccept;
   }
-  if (opts.includeShift) {
-    const shift = getShiftById(Number(row.shift_id));
-    if (shift) offer.shift = shift;
+  if (shift && (!viewer || viewer.role === "manager" || shift.status === "published")) {
+    offer.shift = shift;
   }
   return offer;
 }
