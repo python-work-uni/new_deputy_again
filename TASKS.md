@@ -3,9 +3,13 @@
 ## Current phase
 
 **Phase 1 — Foundation, authentication, staff/HR and design shell**
-(planned 2026-12-24, awaiting Board approval of `SPEC.md` and this phase plan;
-target phase branch `factory/phase-1-foundation` from the planning base commit on
-`main`).
+(planned 2026-12-24; Board approved `SPEC.md` and this phase plan on 2026-12-24
+via interaction `52acfc60-b1bd-42b0-a1d2-892f861b61ef`; executing on phase branch
+`factory/phase-1-foundation` from planning base `af4d778` on `main`).
+
+Execution chain (Paperclip sub-issues): RYA-29 Acceptance Engineer → RYA-30
+Implementer (blocked by RYA-29) → RYA-31 Independent Verifier (blocked by RYA-30).
+Local-only; no push, merge or PR without explicit Board approval.
 
 Phase 1 is detailed below (P1-T1–P1-T9). Later phases are described only in
 `ROADMAP.md` and will be detailed here after the previous phase receives an
