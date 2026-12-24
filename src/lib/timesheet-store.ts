@@ -428,14 +428,9 @@ export function clockOutEmployee(
           row.ended_at === null || row.ended_at === undefined ? null : String(row.ended_at),
       }));
       const breakMinutes = sumBreakMinutes(breaks);
-      const rawSpanMs = Date.parse(now) - Date.parse(startedAt);
-      const validationEnd =
-        rawSpanMs > 0 && rawSpanMs < 60_000
-          ? new Date(Date.parse(startedAt) + 60_000).toISOString()
-          : now;
       const validation = validateTimesheetInput({
         startedAt,
-        endedAt: validationEnd,
+        endedAt: now,
         breakMinutes,
         notes,
         timezone,
@@ -558,14 +553,6 @@ function mapTimesheetEntryRow(row: Row): TimesheetEntryRecord {
     });
     workDate = metrics.workDate;
     payableMinutes = metrics.payableMinutes;
-    if (
-      String(row.source ?? "clock") === "clock" &&
-      Date.parse(endedAt) > Date.parse(startedAt) &&
-      Date.parse(endedAt) - Date.parse(startedAt) < 60_000 &&
-      breakMinutes === 0
-    ) {
-      payableMinutes = Math.max(payableMinutes, 1);
-    }
     varianceMinutes = metrics.varianceMinutes;
     varianceHours = metrics.varianceHours;
     lateMinutes = metrics.lateMinutes;
@@ -719,23 +706,28 @@ export function updateTimesheetEntryTiming(
 ): TimesheetEntryRecord {
   const db = getDb();
   const now = new Date().toISOString();
-  db.prepare(
-    `UPDATE timesheet_entries SET
-       started_at = ?, ended_at = ?, break_minutes = ?, payable_minutes = ?, work_date = ?,
-       notes = ?, edited_by = ?, edited_at = ?, updated_at = ?
-     WHERE id = ?`,
-  ).run(
-    input.startedAt,
-    input.endedAt,
-    input.breakMinutes,
-    input.payableMinutes,
-    input.workDate,
-    input.notes,
-    input.editorId,
-    now,
-    now,
-    entryId,
-  );
+  const result = db
+    .prepare(
+      `UPDATE timesheet_entries SET
+         started_at = ?, ended_at = ?, break_minutes = ?, payable_minutes = ?, work_date = ?,
+         notes = ?, edited_by = ?, edited_at = ?, updated_at = ?
+       WHERE id = ? AND status IN ('pending', 'rejected')`,
+    )
+    .run(
+      input.startedAt,
+      input.endedAt,
+      input.breakMinutes,
+      input.payableMinutes,
+      input.workDate,
+      input.notes,
+      input.editorId,
+      now,
+      now,
+      entryId,
+    );
+  if (Number(result.changes) !== 1) {
+    throw new ApiError(409, "Approved timesheet entries cannot be edited");
+  }
   const entry = getTimesheetEntryById(entryId);
   if (!entry) throw new ApiError(404, "Timesheet entry not found");
   return entry;
@@ -753,13 +745,16 @@ export function resubmitTimesheetEntry(
   const transition = canTransitionTimesheetStatus(existing.status, "resubmit");
   if (!transition.ok) throw new ApiError(409, transition.error ?? "Cannot resubmit entry");
   const now = new Date().toISOString();
-  getDb()
+  const result = getDb()
     .prepare(
       `UPDATE timesheet_entries SET
          status = 'pending', resubmitted_at = ?, rejection_reason = NULL, updated_at = ?
-       WHERE id = ?`,
+       WHERE id = ? AND status = 'rejected'`,
     )
     .run(now, now, entryId);
+  if (Number(result.changes) !== 1) {
+    throw new ApiError(409, transition.error ?? "Cannot resubmit entry");
+  }
   return getTimesheetEntryById(entryId)!;
 }
 
@@ -774,11 +769,16 @@ export function approveTimesheetEntry(
   const db = getDb();
   const now = new Date().toISOString();
   withTransaction(db, () => {
-    db.prepare(
-      `UPDATE timesheet_entries SET
-         status = 'approved', approved_by = ?, approved_at = ?, updated_at = ?
-       WHERE id = ?`,
-    ).run(managerId, now, now, entryId);
+    const result = db
+      .prepare(
+        `UPDATE timesheet_entries SET
+           status = 'approved', approved_by = ?, approved_at = ?, updated_at = ?
+         WHERE id = ? AND status = 'pending'`,
+      )
+      .run(managerId, now, now, entryId);
+    if (Number(result.changes) !== 1) {
+      throw new ApiError(409, transition.error ?? "Cannot approve entry");
+    }
     createNotification({
       userId: existing.employeeId,
       type: "timesheet_approved",
@@ -803,11 +803,16 @@ export function rejectTimesheetEntry(
   const db = getDb();
   const now = new Date().toISOString();
   withTransaction(db, () => {
-    db.prepare(
-      `UPDATE timesheet_entries SET
-         status = 'rejected', rejection_reason = ?, rejected_by = ?, rejected_at = ?, updated_at = ?
-       WHERE id = ?`,
-    ).run(reason, managerId, now, now, entryId);
+    const result = db
+      .prepare(
+        `UPDATE timesheet_entries SET
+           status = 'rejected', rejection_reason = ?, rejected_by = ?, rejected_at = ?, updated_at = ?
+         WHERE id = ? AND status = 'pending'`,
+      )
+      .run(reason, managerId, now, now, entryId);
+    if (Number(result.changes) !== 1) {
+      throw new ApiError(409, transition.error ?? "Cannot reject entry");
+    }
     createNotification({
       userId: existing.employeeId,
       type: "timesheet_rejected",
@@ -831,14 +836,17 @@ export function reopenTimesheetEntry(
   });
   if (!transition.ok) throw new ApiError(409, transition.error ?? "Cannot reopen entry");
   const now = new Date().toISOString();
-  getDb()
+  const result = getDb()
     .prepare(
       `UPDATE timesheet_entries SET
          status = 'pending', approved_by = NULL, approved_at = NULL, rejection_reason = NULL,
          edited_by = ?, edited_at = ?, updated_at = ?
-       WHERE id = ?`,
+       WHERE id = ? AND status = 'approved' AND pay_run_id IS NULL`,
     )
     .run(managerId, now, now, entryId);
+  if (Number(result.changes) !== 1) {
+    throw new ApiError(409, transition.error ?? "Cannot reopen entry");
+  }
   return getTimesheetEntryById(entryId)!;
 }
 
@@ -858,11 +866,16 @@ export function bulkApproveTimesheetEntries(
   const now = new Date().toISOString();
   withTransaction(db, () => {
     for (const entry of existing) {
-      db.prepare(
-        `UPDATE timesheet_entries SET
-           status = 'approved', approved_by = ?, approved_at = ?, updated_at = ?
-         WHERE id = ?`,
-      ).run(managerId, now, now, entry.id);
+      const result = db
+        .prepare(
+          `UPDATE timesheet_entries SET
+             status = 'approved', approved_by = ?, approved_at = ?, updated_at = ?
+           WHERE id = ? AND status = 'pending'`,
+        )
+        .run(managerId, now, now, entry.id);
+      if (Number(result.changes) !== 1) {
+        throw new ApiError(409, "Only pending timesheet entries can be approved");
+      }
       createNotification({
         userId: entry.employeeId,
         type: "timesheet_approved",
