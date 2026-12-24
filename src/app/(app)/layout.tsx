@@ -1,0 +1,25 @@
+import { AppShell } from "@/components/AppShell";
+import { requirePageUser } from "@/lib/auth";
+import { getBusinessSettings, getStaffById } from "@/lib/store";
+
+export default async function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
+  const user = await requirePageUser();
+  const profile = getStaffById(user.id);
+  const settings = getBusinessSettings();
+
+  return (
+    <AppShell
+      user={{
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        firstName: profile?.firstName ?? "",
+        lastName: profile?.lastName ?? "",
+        preferredName: profile?.preferredName ?? "",
+      }}
+      businessName={settings.businessName}
+    >
+      {children}
+    </AppShell>
+  );
+}
