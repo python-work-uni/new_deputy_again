@@ -2,24 +2,33 @@
 
 ## Current phase
 
-**Phase 2 — Rostering, availability, leave, offers/swaps and schedule notifications**
-(planned 2026-12-24 after Phase 1 verified PASS; executing on phase branch
-`factory/phase-2-rostering` from Phase 1 branch HEAD on
-`factory/phase-1-foundation`).
+**Phase 3 — Time tracking and timesheets**
+(planned 2026-12-25 after Phase 2 verified PASS; executing on phase branch
+`factory/phase-3-timesheets` from Phase 2 branch HEAD on
+`factory/phase-2-rostering`).
 
 **Phase 1 status:** VERIFIED PASS at commit `cdf4251` on
 `factory/phase-1-foundation` (Independent Verifier report
-`.pipeline/verify-cdf4251.md`; RYA-29 → RYA-30 → RYA-31 complete). Phase 1
-covers AC-1..AC-8, AC-33, AC-34. Advisories were non-blocking; the generated
-`AGENTS.md` block advisory was cleaned up in follow-up docs commit `37a03e7`.
-Board approved `SPEC.md` and the roadmap/Phase 1 plan on 2026-12-24 via
-interaction `52acfc60-b1bd-42b0-a1d2-892f861b61ef`.
+`.pipeline/verify-cdf4251.md`; RYA-29 → RYA-30 → RYA-31). Covers AC-1..AC-8,
+AC-33, AC-34. Docs hygiene follow-ups: `37a03e7` (generated `AGENTS.md` block),
+`0f6e477` (Phase 1 completion + Phase 2 tasks).
 
-Execution chain for Phase 2 (Paperclip sub-issues): Acceptance Engineer →
+**Phase 2 status:** VERIFIED PASS at commit `ae4d949` on
+`factory/phase-2-rostering` (Independent Verifier round-2 report
+`.pipeline/verify-ae4d949.md`; RYA-32 → RYA-33 → RYA-34 FAIL → RYA-35
+acceptance correction → RYA-36 fix round 1 → RYA-37 PASS). Covers AC-9..AC-18
+plus Phase 1 regression; 0 open findings, 0 gaps. 1 verify ⇄ fix round used of
+the 3-round cap. Board approved `SPEC.md` and the roadmap/Phase 1 plan on
+2026-12-24 via interaction `52acfc60-b1bd-42b0-a1d2-892f861b61ef`.
+Advisories (non-blocking): assigned-shift UI Duplicate button surfaces AC-11
+overlap for same-slot copies (open shifts duplicate; API overrides supported);
+manual taste review remains manual.
+
+Execution chain for Phase 3 (Paperclip sub-issues): Acceptance Engineer →
 Implementer (blocked by Acceptance) → Independent Verifier (blocked by
 Implementer). Local-only; no push, merge or PR without explicit Board approval.
 
-Phase 2 is detailed below (P2-T1–P2-T9). Later phases are described only in
+Phase 3 is detailed below (P3-T1–P3-T8). Later phases are described only in
 `ROADMAP.md` and will be detailed here after the previous phase receives an
 independent verified `PASS`. Tasks are marked complete only from verified PASS
 evidence, never from an implementer report alone.
@@ -59,7 +68,226 @@ and `Q-010` in `ANSWERS.md`):
   `maya@kestrel.test` and eight seeded employee accounts, all password
   `demo1234` documented in `README.md`.
 
-## Phase 2 tasks (planned 2026-12-24)
+## Phase 3 tasks (planned 2026-12-25)
+
+Phase 3 builds on verified Phase 2 (`src/lib/rostering.ts` time helpers,
+`schedule-store.ts` published shifts, Phase 1/2 auth guards, notification
+store, `src/components/Modal.tsx`, `AppShell.tsx`, `/home` and `/timesheets`
+placeholders, `timesheet_entries` minimal hook from migration
+`002_phase2_rostering`). All Phase 3 work stays local on
+`factory/phase-3-timesheets`. Times are stored as UTC ISO timestamps and
+displayed/grouped by local calendar week in the business timezone (default
+`Australia/Sydney`, read from settings where feasible); durations/payable time
+are integer minutes; server time is authoritative for clock/audit timestamps;
+money is not part of Phase 3. Keep Phase 1/2 tests and contracts intact
+(including `timesheet_entries` insertability with only
+`employee_id, shift_id, created_at`, and Phase 2 shift guards that block
+deleting/unpublishing/PATCH-to-draft shifts with linked timesheet entries).
+
+### P3-T1 Migration 003, schema extensions and pure timesheet domain helpers
+
+- **Scope:** add additive migration `003_phase3_timesheets` (keep Phase 2
+  schema/tests intact):
+  - `clock_sessions`: id, employee_id (FK users), shift_id nullable (FK
+    shifts; scheduled clock-in link), location_id, area_id, started_at,
+    ended_at nullable, notes, created_at, updated_at. Enforce at most one
+    active (`ended_at IS NULL`) session per employee (partial unique index or
+    equivalent) and validate in store/transaction.
+  - `clock_breaks`: id, clock_session_id (FK clock_sessions), started_at,
+    ended_at nullable, created_at. Multiple breaks per session; duration never
+    negative; at most one active break per session (enforced/validated).
+  - Extend `timesheet_entries` via nullable/defaulted columns so existing
+    Phase 2 minimal inserts still work: location_id, area_id, work_date (local
+    date), started_at, ended_at, break_minutes, payable_minutes,
+    scheduled_start_at/scheduled_end_at/scheduled_break_minutes/
+    scheduled_payable_minutes nullable, notes, status (`pending|approved|rejected`,
+    default pending), rejection_reason, approved_by/approved_at,
+    rejected_by/rejected_at, edited_by/edited_at, resubmitted_at, pay_run_id
+    (nullable; Phase 4 links finalised pay runs), created_at, updated_at,
+    submitted_by/source (clock|manual|edit) as needed. Ensure existing Phase 2
+    tests that insert only `(employee_id, shift_id, created_at)` remain green
+    and the Phase 2 linked-timesheet delete/unpublish guards still work.
+  - Indexes for employee/status/work_date/shift/pay_run.
+- **Pure domain helpers (testable module, e.g. `src/lib/timesheets.ts`, no
+  DB/React imports):** actual duration minutes from start/end (UTC, handling
+  cross-midnight), summed unpaid break minutes, payable minutes = duration −
+  breaks (> 0 validation), scheduled payable minutes from linked published
+  shift, variance = actual payable − scheduled payable (null/0 when
+  unscheduled per contract), late/early indicators (actual start vs scheduled
+  start, actual end vs scheduled end — exact thresholds documented in Phase 3
+  acceptance contract), status transition guards (pending→approved/rejected;
+  rejected→pending resubmit; approved→pending reopen only when not linked to a
+  finalised pay run; approved entries immutable except reopen; audit
+  editor/time), local week grouping helper in business timezone, and entry
+  input validation (start < end, break >= 0, break < span, max 24h consistent
+  with Phase 2 shift rules unless contract says otherwise).
+- **Acceptance criteria:** AC-19, AC-20, AC-21, AC-22, AC-23 (groundwork),
+  AC-33.
+- **Automated validation:** `npm test` (new unit tests for duration/payable/
+  variance/late/early/state transitions/audit/week grouping/validation,
+  migration idempotence, minimal timesheet insert compatibility); `npm run
+  db:reset`; `npm run gate`.
+- **Manual validation:** `npm run db:reset` clean on existing Phase 2 DB and
+  fresh DB; no DB files tracked.
+- **Dependencies or blockers:** verified Phase 2 HEAD.
+- **Rollback:** revert P3-T1 commits; migrations additive and `db:reset`
+  restores baseline.
+
+### P3-T2 Clock in/out, breaks and notes APIs + clock UI (mobile Home + desktop)
+
+- **Scope:** server-authoritative clock session lifecycle APIs with Phase 1/2
+  auth/validation/error conventions:
+  - clock status/context for the signed-in employee (active session with
+    elapsed/break state and notes; today's published assigned shifts at their
+    location for scheduled clock-in; locations/areas for unscheduled);
+  - clock in as a **scheduled** shift (today's published assigned shift,
+    linked `shift_id`) or **unscheduled** (location + area), optional note;
+    reject if already active (`409`), invalid/inactive/wrong-role/wrong-shift
+    payloads, or deleted/unpublished shift; server timestamp only (never trust
+    client times); create active `clock_sessions` row atomically;
+  - start break / end break (multiple breaks accumulate; active break state;
+    cannot start duplicate break; cannot end when none active; non-negative
+    duration; reject after clock-out);
+  - add/update notes while clocked in or on clock-out;
+  - clock out: server timestamp, auto-close any active break at clock-out time,
+    compute actual duration − summed breaks = payable minutes (> 0), create
+    pending `timesheet_entries` row linked to the scheduled shift when
+    applicable, snapshot scheduled start/end/break/payable from the linked
+    published shift, store actual start/end/break/payable/notes/work_date/
+    location/area and audit fields; single transaction/atomic; no write while
+    offline (network required; no offline mutation caching/queue).
+- **UI:** mobile Home clock card and desktop equivalent (e.g. Home or
+  `/timesheets` top card per contract): current time display, today's
+  scheduled shift choices, unscheduled location/area selects, clock-in button,
+  active elapsed timer + break state/controls, notes input, clock-out with
+  confirmation/validation errors shown accessibly; no client-trusted timestamps
+  (server response drives state); poll/refresh-free/simple refresh per contract;
+  reachable for employee + manager (manager can clock if they have profile);
+  responsive 390px/1280px with no horizontal overflow, accessible labels/touch
+  targets/reduced-motion respected.
+- **Acceptance criteria:** AC-19, AC-20, AC-21 (creation), AC-18
+  (notifications only where specified; none required for clock itself unless
+  contract says), AC-33.
+- **Automated validation:** `npm test` (state/validation/transaction tests);
+  `npm run test:e2e` (scheduled and unscheduled clock-in, double clock-in
+  refused, breaks multiple + auto-close on clock-out, notes persistence,
+  payable hours calculation, offline write attempt fails cleanly, mobile 390px
+  + desktop clock card, no overflow); `npm run gate`.
+- **Manual validation:** mobile Home clock card visual/UX check against
+  `deputy_extract_taste` mobile taste; desktop clock card check; verify
+  elapsed timer/break state updates.
+- **Dependencies or blockers:** P3-T1; Phase 2 published shifts.
+- **Rollback:** revert P3-T2 commits; Home/Timesheets clock UI returns to
+  placeholder/read-only state.
+
+### P3-T3 Employee timesheet APIs and `/timesheets` weekly view
+
+- **Scope:** employee self-service timesheets:
+  - list own entries grouped by local week (business timezone) with total
+    payable hours per week/entry, filters by week/date/status if in contract;
+    never expose other employees' entries;
+  - view entry detail with scheduled start/end (when linked), actual
+    start/end, unpaid break, payable hours, variance, late/early indicators,
+    notes, status, rejection reason, approval metadata (who/when), editor/time
+    audit fields;
+  - edit own **pending** or **rejected** entry start/end/break/notes with same
+    validation as clock-out; approved entries read-only; cannot edit others
+    (`403`/`404` without data change); edits record `edited_by` and
+    `edited_at` audit fields; rejected entry edit/resubmit transitions to
+    `pending` with `resubmitted_at`/audit;
+  - manual/pending edits recompute actual duration/payable/variance/late/early
+    while preserving scheduled snapshot fields for linked shifts.
+- **UI:** replace `/timesheets` placeholder for employees: week cards/table
+  grouped by week with total payable hours and Pending/Approved/Rejected pills
+  (non-colour text cue), scheduled vs actual/variance display, notes, edit
+  dialog for pending/rejected entries, Resubmit action for rejected entries,
+  audit metadata display; mobile 390px and desktop 1280px layouts with no
+  overflow; empty states; accessible labels/focus/Escape/backdrop close via
+  existing accessible `Modal`.
+- **Acceptance criteria:** AC-21, AC-22 (employee-visible data), AC-23,
+  AC-3, AC-33.
+- **Automated validation:** `npm test` (own-only authorization, edit rules,
+  state transitions/audit, variance/recalc); `npm run test:e2e` (employee
+  weekly grouping/totals/status pills desktop + mobile, edit pending entry
+  persists + audit, rejected resubmit loop, approved read-only, cross-user
+  access denied, no overflow); `npm run gate`.
+- **Manual validation:** mobile week cards + desktop table visual review
+  against taste; verify audit editor/time visible after edit.
+- **Dependencies or blockers:** P3-T1, P3-T3 contract with P3-T4.
+- **Rollback:** revert P3-T3 commits; `/timesheets` returns to placeholder for
+  employee.
+
+### P3-T4 Manager timesheet review APIs and UI (filters, variance, manual entries, approvals, notifications)
+
+- **Scope:** manager-only review flows (employee role `403`):
+  - list all employees' timesheet entries with filters by week/date range,
+    location, employee and status; include employee names, scheduled vs
+    actual, break, payable hours, variance, late/early indicators, notes,
+    rejection reason, approval/rejection metadata, audit fields;
+  - edit pending/rejected entries (start/end, break, notes) with same
+    validation/recalc; add **manual timesheet entries** for missed shifts
+    (employee, location, area, start/end UTC-or-local per contract, break,
+    notes) with same validation as clock-out, creating pending entry with
+    audit fields; employee/location/area must exist/active;
+  - approve pending entry (stores approved_by/approved_at; notifies employee
+    `timesheet_approved`), reject with required reason (stores
+    rejected_by/rejected_at/rejection_reason; notifies employee
+    `timesheet_rejected`), reject→edit→resubmit/approve loop works;
+  - bulk approve selected pending entries atomically/idempotently with
+    per-entry validation and notifications; reject/approve non-pending
+    conflicts return `409` without partial changes;
+  - reopen an approved entry to pending only when **not** included in a
+    finalised pay run (Phase 3: `pay_run_id IS NULL` / no finalised-pay-run
+    link; Phase 4 will add finalised runs) with audit/metadata handling and
+    consistent error (`409`) when locked; employees notified as contract
+    requires;
+  - all mutations server-authorized/validated/transactional; consistent
+    `{error}` JSON.
+- **UI:** manager `/timesheets` review workspace desktop + mobile: filters
+  (week/date, location, employee, status), variance and late/early indicators,
+  inline/dialog edit, manual entry dialog, approve/reject with reason input,
+  row checkboxes + bulk approve, reopen action (hidden/disabled when locked),
+  approval metadata and audit display, empty/error states; no horizontal
+  overflow at 390px/1280px; accessible dialogs/keyboard.
+- **Acceptance criteria:** AC-21, AC-22, AC-18 (employee notifications),
+  AC-3, AC-33.
+- **Automated validation:** `npm test` (state transitions, reason required,
+  bulk atomicity, reopen lock logic, manual entry validation, audit fields,
+  notifications); `npm run test:e2e` (manager filter/edit/approve/reject/bulk/
+  reopen/manual entry flows desktop + mobile, employee notifications created,
+  rejected edit/resubmit loop, cross-role/cross-user denied, no overflow);
+  `npm run gate`.
+- **Manual validation:** manager review workspace desktop + 390px visual/UX
+  check; verify variance/late-early display on scheduled vs unscheduled entry.
+- **Dependencies or blockers:** P3-T1, P3-T2, P3-T3.
+- **Rollback:** revert P3-T4 commits; manager `/timesheets` returns to
+  placeholder; entries/clock data remain in DB.
+
+### P3-T5 Phase 3 authorization, offline-write, regression, docs and gate hardening
+
+- **Scope:** consolidate/extend unit + E2E coverage for AC-19..AC-23 (desktop
+  + 390px mobile); explicit authorization/own-resource/role tests on every new
+  endpoint/page; verify offline clock/timesheet write attempts fail cleanly and
+  are never cached/queued by the service worker (Phase 5 adds offline
+  read-only caching later); verify Phase 1/2 tests unchanged and green; update
+  `README.md` (clock in/out, breaks, timesheets walkthrough; demo accounts) and
+  `AGENTS.md` if needed; `git diff --check`; no secrets/generated DBs/stray/
+  `.pipeline`/taste files tracked; run `npm run db:reset`, `npm run gate`,
+  `npm run test:e2e`.
+- **Acceptance criteria:** AC-19, AC-20, AC-21, AC-22, AC-23 + regression
+  AC-1..AC-18, AC-33, AC-34, AC-35.
+- **Automated validation:** `npm run db:reset`; `npm run gate`; `npm run
+  test:e2e`; `git diff --check`; `git status --short`.
+- **Manual validation:** end-to-end employee + manager walkthrough from fresh
+  `db:reset`: scheduled clock-in/break/clock-out → pending entry with scheduled
+  variance; unscheduled clock-in/out; manager edit/manual entry/approve/reject/
+  bulk/reopen; employee weekly view/edit/resubmit; notifications; desktop +
+  390px visual/taste check; no horizontal overflow.
+- **Dependencies or blockers:** P3-T1–P3-T4.
+- **Rollback:** revert specific task commits; final Phase 3 rollback is
+  reverting all `factory/phase-3-timesheets` commits locally.
+
+## Phase 2 tasks (completed — verified PASS at ae4d949)
 
 Phase 2 builds on the verified Phase 1 foundation (`src/lib/db.ts`,
 `src/lib/schema.ts` migrations, `src/lib/store.ts`, `src/lib/auth.ts` guards,
@@ -989,3 +1217,24 @@ of brittle automated assertions:
   timing enumeration hardening, popover/tab ARIA polish, Phase 2 shell polish
   (notification bell replaces placeholder in P2-T8; schedule rail/week grid in
   P2-T2), manual taste/PWA installability checks.
+
+### Phase 2 — Rostering, availability, leave, offers/swaps and schedule notifications (VERIFIED PASS)
+
+- **Verified commit:** `ae4d949706b5a4fe37be60a3d4ceebdac39f4f16` on
+  `factory/phase-2-rostering` (implementation `a45e0a8`, acceptance
+  correction `4618aff`, fix round 1 `7050024` → `ae4d949`).
+- **Independent Verifier evidence:** `.pipeline/verify-ae4d949.md` (round 2) —
+  Verdict `PASS`, 0 blocking gaps, 0 open findings, 6 advisories. Round 1 at
+  `a45e0a8` was `FAIL` with 4 gaps (`.pipeline/verify-a45e0a8.md`); all 4
+  resolved and verified. Commands passed: `npm run db:reset`, `npm run gate`
+  (19/19 unit tests, 40-route build), `npm run test:e2e` (71/71 Chromium),
+  `git diff --check`.
+- **ACs verified:** AC-9, AC-10, AC-11, AC-12, AC-13, AC-14, AC-15, AC-16,
+  AC-17, AC-18 + regression AC-1..AC-8, AC-33, AC-34, AC-35 new-screen quality.
+- **Tasks complete:** P2-T1, P2-T2, P2-T3, P2-T4, P2-T5, P2-T6, P2-T7, P2-T8,
+  P2-T9 (verified through RYA-32 → RYA-33 → RYA-34 → RYA-35 → RYA-36 → RYA-37).
+- **Verify ⇄ fix rounds used:** 1 of max 3 (round 1 failed; round 2 passed).
+- **Non-blocking advisories carried forward:** assigned-shift UI Duplicate
+  button surfaces AC-11 same-slot overlap (open shifts duplicate; API overrides
+  supported) — consider pre-populated add-shift UX; manual subjective taste
+  review remains manual.

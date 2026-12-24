@@ -82,9 +82,9 @@ AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8, AC-33, AC-34.
 
 ## Phase 2: Rostering, availability, leave, offers/swaps and schedule notifications
 
-**Status:** IN PROGRESS — Acceptance → Implement → Independent Verify chain
-launched on `factory/phase-2-rostering` (detailed tasks P2-T1–P2-T9 in
-`TASKS.md`).
+**Status:** COMPLETE — Independent Verifier round-2 PASS at `ae4d949` on
+`factory/phase-2-rostering` (`.pipeline/verify-ae4d949.md`; AC-9..AC-18 +
+regression met; 0 gaps; 1 verify ⇄ fix round of 3 used).
 
 **Branch:** `factory/phase-2-rostering` (from verified Phase 1 HEAD)
 
@@ -151,6 +151,10 @@ AC-9, AC-10, AC-11, AC-12, AC-13, AC-14, AC-15, AC-16, AC-17, AC-18.
   invisible to employees.
 
 ## Phase 3: Time tracking and timesheets
+
+**Status:** IN PROGRESS — Acceptance → Implement → Independent Verify chain
+launched on `factory/phase-3-timesheets` (detailed tasks P3-T1–P3-T8 in
+`TASKS.md`).
 
 **Branch:** `factory/phase-3-timesheets` (from verified Phase 2 HEAD)
 
