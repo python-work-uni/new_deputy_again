@@ -339,9 +339,11 @@ function SwapDialog({
 export function CalendarClient({
   userId,
   initialWeekStart,
+  timezone,
 }: {
   userId: number;
   initialWeekStart: string;
+  timezone: string;
 }) {
   const [weekStart, setWeekStart] = useState(initialWeekStart);
   const [data, setData] = useState<CalendarData | null>(null);
@@ -353,7 +355,7 @@ export function CalendarClient({
   const [actionError, setActionError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedDate, setSelectedDate] = useState(() => {
-    const today = todayInTimezone("Australia/Sydney");
+    const today = todayInTimezone(timezone);
     const bounds = weekBounds(initialWeekStart, "monday");
     return today >= bounds.startDate && today <= bounds.endDate ? today : initialWeekStart;
   });
@@ -432,14 +434,14 @@ export function CalendarClient({
 
   function goToWeek(nextWeek: string) {
     setWeekStart(nextWeek);
-    const today = todayInTimezone("Australia/Sydney");
+    const today = todayInTimezone(timezone);
     const bounds = weekBounds(nextWeek, "monday");
     setSelectedDate(today >= bounds.startDate && today <= bounds.endDate ? today : nextWeek);
     syncUrl(nextWeek);
   }
 
   function goToToday() {
-    const today = todayInTimezone("Australia/Sydney");
+    const today = todayInTimezone(timezone);
     const currentWeek = weekBounds(today, "monday").startDate;
     setWeekStart(currentWeek);
     setSelectedDate(today);

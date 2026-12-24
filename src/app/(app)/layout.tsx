@@ -18,6 +18,7 @@ export default async function AuthenticatedLayout({ children }: { children: Reac
         preferredName: profile?.preferredName ?? "",
       }}
       businessName={settings.businessName}
+      timezone={settings.timezone || "Australia/Sydney"}
     >
       {children}
     </AppShell>

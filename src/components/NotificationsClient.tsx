@@ -3,11 +3,11 @@
 import { useEffect, useState } from "react";
 import type { NotificationRecord } from "@/lib/rostering-types";
 
-function formatTimestamp(iso: string): string {
+function formatTimestamp(iso: string, timezone: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat("en-AU", {
-    timeZone: "Australia/Sydney",
+    timeZone: timezone,
     day: "numeric",
     month: "short",
     year: "numeric",
@@ -16,7 +16,7 @@ function formatTimestamp(iso: string): string {
   }).format(date);
 }
 
-export function NotificationsClient() {
+export function NotificationsClient({ timezone }: { timezone: string }) {
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -83,7 +83,7 @@ export function NotificationsClient() {
                   <strong>{notification.title}</strong>
                   <span>{notification.body}</span>
                   <time dateTime={notification.createdAt}>
-                    {formatTimestamp(notification.createdAt)}
+                    {formatTimestamp(notification.createdAt, timezone)}
                   </time>
                 </li>
               ))

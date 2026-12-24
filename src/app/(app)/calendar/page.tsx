@@ -38,7 +38,11 @@ export default async function CalendarPage({
           <p className="hl-subtitle">Your personal week view with shifts, leave and availability.</p>
         </div>
       </div>
-      <CalendarClient userId={user.id} initialWeekStart={weekStart} />
+      <CalendarClient
+        userId={user.id}
+        initialWeekStart={weekStart}
+        timezone={settings.timezone || "Australia/Sydney"}
+      />
     </div>
   );
 }

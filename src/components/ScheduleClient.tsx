@@ -58,6 +58,7 @@ interface ScheduleClientProps {
   initialLocations: LocationOption[];
   initialAreas: AreaOption[];
   initialStaff: StaffOption[];
+  timezone: string;
 }
 
 const SHORT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -580,6 +581,7 @@ export function ScheduleClient({
   initialLocations,
   initialAreas,
   initialStaff,
+  timezone,
 }: ScheduleClientProps) {
   const [weekStart, setWeekStart] = useState(initialWeekStart);
   const [locationId, setLocationId] = useState(initialLocationId);
@@ -589,7 +591,7 @@ export function ScheduleClient({
   const [search, setSearch] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
   const [selectedDate, setSelectedDate] = useState(() => {
-    const today = todayInTimezone("Australia/Sydney");
+    const today = todayInTimezone(timezone);
     const bounds = weekBounds(initialWeekStart, "monday");
     return today >= bounds.startDate && today <= bounds.endDate ? today : initialWeekStart;
   });
@@ -683,14 +685,14 @@ export function ScheduleClient({
 
   function goToWeek(nextWeek: string) {
     setWeekStart(nextWeek);
-    const today = todayInTimezone("Australia/Sydney");
+    const today = todayInTimezone(timezone);
     const bounds = weekBounds(nextWeek, "monday");
     setSelectedDate(today >= bounds.startDate && today <= bounds.endDate ? today : nextWeek);
     syncUrl(nextWeek, locationId);
   }
 
   function goToToday() {
-    const today = todayInTimezone("Australia/Sydney");
+    const today = todayInTimezone(timezone);
     const currentWeek = weekBounds(today, "monday").startDate;
     setWeekStart(currentWeek);
     setSelectedDate(today);
@@ -786,8 +788,14 @@ export function ScheduleClient({
     const allShifts = schedule?.shifts
       ? schedule.shifts.filter((shift) => shift.date >= weekStart && shift.date <= weekEnd)
       : [];
+    const areaIds = new Set(initialAreas.map((area) => area.id));
+    const occupiedCells = new Set(
+      allShifts
+        .filter((shift) => areaIds.has(shift.areaId))
+        .map((shift) => `${shift.areaId}:${shift.date}`),
+    );
     return {
-      empty: Math.max(0, initialAreas.length * 7 - allShifts.length),
+      empty: Math.max(0, initialAreas.length * 7 - occupiedCells.size),
       published: allShifts.filter((shift) => shift.status === "published" && !shift.isOpen).length,
       draft: allShifts.filter((shift) => shift.status === "draft").length,
       open: openShifts.length,
@@ -795,7 +803,7 @@ export function ScheduleClient({
       leave: leave.length,
       unavailable: unavailable.length,
     };
-  }, [schedule, openShifts.length, leave.length, unavailable.length, initialAreas.length, weekStart, weekEnd]);
+  }, [schedule, openShifts.length, leave.length, unavailable.length, initialAreas, weekStart, weekEnd]);
 
   const legendItems = [
     { key: "empty", label: "Empty", colour: "#ffffff" },

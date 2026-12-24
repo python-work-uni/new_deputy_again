@@ -1,10 +1,12 @@
 import { NotificationsClient } from "@/components/NotificationsClient";
 import { requirePageUser } from "@/lib/auth";
+import { getBusinessSettings } from "@/lib/store";
 
 export const metadata = { title: "Notifications" };
 
 export default async function NotificationsPage() {
   await requirePageUser();
+  const settings = getBusinessSettings();
 
   return (
     <div className="hl-page">
@@ -15,7 +17,7 @@ export default async function NotificationsPage() {
           <p className="hl-subtitle">Your latest roster, leave, offer and swap updates.</p>
         </div>
       </div>
-      <NotificationsClient />
+      <NotificationsClient timezone={settings.timezone || "Australia/Sydney"} />
     </div>
   );
 }
