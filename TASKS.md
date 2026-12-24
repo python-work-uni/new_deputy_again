@@ -287,6 +287,369 @@ deleting/unpublishing/PATCH-to-draft shifts with linked timesheet entries).
 - **Rollback:** revert specific task commits; final Phase 3 rollback is
   reverting all `factory/phase-3-timesheets` commits locally.
 
+## Phase 3 acceptance contract (adopted at /acceptance, 2026-12-25)
+
+These are the exact test-harness interfaces the Phase 3 red acceptance tests in
+`tests/acceptance/` and `e2e/` address. They are derived from `SPEC.md`
+AC-19..AC-23 (plus AC-3/AC-18/AC-33/AC-35 and Phase 1/2 regression) and
+P3-T1..P3-T5; the Implementer must wire the app to them without changing product
+scope. All dates are local `Australia/Sydney` calendar dates `YYYY-MM-DD`, clock
+times local 24-hour `HH:MM`, and all API timestamps are UTC ISO-8601 strings
+(`...Z`). Durations/breaks/payable/variance are integer minutes; hours are
+numeric minutes / 60 rounded to at most 2 decimals; money is out of Phase 3
+scope. All API errors use the Phase 1 consistent `{ "error": string }` JSON
+shape with `400/401/403/404/409` and never leak stacks/hashes/tokens/passwords.
+
+### Schema (migration `003_phase3_timesheets`)
+
+`npm run db:reset` on an empty or existing Phase 1/2 DB must apply
+`003_phase3_timesheets` (row in `migrations`) additively without breaking the
+Phase 1/2 tables/seed, and repeated `db:reset` must stay deterministic. New
+tables/columns (snake_case; extra columns/indexes allowed):
+
+- `clock_sessions`: `id, employee_id, shift_id (nullable), location_id, area_id, started_at, ended_at (nullable), notes, created_at, updated_at`.
+  Partial unique index enforcing at most one active (`ended_at IS NULL`) session
+  per employee (e.g. `ON clock_sessions(employee_id) WHERE ended_at IS NULL`).
+- `clock_breaks`: `id, clock_session_id, started_at, ended_at (nullable), created_at`.
+  Partial unique index enforcing at most one active break per session (e.g.
+  `ON clock_breaks(clock_session_id) WHERE ended_at IS NULL`). Break rows are
+  multiple per session.
+- `timesheet_entries`: retain the Phase 2 minimal columns `id, employee_id, shift_id, created_at`
+  and add nullable/defaulted columns: `location_id, area_id, work_date, started_at, ended_at, break_minutes` (default 0), `payable_minutes, scheduled_start_at, scheduled_end_at, scheduled_break_minutes, scheduled_payable_minutes, notes` (default `''`), `status` (default `'pending'`, CHECK `pending|approved|rejected`), `rejection_reason, approved_by, approved_at, rejected_by, rejected_at, edited_by, edited_at, resubmitted_at, pay_run_id, source` (default `'clock'`), `created_by, updated_at`.
+  Every new column must be nullable or defaulted so the Phase 2 minimal insert
+  `INSERT INTO timesheet_entries (employee_id, shift_id, created_at) VALUES (...)`
+  still succeeds (defaults yield `status='pending'`, `break_minutes=0`, `notes=''`).
+  `pay_run_id` is the Phase 3 finalised-pay-run lock hook (`NULL` = reopenable;
+  non-NULL = locked in a finalised pay run; Phase 3 has no pay-run table, tests
+  seed `pay_run_id` directly to simulate a lock). Indexes on
+  `(employee_id, work_date)`, `status` and `pay_run_id` are expected.
+
+### Pure domain helpers (`src/lib/timesheets.ts`, P3-T1)
+
+`src/lib/timesheets.ts` must exist and export these pure functions/values (no
+DB/React imports; may import pure helpers from `./rostering`), exercised by
+`tests/acceptance/ac-19-to-23-domain.test.mjs`:
+
+- **Input validation** —
+  `validateTimesheetInput({ startedAt, endedAt, breakMinutes?, notes?, timezone? })`
+  returns `{ ok, errors, durationMinutes?, payableMinutes?, breakMinutes?, workDate? }`:
+  timestamps must parse as valid ISO instants with `startedAt < endedAt`; span
+  must be `<= 1440` minutes; `durationMinutes = floor((endedAt - startedAt) / 60000)`;
+  `breakMinutes` (default 0) must be an integer `>= 0` and `< durationMinutes`;
+  `payableMinutes = durationMinutes - breakMinutes` must be `> 0`; notes
+  optional string max 1000 chars; `workDate` is the local date of `startedAt`
+  in `timezone` (default `Australia/Sydney`). Invalid input → `ok:false` and a
+  non-empty `errors` string array (no throw). Equal/reversed times, negative
+  break, break `>=` span, spans over 24h, sub-minute/zero-payable inputs and
+  invalid ISO/notes are all rejected.
+- **Metrics** —
+  `computeTimesheetMetrics({ startedAt, endedAt, breakMinutes, scheduledStartAt?, scheduledEndAt?, scheduledBreakMinutes?, timezone? })`
+  returns `{ workDate, durationMinutes, payableMinutes, scheduledPayableMinutes, varianceMinutes, varianceHours, lateMinutes, earlyMinutes, isLate, isEarly }`.
+  Linked iff both `scheduledStartAt` and `scheduledEndAt` are supplied:
+  `scheduledPayableMinutes = floor((scheduledEndAt - scheduledStartAt) / 60000) - (scheduledBreakMinutes ?? 0)`;
+  `varianceMinutes = payableMinutes - scheduledPayableMinutes`;
+  `varianceHours = round2(varianceMinutes / 60)`; `lateMinutes = max(0, floor((startedAt - scheduledStartAt) / 60000))`
+  and `isLate = lateMinutes > 5`; `earlyMinutes = max(0, floor((scheduledEndAt - endedAt) / 60000))`
+  and `isEarly = earlyMinutes > 5` (5-minute grace, strictly greater). When
+  unscheduled: `scheduledPayableMinutes`, `varianceMinutes`, `varianceHours`
+  are `null` and `lateMinutes/earlyMinutes` are `0`, `isLate/isEarly` `false`.
+- **Breaks/duration** —
+  `sumBreakMinutes(breaks, { asOf? })` floors each break's `(endedAt ?? asOf) - startedAt`
+  to whole minutes, clamps negative durations to 0 and sums them (active break
+  uses `asOf`, or 0 if neither `endedAt` nor `asOf`). Each break has
+  `{ startedAt, endedAt? }`.
+  `computeClockMetrics({ startedAt, endedAt?, breaks, asOf?, timezone? })`
+  returns `{ elapsedMinutes, breakMinutes, payableMinutes, isOnBreak, activeBreakId }`:
+  `elapsedMinutes = max(0, floor(((endedAt ?? asOf) - startedAt) / 60000))`,
+  `breakMinutes = sumBreakMinutes(breaks, { asOf: endedAt ?? asOf })`,
+  `payableMinutes = max(0, elapsedMinutes - breakMinutes)`, `isOnBreak` true iff
+  a break has no `endedAt`, `activeBreakId` that break's `id` (or `null`).
+- **State machine** —
+  `canTransitionTimesheetStatus(from, action, opts?)` returns `{ ok, to?, error? }`.
+  Actions: `edit` (pending|rejected → same status; approved rejected),
+  `approve` (pending→approved), `reject` (pending→rejected), `resubmit`
+  (rejected→pending), `reopen` (approved→pending only when `opts.payRunId` is
+  `null`/`undefined`; a non-null `payRunId` fails with an error matching
+  `/pay run|locked|finalis/i`). Any other from/action combination fails
+  (`ok:false`, non-empty `error`).
+- **Week grouping** —
+  `groupEntriesByWeek(entries, { weekStart? = "monday" } = {})` groups by the
+  business-timezone week containing each entry's `workDate` (Mon–Sun by
+  default) using `weekBounds`; returns groups sorted by `weekStart` descending
+  (`{ weekStart, weekEnd, totalPayableMinutes, totalPayableHours, entryIds, entries }`)
+  with entries sorted by `startedAt` ascending then `id` ascending, and totals
+  summing all included entries regardless of status.
+
+### HTTP/API contract
+
+All endpoints require the Phase 1 session cookie; unauthenticated calls return
+`401` JSON. Unknown fields in mutation bodies are rejected `400` (consistent
+with `rejectUnknownKeys` in existing routes); invalid/enum/numeric/ID payloads
+return `400` and cause no partial writes; nonexistent entity IDs in payloads →
+`400` (path IDs → `404` when unknown). Own-resource/role violations return
+`403` without changing data (read of another employee's timesheet entry or list
+filter → `403`; unknown entry → `404`). Clock and own-timesheet endpoints are
+available to any signed-in user with an employee profile (employees and manager
+Maya); manager-only endpoints return `403` to employees.
+
+**Clock JSON:**
+- `ClockBreak`: `{ id, clockSessionId, startedAt, endedAt, durationMinutes, active }`.
+- `ClockSession`: `{ id, employeeId, shiftId` (number|null), `locationId, locationName, areaId, areaName, startedAt, endedAt` (ISO|null), `notes, active` (boolean), `elapsedMinutes, breakMinutes, payableMinutes, isOnBreak` (boolean), `activeBreak: ClockBreak|null, breaks: ClockBreak[], createdAt, updatedAt }`.
+- `GET /api/clock` → `200 { serverNow, activeSession: ClockSession|null, scheduledShifts: Shift[], locations: [{ id, name }], areas: [{ id, name }] }`.
+  `scheduledShifts` are the caller's **published assigned** shifts for today
+  (`work_date` = today in business timezone), using the Phase 2 Shift JSON.
+  `activeSession` is only the caller's own active session.
+- `POST /api/clock-in` → `201 { session }`. Body is either `{ shiftId, notes? }`
+  (scheduled clock-in) or `{ locationId, areaId, notes? }` (unscheduled);
+  mixing/omitting both forms → `400`. Server sets `started_at` = request server
+  time (never client-supplied; timestamps are unknown fields → `400`); notes
+  default `''` max 1000. If caller already has an active session → `409` with no
+  new row. Scheduled validation: unknown/draft/unpublished shift → `404`;
+  published shift assigned to another employee → `403`; shift not today in
+  business timezone → `400` (error matching `/today/i`); location/area derive
+  from the shift. Unscheduled validation: location/area must exist (`400`) and
+  active caller required. Creates the `clock_sessions` row atomically.
+- `POST /api/clock-out` (optional body `{ notes? }`; `{}` allowed) → `200 { session, entry }`:
+  requires caller's active session else `409`; server sets `ended_at` = now,
+  auto-closes any active `clock_breaks` row at that same timestamp, computes
+  `durationMinutes = floor((ended_at - started_at) / 60000)`,
+  `breakMinutes = rounded-down summed closed break minutes`,
+  `payableMinutes = durationMinutes - breakMinutes` (must be `> 0`, else `400`
+  and session stays active); creates a `pending` `timesheet_entries` row in the
+  same transaction with `employee_id`, `shift_id` (when scheduled),
+  `location_id/area_id`, `work_date` (local date of `started_at`),
+  `started_at/ended_at`, `break_minutes`, `payable_minutes`, `notes`,
+  `source='clock'`, `created_by=employee_id`, `created_at`; when scheduled also
+  snapshots `scheduled_start_at`, `scheduled_end_at`,
+  `scheduled_break_minutes`, `scheduled_payable_minutes` from the linked
+  published shift. `session` reflects the ended state (`active:false`,
+  `endedAt`, breaks closed); `entry` is the `TimesheetEntry` JSON.
+- `POST /api/clock/breaks/start` (body `{}`) → `201 { session, break }`:
+  requires active session (`409` otherwise) and no active break (`409`
+  otherwise); server `started_at` = now.
+- `POST /api/clock/breaks/end` (body `{}`) → `200 { session, break }`: requires
+  active session and an active break (`409` otherwise); server `ended_at` =
+  now, never before `started_at` (negative duration rejected `400`/`409` without
+  negative persisted values). Further break/notes/clock-out calls after
+  clock-out return `409`.
+- `PATCH /api/clock/notes` body `{ notes }` (required string max 1000, empty
+  allowed) → `200 { session }`; requires active session (`409` otherwise) and
+  persists notes.
+
+**TimesheetEntry JSON:**
+`{ id, employeeId, employeeName, shiftId (number|null), locationId, locationName, areaId, areaName, workDate, startedAt, endedAt, breakMinutes, payableMinutes, payableHours, scheduledStartAt (ISO|null), scheduledEndAt (ISO|null), scheduledBreakMinutes (number|null), scheduledPayableMinutes (number|null), varianceMinutes (number|null), varianceHours (number|null), isLate (boolean), lateMinutes, isEarly (boolean), earlyMinutes, status ("pending"|"approved"|"rejected"), rejectionReason (string|null), notes, source ("clock"|"manual"), createdBy (number|null), createdByName, createdAt, updatedAt, approvedBy (number|null), approvedByName, approvedAt (ISO|null), rejectedBy (number|null), rejectedByName, rejectedAt (ISO|null), editedBy (number|null), editedByName, editedAt (ISO|null), resubmittedAt (ISO|null), payRunId (number|null) }`.
+Metrics (`payableMinutes`, variance, late/early) are recomputed on read/write
+from timestamps/breaks using the pure helpers; linked fields/variance/late/early
+derive from the scheduled snapshot when `shiftId` is non-null, otherwise
+`varianceMinutes/varianceHours` are `null` and late/early false/0.
+
+- **List** — `GET /api/timesheets?weekStart=&date=&locationId=&employeeId=&status=&q=`:
+  - Employees get **own entries only**; a `employeeId` query naming another
+    employee → `403`; omitted/own `employeeId` allowed. Managers get all
+    entries; optional filters: `weekStart` must be a Monday `YYYY-MM-DD`
+    (`400` otherwise) selecting entries whose `workDate` is in that local
+    Mon–Sun week; `date` `YYYY-MM-DD` single work date; `locationId`; `employeeId`;
+    `status` in `pending|approved|rejected` (`400` otherwise); `q` optional text
+    filter over employee name/notes. Invalid dates/query ints/unknown query
+    location → `400`.
+  - `200 { entries: TimesheetEntry[], weeks: [{ weekStart, weekEnd, totalPayableMinutes, totalPayableHours, entryIds, entries }], totalPayableMinutes, totalPayableHours }`.
+    `weeks` groups the filtered `entries` via `groupEntriesByWeek` (newest week
+    first; totals sum all returned entries regardless of status); `entries` flat
+    list newest `workDate`/`startedAt` first (deterministic: `workDate DESC, startedAt DESC, id DESC`).
+- **Detail** — `GET /api/timesheets/[id]` → `200 { entry }`; employee may read
+  only own (`403` for another employee's row, `404` unknown); manager any.
+- **Edit** — `PATCH /api/timesheets/[id]` body subset of
+  `{ startedAt?, endedAt?, breakMinutes?, notes? }` (at least one editable
+  field; unknown fields → `400`). Allowed for own pending/rejected entries
+  (employees) and any pending/rejected entry (manager); foreign employee →
+  `403`; approved entry → `409` (changes nothing); missing/unknown entry →
+  `404`. Validates the resulting complete input with the same rules as
+  clock-out (`validateTimesheetInput`: start < end, span <= 24h, break integer
+  `>=0 < duration`, payable > 0; notes max 1000) → `400` on failure with no
+  change. Recomputes `duration/payable/work_date` (from `startedAt` local date)
+  and metrics; never changes `status` (editing rejected keeps `rejected`);
+  records `edited_by` = acting user id, `edited_at`, `updated_at`; preserves
+  scheduled snapshot fields. Returns `200 { entry }`.
+- **Manual entry** — `POST /api/timesheets` (manager-only; employee `403`)
+  body `{ employeeId, locationId, areaId, startedAt, endedAt, breakMinutes?, notes? }`
+  (unknown fields → `400`; no `shiftId`). Employee must exist and be active
+  (`400` invalid/inactive), location/area must exist (`400`). Same timing/break
+  validation as clock-out (`400`; `workDate` from local `startedAt`). Creates an
+  unscheduled `source='manual'` pending entry with `shift_id`/scheduled fields
+  null, `created_by` = manager id, `created_at/updated_at`; returns
+  `201 { entry }`.
+- **Approve** — `POST /api/timesheets/[id]/approve` (manager-only, body `{}`) →
+  `200 { entry }`: only pending (`409` otherwise, including already
+  approved/rejected); sets `status='approved'`, `approved_by` = manager id,
+  `approved_at` = now, `updated_at`; clears no other fields; creates a
+  `timesheet_approved` notification for the entry's employee
+  (`entityType:'timesheet_entry'`, `entityId: entry.id`, non-empty `title` with
+  `Timesheet approved`, non-empty `body`).
+- **Reject** — `POST /api/timesheets/[id]/reject` (manager-only) body
+  `{ reason }` (required non-empty after trim, max 1000; missing/blank → `400`
+  no change) → only pending (`409` otherwise) → `200 { entry }`: sets
+  `status='rejected'`, `rejection_reason`, `rejected_by` = manager id,
+  `rejected_at` = now, `updated_at`; creates a `timesheet_rejected` notification
+  for the employee with non-empty title/body whose body includes the reason
+  string (`entityType:'timesheet_entry'`, `entityId: entry.id`).
+- **Resubmit** — `POST /api/timesheets/[id]/resubmit` body `{}` (owner employee
+  or manager; other employee `403`) → only rejected (`409` otherwise) →
+  `200 { entry }`: sets `status='pending'`, `resubmitted_at` = now,
+  `rejection_reason = NULL`, `updated_at` (approval fields stay null); audit
+  edit fields preserved. (Rejected → edit → resubmit → approve loop works.)
+- **Reopen** — `POST /api/timesheets/[id]/reopen` (manager-only, body `{}`) →
+  only approved (`409` otherwise) and only when `pay_run_id IS NULL`; when
+  `pay_run_id IS NOT NULL` → `409` error matching `/pay run|locked|finalis/i`
+  with no changes. Success: `status='pending'`, `approved_by/approved_at = NULL`,
+  `rejection_reason = NULL`, `edited_by` = manager id, `edited_at` = now,
+  `updated_at`; returns `200 { entry }`.
+- **Bulk approve** — `POST /api/timesheets/bulk-approve` (manager-only) body
+  `{ ids: number[] }` (non-empty array of unique positive integers; duplicates/
+  empty/invalid → `400`) → validates every id atomically: unknown id → `404`,
+  any entry not pending → `409`; on any failure **no** entry changes and no
+  notification is created. On success all selected entries become approved with
+  the same metadata as single approve, one `timesheet_approved` notification
+  per entry, returns `200 { entries: TimesheetEntry[], approvedCount }`.
+- **Notifications:** approval/rejection only create the types above for the
+  timesheet's owning employee (never other users); existing Phase 2
+  notification list/read endpoints deliver them newest-first.
+
+**Error status summary:** unauthenticated `401`; employee hitting
+manager-only endpoints (`POST /api/timesheets`, approve/reject/reopen/bulk) or
+another employee's resources `403`; unknown path ids `404`; draft/unpublished
+shift clock-in `404`; second active clock-in / break-state conflicts /
+duplicate bulk ids already non-pending / approved-edit or wrong-status
+transition / reopen locked `409`; malformed/unknown fields/out-of-range payloads
+`400`; invalid JSON `400`.
+
+### UI, responsive and accessibility contract (AC-19..AC-23, AC-35)
+
+All authenticated pages keep the Phase 1 shell, visible `h1`, labels and
+`role="alert"` errors, keyboard reachability, Escape/backdrop dialog close via
+`Modal`, touch targets `>= 40px` on mobile primary controls, and no horizontal
+overflow at 1280px or 390px. Errors from API actions render in the documented
+`role="alert"` region and never cause optimistic state changes.
+
+**Home clock card (`/home`, desktop + mobile):** `[data-testid="clock-card"]`
+visible for employees and manager Maya. Contains `[data-testid="clock-now"]`
+(current business-timezone time text). When no active session:
+- radio options `Scheduled shift` and `Unscheduled shift` (accessible radio
+  labels); selecting Scheduled shows select labelled `Today's shift` (first
+  option `Choose a shift` value `""`, then today's published assigned caller
+  shifts with option value = shift id and text including `start12 – end12 ·
+  area`); selecting Unscheduled shows selects labelled `Clock location`
+  (options locations) and `Clock area` (options areas); both modes show
+  `Clock notes` input/textarea; primary button `Clock in`;
+  `[data-testid="clock-error"]` has `role="alert"` (only while error present).
+- Error from API (e.g. `409`) renders in `[data-testid="clock-error"]`, leaves
+  form usable and no active state.
+- **Offline writes:** when offline (`navigator.onLine === false` or fetch
+  fails), Clock in / Clock out / Start break / End break / Save notes must fail
+  cleanly: show a visible error in `[data-testid="clock-error"]` matching
+  `/online|network|offline/i`, do not optimistically enter/modify active state
+  and do not queue a retry; after reconnect/reload no session/entry exists
+  unless the user acts again.
+When active: `[data-testid="active-clock"][data-on-break="true|false"]` visible
+(clock-in form hidden) containing `[data-testid="clock-elapsed"]` text
+`{h}h {mm}m` (e.g. `2h 00m`, from server session startedAt/elapsed),
+`[data-testid="clock-break-state"]` text `On break` or `Working`,
+`[data-testid="clock-break-total"]` text `Break: {n} min`; button `Start break`
+only when not on break, button `End break` only when on break; notes input
+labelled `Clock notes` + button `Save notes` (persists via PATCH notes); button
+`Clock out` (calls clock-out; on success active container disappears and the
+clock-in form returns). Errors render in `[data-testid="clock-error"]`.
+Mobile primary buttons (`Clock in`, `Clock out`, `Start break`, `End break`,
+`Save notes`) are at least 40px tall at 390px.
+
+**Employee `/timesheets` (desktop + mobile):** `h1` includes `Timesheets`;
+container `[data-testid="employee-timesheets"]`; `[data-testid="timesheet-error"]`
+`role="alert"` for action errors. Week groups
+`[data-testid="timesheet-week"][data-week-start="YYYY-MM-DD"][data-total-payable-minutes="<int>"]`
+newest first, each with `[data-testid="timesheet-week-total"]` text
+`{hours} h` (minutes/60, up to 2 decimals, e.g. `7.5 h`, `13.5 h`, `4 h`).
+Entries nested in their week:
+`[data-testid="timesheet-entry"][data-entry-id][data-status="pending|approved|rejected"][data-work-date]`
+with:
+- `[data-testid="entry-date"]` visible date text;
+- `[data-testid="entry-actual"]` `Actual {start12} – {end12}`;
+- `[data-testid="entry-scheduled"]` only when linked: `Scheduled {start12} – {end12}`;
+- `[data-testid="entry-break"]` `Break: {n} min`;
+- `[data-testid="entry-payable"][data-payable-minutes]` `Payable: {hours} h`;
+- `[data-testid="entry-variance"][data-variance-minutes]` only when linked:
+  `Variance: {signedHours} h` (prefix `+` for positive, `-` for negative);
+- `[data-testid="entry-late"]` only when `isLate`, text `Late`;
+  `[data-testid="entry-early"]` only when `isEarly`, text `Early`;
+- `[data-testid="entry-status"]` text `Pending`/`Approved`/`Rejected` (text
+  cue, not colour only); `[data-testid="entry-notes"]` when notes non-empty;
+  `[data-testid="entry-rejection-reason"]` when rejected (contains reason);
+  `[data-testid="entry-approval-meta"]` when approved (contains approver name
+  and `<time datetime>` of approval); `[data-testid="entry-audit-meta"]` when
+  edited (contains editor name and `<time datetime>` of edit).
+- Pending/rejected rows expose button `Edit`; rejected rows expose button
+  `Resubmit` (resubmits and updates row to Pending without a dialog); approved
+  rows expose neither.
+- `Edit` opens `role="dialog"` accessible name `Edit timesheet entry` prefilled
+  with labelled inputs `Date` (date), `Start time`, `End time`,
+  `Unpaid break (minutes)`, `Notes`; buttons `Save entry`, `Cancel`; server
+  validation errors in `role="alert"` inside the dialog keeping it open;
+  saving closes the dialog and refreshes the row; Escape/backdrop closes and
+  restores focus. Dialog fits inside 390px without horizontal overflow; mobile
+  row `Edit`/`Resubmit` controls are at least 40px tall.
+
+**Manager `/timesheets` (desktop + mobile):** `h1` includes `Timesheets`;
+container `[data-testid="manager-timesheets"]`;
+`[data-testid="timesheet-error"]` `role="alert"`. Filter bar
+`[data-testid="timesheet-filters"]`: input labelled `Week of` (`type="date"`,
+filters to local Mon–Sun week), selects labelled `Location` (option
+`All locations` value `""` + locations), `Employee` (`All employees` value
+`""` + active staff full names), `Status` (`All statuses` `""`, `Pending`,
+`Approved`, `Rejected`), and button `Clear filters`; filters apply immediately
+on change. List rows
+`[data-testid="manager-timesheet-entry"][data-entry-id][data-status][data-employee-id]`
+show `[data-testid="entry-employee"]`, date, and the same detail selectors as
+employee rows (`entry-scheduled`, `entry-actual`, `entry-break`,
+`entry-payable` with data attrs, `entry-variance`, `entry-late`,
+`entry-early`, `entry-status`, `entry-notes`, `entry-rejection-reason`,
+`entry-approval-meta`, `entry-audit-meta`); approved locked rows
+(`payRunId != null`) show `[data-testid="entry-locked"]` text and a `Reopen`
+button with `disabled`. Row controls: pending rows have checkbox
+`[data-testid="entry-select"]` with accessible name `Select entry {id}`,
+`Edit`, `Approve`, `Reject`; rejected rows have `Edit`; approved rows have
+`Reopen` (enabled only when `payRunId == null`). Toolbar button
+`Approve selected` (disabled when no selection) bulk-approves selected pending
+rows, clears selection and refreshes. `Approve`/`Reopen` act directly and
+refresh; `Reject` opens `role="dialog"` accessible name
+`Reject timesheet entry` with labelled `Rejection reason` and buttons
+`Confirm rejection`, `Cancel`; blank/whitespace reason shows an error in
+`role="alert"` inside the dialog without closing/calling API; valid reason
+closes and updates the row to Rejected with reason visible. `Edit` opens the
+same `Edit timesheet entry` dialog. Button `Add manual entry` opens
+`role="dialog"` accessible name `Add manual entry` with labelled selects
+`Employee`, `Location`, `Area`, inputs `Date`, `Start time`, `End time`,
+`Unpaid break (minutes)`, `Notes`, and buttons `Save entry`, `Cancel`; server
+validation errors show in `role="alert"` inside the dialog (e.g. end <= start)
+and keep it open; valid save closes, refreshes, and creates a pending manual
+entry (createdBy = manager). Dialogs fit inside 390px, close on Escape/backdrop
+with focus restore, and mobile primary controls are `>= 40px` tall.
+
+### Manual validation (Phase 3 acceptance)
+
+Inherently subjective/manual checks recorded here instead of brittle automated
+assertions:
+
+- Visual taste review of the Home clock card (mobile + desktop) and employee/
+  manager `/timesheets` (week cards, status pills, variance/late/early
+  indicators, edit/reject/manual dialogs) against `deputy_extract_taste/`:
+  typography, spacing, colour tokens, no pure-black text/heavy shadows/pill
+  primary CTAs, touch sizing.
+- Live elapsed timer updates while clocked in (without manual reload) and
+  break-state/accumulated-break presentation during a real work session.
+- Full fresh-`db:reset` employee + manager walkthrough: scheduled clock-in →
+  breaks → notes → clock-out → manager review/edit/manual/approve/reject/bulk/
+  reopen → employee edit/resubmit → notifications, on desktop and 390px handset.
+- Offline banner/online-only messaging and service-worker behavior with real
+  network throttling; confirm no queued writes replay after reconnect.
+
 ## Phase 2 tasks (completed — verified PASS at ae4d949)
 
 Phase 2 builds on the verified Phase 1 foundation (`src/lib/db.ts`,
