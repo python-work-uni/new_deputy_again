@@ -18,8 +18,11 @@ export function TimesheetEditDialog({
 }) {
   const startParts = entry.startedAt ? utcToLocal(entry.startedAt, timezone) : null;
   const endParts = entry.endedAt ? utcToLocal(entry.endedAt, timezone) : null;
-  const [date, setDate] = useState(entry.workDate);
+  const initialDate = startParts?.date ?? entry.workDate;
+  const initialEndDate = endParts?.date ?? initialDate;
+  const [date, setDate] = useState(initialDate);
   const [startTime, setStartTime] = useState(startParts?.time ?? "09:00");
+  const [endDate, setEndDate] = useState(initialEndDate);
   const [endTime, setEndTime] = useState(endParts?.time ?? "17:00");
   const [breakMinutes, setBreakMinutes] = useState(String(entry.breakMinutes));
   const [notes, setNotes] = useState(entry.notes);
@@ -29,8 +32,8 @@ export function TimesheetEditDialog({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    if (!date || !startTime || !endTime) {
-      setError("Date, start time and end time are required.");
+    if (!date || !endDate || !startTime || !endTime) {
+      setError("Date, end date, start time and end time are required.");
       return;
     }
     if (!/^\d+$/.test(breakMinutes.trim())) {
@@ -39,7 +42,7 @@ export function TimesheetEditDialog({
     }
     const breakValue = Number(breakMinutes.trim());
     const startedAt = localToUtc(date, startTime, timezone);
-    const endedAt = localToUtc(date, endTime, timezone);
+    const endedAt = localToUtc(endDate, endTime, timezone);
     setSaving(true);
     try {
       const response = await fetch(`/api/timesheets/${entry.id}`, {
@@ -96,6 +99,18 @@ export function TimesheetEditDialog({
               type="time"
               value={startTime}
               onChange={(event) => setStartTime(event.target.value)}
+            />
+          </div>
+          <div className="hl-field">
+            <label className="hl-label" htmlFor="ts-edit-end-date">
+              End date
+            </label>
+            <input
+              id="ts-edit-end-date"
+              className="hl-input"
+              type="date"
+              value={endDate}
+              onChange={(event) => setEndDate(event.target.value)}
             />
           </div>
           <div className="hl-field">

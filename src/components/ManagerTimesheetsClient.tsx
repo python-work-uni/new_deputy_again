@@ -539,6 +539,7 @@ function ManualEntryDialog({
   const [areaId, setAreaId] = useState("");
   const [date, setDate] = useState("");
   const [startTime, setStartTime] = useState("09:00");
+  const [endDate, setEndDate] = useState("");
   const [endTime, setEndTime] = useState("17:00");
   const [breakMinutes, setBreakMinutes] = useState("0");
   const [notes, setNotes] = useState("");
@@ -548,8 +549,8 @@ function ManualEntryDialog({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
-    if (!employeeId || !locationId || !areaId || !date || !startTime || !endTime) {
-      setError("Employee, location, area, date, start time and end time are required.");
+    if (!employeeId || !locationId || !areaId || !date || !endDate || !startTime || !endTime) {
+      setError("Employee, location, area, date, end date, start time and end time are required.");
       return;
     }
     if (!/^\d+$/.test(breakMinutes.trim())) {
@@ -557,7 +558,7 @@ function ManualEntryDialog({
       return;
     }
     const startedAt = localToUtc(date, startTime, timezone);
-    const endedAt = localToUtc(date, endTime, timezone);
+    const endedAt = localToUtc(endDate, endTime, timezone);
     setSaving(true);
     try {
       const response = await fetch("/api/timesheets", {
@@ -658,7 +659,11 @@ function ManualEntryDialog({
               className="hl-input"
               type="date"
               value={date}
-              onChange={(event) => setDate(event.target.value)}
+              onChange={(event) => {
+                const nextDate = event.target.value;
+                setEndDate((current) => (!current || current === date ? nextDate : current));
+                setDate(nextDate);
+              }}
             />
           </div>
           <div className="hl-field">
@@ -671,6 +676,18 @@ function ManualEntryDialog({
               type="time"
               value={startTime}
               onChange={(event) => setStartTime(event.target.value)}
+            />
+          </div>
+          <div className="hl-field">
+            <label className="hl-label" htmlFor="ts-manual-end-date">
+              End date
+            </label>
+            <input
+              id="ts-manual-end-date"
+              className="hl-input"
+              type="date"
+              value={endDate}
+              onChange={(event) => setEndDate(event.target.value)}
             />
           </div>
           <div className="hl-field">
