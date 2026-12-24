@@ -1,0 +1,97 @@
+# harbourline repository guide
+
+This repository builds **harbourline**, a single-business workforce app for
+**Kestrel Pavilion** (Next.js App Router, TypeScript strict, Tailwind CSS 4,
+SQLite via Node's built-in `node:sqlite`). All work is local: never push, open
+a PR, or merge without explicit Board approval.
+
+## Required local checks
+
+Run focused checks while iterating, then the complete local gate before
+committing:
+
+```bash
+npm run db:reset
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm run gate
+npm run test:e2e
+```
+
+- `npm run lint` — ESLint (Next.js core-web-vitals + TypeScript config).
+- `npm run typecheck` — `tsc --noEmit` with strict TypeScript.
+- `npm test` — Node test runner (`node --test`); discovers
+  `tests/**/*.test.mjs`, including the Phase 1 acceptance suite.
+- `npm run build` — production Next.js build.
+- `npm run gate` — runs `npm run lint && npm run typecheck && npm test && npm run build` in that order.
+- `npm run test:e2e` — Playwright against a production server on
+  `http://localhost:3107` with an isolated SQLite database at
+  `.tmp/e2e/harbourline-e2e.db`; the web server command resets the DB, builds
+  and starts the app.
+- `npm run db:reset` — deletes and recreates the SQLite database at
+  `process.env.DATABASE_PATH || data/harbourline.db` and seeds the deterministic
+  Kestrel Pavilion baseline.
+- `npm run dev` — local development server.
+
+## Repository layout
+
+- `src/app/` — App Router pages, route handlers (`src/app/api/**`) and the
+  public PWA endpoints (`manifest.webmanifest`, `/offline`, root layout).
+- `src/app/(app)/` — authenticated application shell and routes (`/home`,
+  `/schedule`, `/calendar`, `/timesheets`, `/team`, `/payroll`, `/profile`,
+  `/staff`, `/settings`).
+- `src/components/` — client UI (shell, login, staff directory, settings,
+  profile, service-worker registration).
+- `src/lib/` — SQLite connection/migrations/seed, password hashing, sessions,
+  auth guards, validation, consistent API errors and data access.
+- `scripts/reset-db.ts` — `npm run db:reset` entry point.
+- `public/` — service worker `/sw.js` and PNG PWA icons.
+- `tests/acceptance/` — Node acceptance tests (do not weaken or skip).
+- `e2e/` — Playwright acceptance tests and support helpers (do not weaken or
+  skip).
+- `SPEC.md`, `ROADMAP.md`, `TASKS.md`, `MAP.md`, `ANSWERS.md` — canonical
+  planning documents; do not mark tasks/ACs complete without verifier PASS
+  evidence.
+
+## Data and security rules
+
+- `DATABASE_PATH` overrides the SQLite path; default is
+  `data/harbourline.db`. Both are gitignored; never commit `.db`, `.sqlite`,
+  `.env` or `.pipeline/` files.
+- Use parameterised SQL only. Multi-record writes go through
+  `withTransaction()` in `src/lib/db.ts`.
+- Passwords are stored only as `scrypt$<salt>$<derived>` salted hashes
+  (`src/lib/password.ts`). Sessions store only a SHA-256 hash of a random token
+  in `sessions.token_hash`; the raw token lives only in the
+  `harbourline_session` cookie (`HttpOnly`, `SameSite=Lax`, `Path=/`, `Secure`
+  in production, 30-day max-age).
+- Server-side auth/RBAC is mandatory on every page, route handler and mutation:
+  use `requirePageUser` / `requireManagerPage` for pages and
+  `requireApiUser` / `requireApiManager` for route handlers. Never trust
+  client-supplied user IDs, roles or prices.
+- API errors use the consistent `{ "error": string }` JSON shape with statuses
+  `400/401/403/404/409`; never return stacks, password hashes, session tokens or
+  plaintext passwords.
+- Seed/reset is deterministic and idempotent; demo credentials in `README.md`
+  are local test data, not production secrets.
+
+## UI and PWA conventions
+
+- Design tokens are CSS custom properties on `:root` in `src/app/globals.css`
+  (`--hl-desktop-*`, `--hl-mobile-*`). Desktop uses Inter, white ground, plum
+  ink `#1e163c`, 8px radius and a 64px top bar with a flat `#d8d8d8` active
+  nav tab. Mobile (<=767px) uses Roboto, lilac ground `#f3f2f7`, white 16px
+  cards and a fixed floating pill bottom nav.
+- Fonts are self-hosted through `@fontsource/inter` and `@fontsource/roboto`;
+  do not add external font/CDN/service requests.
+- New UI should include visible labels, keyboard focus-visible styles, touch
+  targets of at least 40px on mobile and no horizontal overflow at 390px or
+  1280px.
+- The Phase 1 service worker (`public/sw.js`) precaches the offline shell,
+  manifest and icons only. Authenticated schedule/timesheet caching is deferred
+  to Phase 5; do not cache `/api/*` responses.
+- Never weaken, skip, delete or rewrite acceptance tests to force a green
+  check. If a criterion is contradictory or impossible, stop and report a spec
+  defect.
