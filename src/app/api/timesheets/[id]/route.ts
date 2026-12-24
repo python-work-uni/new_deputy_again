@@ -41,6 +41,12 @@ export async function PATCH(request: Request, context: IdContext) {
     if (user.role !== "manager" && existing.employeeId !== user.id) {
       throw new ApiError(403, "You can only edit your own timesheet entries");
     }
+    if (existing.payRunId !== null) {
+      throw new ApiError(
+        409,
+        "Timesheet entry is locked in a finalised pay run and cannot be edited",
+      );
+    }
     const transition = canTransitionTimesheetStatus(existing.status, "edit");
     if (!transition.ok) throw new ApiError(409, transition.error ?? "Entry cannot be edited");
 

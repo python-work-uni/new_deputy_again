@@ -711,7 +711,7 @@ export function updateTimesheetEntryTiming(
       `UPDATE timesheet_entries SET
          started_at = ?, ended_at = ?, break_minutes = ?, payable_minutes = ?, work_date = ?,
          notes = ?, edited_by = ?, edited_at = ?, updated_at = ?
-       WHERE id = ? AND status IN ('pending', 'rejected')`,
+       WHERE id = ? AND status IN ('pending', 'rejected') AND pay_run_id IS NULL`,
     )
     .run(
       input.startedAt,
