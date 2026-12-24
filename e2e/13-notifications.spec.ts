@@ -388,3 +388,54 @@ test("AC-18 UI mobile: a user with no notifications sees the empty state without
   await expect(list.locator('[data-testid="notification-item"]')).toHaveCount(0);
   await expectNoHorizontalOverflow(page, "mobile empty notifications page");
 });
+
+test("AC-35 UI: desktop notifications popover moves/traps focus and restores it on Escape", async ({
+  page,
+}) => {
+  const manager = await managerClient();
+  const dir = await loadDirectory(manager);
+  const createdShiftIds: Array<number | string> = [];
+  try {
+    const shift = await publishAssignedShift(
+      manager,
+      dir,
+      "owen@kestrel.test",
+      "2027-09-27",
+      "AC35 popover focus management",
+    );
+    createdShiftIds.push(shift.id);
+
+    await signIn(page, "owen@kestrel.test", SEED_PASSWORD);
+    const trigger = page.getByRole("button", { name: /notifications/i });
+    await expect(trigger).toBeVisible();
+    await trigger.focus();
+    await trigger.click();
+    const popover = page.getByRole("dialog", { name: /^notifications$/i });
+    await expect(popover).toBeVisible();
+
+    const focusInsidePopover = (): Promise<boolean> =>
+      popover.evaluate(
+        (el) => el === document.activeElement || el.contains(document.activeElement),
+      );
+    await expect
+      .poll(focusInsidePopover, {
+        message: "opening the notifications popover must move focus into it",
+        timeout: 5000,
+      })
+      .toBe(true);
+
+    for (const key of ["Tab", "Tab", "Tab", "Shift+Tab", "Shift+Tab"]) {
+      await page.keyboard.press(key);
+      expect(
+        await focusInsidePopover(),
+        `focus escaped the notifications popover after ${key}`,
+      ).toBe(true);
+    }
+
+    await page.keyboard.press("Escape");
+    await expect(popover).toBeHidden();
+    await expect(trigger).toBeFocused();
+  } finally {
+    await cleanupShifts(manager, createdShiftIds);
+  }
+});

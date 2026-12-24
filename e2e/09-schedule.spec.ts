@@ -1,16 +1,22 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import {
   addDays,
   cleanupShifts,
   createShift,
   createShiftRaw,
+  deleteTimesheetEntry,
+  employeeClient,
+  getNotifications,
   gotoWithQuery,
+  insertDraftShiftInDb,
+  insertLinkedTimesheetEntry,
   loadDirectory,
   managerClient,
   putAvailability,
   resetAvailability,
   sydneyToday,
+  timesheetRowsForShift,
   weekStartOf,
 } from "./support/phase2";
 import { expectJsonContent, expectJsonError } from "./support/assertions";
@@ -19,17 +25,6 @@ import { expectNoHorizontalOverflow, signIn } from "./support/ui";
 
 // AC-9, AC-10, AC-11: manager Week-by-Area schedule UI (desktop + mobile),
 // shift dialog CRUD/draft/publish/duplicate/delete, conflict/warning feedback.
-
-async function visibleShiftIds(page: Page): Promise<string[]> {
-  const blocks = page.locator('[data-testid="shift-block"]:visible');
-  const count = await blocks.count();
-  const ids: string[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const id = await blocks.nth(i).getAttribute("data-shift-id");
-    if (id) ids.push(id);
-  }
-  return ids;
-}
 
 test("AC-9: manager Week-by-Area schedule shows Mon-Sun grid, navigation, location switcher, search, area bands, open shifts and legend", async ({
   page,
@@ -260,26 +255,49 @@ test("AC-10: manager shift create/edit/duplicate/delete, draft publish/unpublish
     await expect(block).toHaveAttribute("data-status", "draft");
     expectJsonError(await employee.get(`/api/shifts/${shiftId}`), 404);
 
-    // Duplicate produces a second draft, and Publish all drafts publishes both.
-    await block.getByRole("button", { name: /^edit$/i }).click();
-    const dupDialog = page.getByRole("dialog", { name: /^edit shift$/i });
-    await expect(dupDialog).toBeVisible();
-    await dupDialog.getByRole("button", { name: /^duplicate$/i }).click();
-    await expect(dupDialog).toBeHidden();
-    await expect(page.locator('[data-testid="shift-block"][data-date="2027-03-15"]')).toHaveCount(2);
-    const idsBeforePublish = await visibleShiftIds(page);
-    for (const id of idsBeforePublish) {
-      if (Number(id) !== shiftId) createdIds.push(Number(id));
+    // Duplicate to a valid (non-conflicting) slot via the API; default status is draft.
+    const duplicateRes = await manager.post(`/api/shifts/${shiftId}/duplicate`, {
+      data: { date: "2027-03-16", startTime: "09:00", endTime: "18:00" },
+    });
+    expect(duplicateRes.status, duplicateRes.text).toBe(201);
+    const duplicateBody = expectJsonContent(duplicateRes, 201);
+    const duplicateId = Number(duplicateBody.shift.id);
+    createdIds.push(duplicateId);
+    expect(duplicateBody.shift.status).toBe("draft");
+    expect(duplicateBody.shift.date).toBe("2027-03-16");
+    expect(Number(duplicateBody.shift.employeeId)).toBe(dir.staffId("owen@kestrel.test"));
+    expect(Array.isArray(duplicateBody.warnings)).toBe(true);
+
+    // Add a second non-overlapping draft in the same week/location for publish-all.
+    const tessaDraft = await createShift(manager, dir, "tessa@kestrel.test", {
+      date: "2027-03-17",
+      startTime: "10:00",
+      endTime: "14:00",
+      breakMinutes: 0,
+      notes: "E2E publish-all sibling",
+      locationId: locationKp,
+      areaId: dir.areaId("Guest Desk"),
+      status: "draft",
+    });
+    createdIds.push(tessaDraft.id);
+
+    await gotoWithQuery(page, "/schedule", { weekStart, locationId: locationKp });
+    const publishIds = [shiftId, duplicateId, Number(tessaDraft.id)];
+    for (const id of publishIds) {
+      await expect(page.locator(`[data-testid="shift-block"][data-shift-id="${id}"]`)).toBeVisible();
     }
     await page.getByRole("button", { name: /^publish all drafts$/i }).click();
-    await expect(page.locator('[data-testid="shift-block"][data-date="2027-03-15"][data-status="draft"]')).toHaveCount(0);
-    for (const id of idsBeforePublish) {
-      expectJsonContent(await manager.get(`/api/shifts/${id}`), 200);
-      expect(expectJsonContent(await manager.get(`/api/shifts/${id}`), 200).shift.status).toBe("published");
+    for (const id of publishIds) {
+      await expect(page.locator(`[data-testid="shift-block"][data-shift-id="${id}"]`)).toHaveAttribute(
+        "data-status",
+        "published",
+      );
+      const published = expectJsonContent(await manager.get(`/api/shifts/${id}`), 200).shift;
+      expect(published.status).toBe("published");
     }
+    expectJsonContent(await employee.get(`/api/shifts/${duplicateId}`), 200);
 
     // Delete the duplicate via the edit dialog.
-    const duplicateId = idsBeforePublish.find((id) => Number(id) !== shiftId)!;
     await page.locator(`[data-testid="shift-block"][data-shift-id="${duplicateId}"]`).getByRole("button", { name: /^edit$/i }).click();
     const deleteDialog = page.getByRole("dialog", { name: /^edit shift$/i });
     await expect(deleteDialog).toBeVisible();
@@ -692,6 +710,361 @@ test("AC-10/AC-11 API: validation, overlap/leave conflicts and schedule visibili
     }
     await cleanupShifts(manager, createdShifts);
   }
+});
+
+test("AC-11 regression: duplicate enforces overlap/leave conflicts and checks published copies", async () => {
+  const manager = await managerClient();
+  const dir = await loadDirectory(manager);
+  const owen = await employeeClient("owen@kestrel.test");
+  const locationKp = dir.locationId("Kestrel Pavilion");
+  const floorLead = dir.areaId("Floor Lead");
+  const weekStart = "2027-05-03";
+  const sourceNotes = "AC11 regression duplicate source";
+  const createdShifts: Array<number | string> = [];
+  let leaveId: number | null = null;
+  let owenTouched = false;
+  try {
+    const source = await createShift(manager, dir, "owen@kestrel.test", {
+      date: "2027-05-03",
+      startTime: "09:00",
+      endTime: "17:00",
+      breakMinutes: 30,
+      locationId: locationKp,
+      areaId: floorLead,
+      notes: sourceNotes,
+      status: "published",
+    });
+    createdShifts.push(source.id);
+    const put = await putAvailability(owen, {
+      monday: { available: true, startTime: "09:00", endTime: "17:00" },
+      tuesday: { available: false },
+      wednesday: { available: false },
+      thursday: { available: false },
+      friday: { available: false },
+      saturday: { available: false },
+      sunday: { available: false },
+    });
+    expect(put.status, put.text).toBe(200);
+    owenTouched = true;
+
+    const leaveRes = await owen.post("/api/leave", {
+      data: {
+        type: "annual",
+        startDate: "2027-05-06",
+        endDate: "2027-05-06",
+        reason: "AC11 duplicate leave block",
+      },
+    });
+    expect(leaveRes.status, leaveRes.text).toBe(201);
+    leaveId = Number(expectJsonContent(leaveRes, 201).request.id);
+    const approveRes = await manager.post(`/api/leave/${leaveId}/approve`, {
+      data: { note: "Approved AC11 duplicate leave" },
+    });
+    expect(approveRes.status, approveRes.text).toBe(200);
+
+    const sourceRowsInSchedule = async (): Promise<number> => {
+      const schedule = expectJsonContent(
+        await manager.get(`/api/schedule?weekStart=${weekStart}&locationId=${locationKp}`),
+        200,
+      );
+      return (schedule.shifts as Array<any>).filter(
+        (s) =>
+          Number(s.id) === Number(source.id) ||
+          (s.date === "2027-05-03" &&
+            Number(s.employeeId) === dir.staffId("owen@kestrel.test") &&
+            s.notes === sourceNotes),
+      ).length;
+    };
+    expect(await sourceRowsInSchedule(), "only the source shift exists initially").toBe(1);
+
+    for (const [label, overrides] of [
+      ["same-slot default draft", {}],
+      ["same-slot explicit published", { status: "published" }],
+      ["partial overlap", { startTime: "12:00", endTime: "20:00" }],
+    ] as const) {
+      const res = await manager.post(`/api/shifts/${source.id}/duplicate`, { data: overrides });
+      if (res.status === 201) {
+        const leakedId = Number(res.json()?.shift?.id);
+        if (Number.isFinite(leakedId)) createdShifts.push(leakedId);
+      }
+      const err = expectJsonError(res, 409);
+      expect(err, label).toMatch(/overlap|conflict/i);
+      expect(await sourceRowsInSchedule(), `${label}: no extra row created`).toBe(1);
+    }
+
+    const sourceAfter = expectJsonContent(await manager.get(`/api/shifts/${source.id}`), 200).shift;
+    expect(sourceAfter.date).toBe("2027-05-03");
+    expect(sourceAfter.startTime).toBe("09:00");
+    expect(sourceAfter.endTime).toBe("17:00");
+    expect(sourceAfter.notes).toBe(sourceNotes);
+    expect(sourceAfter.status).toBe("published");
+    expect(Number(sourceAfter.employeeId)).toBe(dir.staffId("owen@kestrel.test"));
+
+    const leaveDup = await manager.post(`/api/shifts/${source.id}/duplicate`, {
+      data: { date: "2027-05-06" },
+    });
+    if (leaveDup.status === 201) {
+      const leakedId = Number(leaveDup.json()?.shift?.id);
+      if (Number.isFinite(leakedId)) createdShifts.push(leakedId);
+    }
+    const leaveErr = expectJsonError(leaveDup, 409);
+    expect(leaveErr).toMatch(/leave/i);
+    expect(await sourceRowsInSchedule(), "leave conflict creates no extra row").toBe(1);
+    const leaveSchedule = expectJsonContent(
+      await manager.get(`/api/schedule?weekStart=${weekStart}&locationId=${locationKp}`),
+      200,
+    );
+    expect(
+      (leaveSchedule.shifts as Array<any>).some(
+        (s) =>
+          s.date === "2027-05-06" &&
+          Number(s.employeeId) === dir.staffId("owen@kestrel.test"),
+      ),
+    ).toBe(false);
+
+    // Valid draft duplicate to a non-conflicting slot; availability mismatch warns only.
+    const validDraftRes = await manager.post(`/api/shifts/${source.id}/duplicate`, {
+      data: { date: "2027-05-04", startTime: "09:00", endTime: "13:00" },
+    });
+    expect(validDraftRes.status, validDraftRes.text).toBe(201);
+    const validDraftBody = expectJsonContent(validDraftRes, 201);
+    createdShifts.push(validDraftBody.shift.id);
+    expect(validDraftBody.shift.status).toBe("draft");
+    expect(validDraftBody.shift.date).toBe("2027-05-04");
+    expect(Number(validDraftBody.shift.employeeId)).toBe(dir.staffId("owen@kestrel.test"));
+    expect(Array.isArray(validDraftBody.warnings)).toBe(true);
+    expect(
+      validDraftBody.warnings.some(
+        (w: any) => w.code === "availability" && typeof w.message === "string" && w.message.length > 0,
+      ),
+    ).toBe(true);
+
+    // Explicit published duplicate also passes conflict checks on a valid slot.
+    const validPublishedRes = await manager.post(`/api/shifts/${source.id}/duplicate`, {
+      data: { date: "2027-05-05", startTime: "09:00", endTime: "13:00", status: "published" },
+    });
+    expect(validPublishedRes.status, validPublishedRes.text).toBe(201);
+    const validPublishedBody = expectJsonContent(validPublishedRes, 201);
+    createdShifts.push(validPublishedBody.shift.id);
+    expect(validPublishedBody.shift.status).toBe("published");
+    expect(Array.isArray(validPublishedBody.warnings)).toBe(true);
+    expectJsonContent(await owen.get(`/api/shifts/${validPublishedBody.shift.id}`), 200);
+  } finally {
+    if (owenTouched) await resetAvailability(owen);
+    if (leaveId !== null) {
+      try {
+        await owen.post(`/api/leave/${leaveId}/cancel`, { data: {} });
+      } catch {
+        // cleanup best-effort
+      }
+    }
+    await cleanupShifts(manager, createdShifts);
+  }
+});
+
+test("AC-11 regression: publish-all validates drafts pairwise and fails all-or-nothing", async () => {
+  const manager = await managerClient();
+  const dir = await loadDirectory(manager);
+  const owen = await employeeClient("owen@kestrel.test");
+  const tessa = await employeeClient("tessa@kestrel.test");
+  const locationKp = dir.locationId("Kestrel Pavilion");
+  const floorLead = dir.areaId("Floor Lead");
+  const guestDesk = dir.areaId("Guest Desk");
+  const weekStart = "2027-05-17";
+  const createdShifts: Array<number | string> = [];
+  try {
+    const owenId = dir.staffId("owen@kestrel.test");
+    const draftA = insertDraftShiftInDb({
+      employeeId: owenId,
+      locationId: locationKp,
+      areaId: floorLead,
+      date: "2027-05-17",
+      startTime: "09:00",
+      endTime: "13:00",
+      notes: "AC11 publish-all overlapping draft A",
+    });
+    createdShifts.push(draftA);
+    const draftB = insertDraftShiftInDb({
+      employeeId: owenId,
+      locationId: locationKp,
+      areaId: floorLead,
+      date: "2027-05-17",
+      startTime: "11:00",
+      endTime: "15:00",
+      notes: "AC11 publish-all overlapping draft B",
+    });
+    createdShifts.push(draftB);
+    const siblingDraft = await createShift(manager, dir, "tessa@kestrel.test", {
+      date: "2027-05-18",
+      startTime: "10:00",
+      endTime: "14:00",
+      breakMinutes: 0,
+      locationId: locationKp,
+      areaId: guestDesk,
+      notes: "AC11 publish-all valid sibling",
+      status: "draft",
+    });
+    createdShifts.push(siblingDraft.id);
+
+    const res = await manager.post("/api/shifts/publish-all", {
+      data: { weekStart, locationId: locationKp },
+    });
+    const err = expectJsonError(res, 409);
+    expect(err).toMatch(/overlap|conflict/i);
+
+    for (const id of [draftA, draftB, siblingDraft.id]) {
+      const shift = expectJsonContent(await manager.get(`/api/shifts/${id}`), 200).shift;
+      expect(shift.status, `shift ${id} must remain draft after failed publish-all`).toBe("draft");
+    }
+    const owenSchedule = expectJsonContent(
+      await owen.get(`/api/schedule?weekStart=${weekStart}&locationId=${locationKp}`),
+      200,
+    );
+    expect(
+      (owenSchedule.shifts as Array<any>).some((s) =>
+        [draftA, draftB].map(Number).includes(Number(s.id)),
+      ),
+    ).toBe(false);
+    const tessaSchedule = expectJsonContent(
+      await tessa.get(`/api/schedule?weekStart=${weekStart}&locationId=${locationKp}`),
+      200,
+    );
+    expect(
+      (tessaSchedule.shifts as Array<any>).some(
+        (s) => Number(s.id) === Number(siblingDraft.id),
+      ),
+    ).toBe(false);
+    const owenCalendar = expectJsonContent(
+      await owen.get(`/api/calendar?weekStart=${weekStart}`),
+      200,
+    );
+    expect(
+      (owenCalendar.shifts as Array<any>).some((s) =>
+        [draftA, draftB].map(Number).includes(Number(s.id)),
+      ),
+    ).toBe(false);
+    const tessaCalendar = expectJsonContent(
+      await tessa.get(`/api/calendar?weekStart=${weekStart}`),
+      200,
+    );
+    expect(
+      (tessaCalendar.shifts as Array<any>).some(
+        (s) => Number(s.id) === Number(siblingDraft.id),
+      ),
+    ).toBe(false);
+
+    const owenNotifications = await getNotifications(owen);
+    const failedShiftIds = new Set([draftA, draftB, Number(siblingDraft.id)].map(Number));
+    expect(
+      owenNotifications.notifications.some(
+        (n) => n.type === "shift_published" && failedShiftIds.has(Number(n.entityId)),
+      ),
+    ).toBe(false);
+    const tessaNotifications = await getNotifications(tessa);
+    expect(
+      tessaNotifications.notifications.some(
+        (n) =>
+          n.type === "shift_published" &&
+          Number(n.entityId) === Number(siblingDraft.id),
+      ),
+    ).toBe(false);
+  } finally {
+    await cleanupShifts(manager, createdShifts);
+  }
+});
+
+test("AC-10 regression: linked timesheet blocks delete across status trick paths without data loss", async () => {
+  const manager = await managerClient();
+  const dir = await loadDirectory(manager);
+  const shift = await createShift(manager, dir, "owen@kestrel.test", {
+    date: "2027-06-07",
+    startTime: "09:00",
+    endTime: "17:00",
+    breakMinutes: 30,
+    notes: "AC10 linked timesheet status trick guard",
+    locationId: dir.locationId("Kestrel Pavilion"),
+    areaId: dir.areaId("Floor Lead"),
+    status: "published",
+  });
+  let entryId: number | null = null;
+  try {
+    entryId = insertLinkedTimesheetEntry(dir.staffId("owen@kestrel.test"), shift.id);
+
+    // Published delete is blocked and preserves both shift and linked timesheet.
+    expectJsonError(await manager.delete(`/api/shifts/${shift.id}`), 409);
+    expect(timesheetRowsForShift(shift.id).some((r) => Number(r.id) === entryId)).toBe(true);
+    expect(expectJsonContent(await manager.get(`/api/shifts/${shift.id}`), 200).shift.status).toBe(
+      "published",
+    );
+
+    // Unpublish trick: either rejected or allowed, but delete must still be 409.
+    const unpublishRes = await manager.post(`/api/shifts/${shift.id}/unpublish`, { data: {} });
+    expect(
+      [200, 409],
+      `unpublish with linked timesheet returned ${unpublishRes.status}: ${unpublishRes.text}`,
+    ).toContain(unpublishRes.status);
+    if (unpublishRes.status === 200) {
+      expect(expectJsonContent(unpublishRes, 200).shift.status).toBe("draft");
+    }
+    expectJsonError(await manager.delete(`/api/shifts/${shift.id}`), 409);
+    expectJsonContent(await manager.get(`/api/shifts/${shift.id}`), 200);
+    expect(timesheetRowsForShift(shift.id).some((r) => Number(r.id) === entryId)).toBe(true);
+
+    // PATCH-to-draft trick: delete must still be 409 with data preserved.
+    const patchRes = await manager.patch(`/api/shifts/${shift.id}`, {
+      data: { status: "draft" },
+    });
+    expect(
+      [200, 409],
+      `PATCH-to-draft with linked timesheet returned ${patchRes.status}: ${patchRes.text}`,
+    ).toContain(patchRes.status);
+    if (patchRes.status === 200) {
+      expect(expectJsonContent(patchRes, 200).shift.status).toBe("draft");
+    }
+    expectJsonError(await manager.delete(`/api/shifts/${shift.id}`), 409);
+    expectJsonContent(await manager.get(`/api/shifts/${shift.id}`), 200);
+    expect(timesheetRowsForShift(shift.id).some((r) => Number(r.id) === entryId)).toBe(true);
+  } finally {
+    if (entryId !== null) deleteTimesheetEntry(entryId);
+    await cleanupShifts(manager, [shift.id]);
+  }
+});
+
+test("AC-35 UI: shared modal closes on backdrop click but not inside and restores focus", async ({
+  page,
+}) => {
+  const manager = await managerClient();
+  const dir = await loadDirectory(manager);
+  await signIn(page, "maya@kestrel.test", SEED_PASSWORD);
+  await gotoWithQuery(page, "/schedule", {
+    weekStart: "2027-06-14",
+    locationId: dir.locationId("Kestrel Pavilion"),
+  });
+  const trigger = page.getByRole("button", { name: /^add shift$/i });
+  await trigger.click();
+  const dialog = page.getByRole("dialog", { name: /^add shift$/i });
+  await expect(dialog).toBeVisible();
+
+  // Clicking inside the dialog must not dismiss it.
+  await dialog.getByRole("heading", { name: /^add shift$/i }).click();
+  await expect(dialog).toBeVisible();
+
+  // Clicking the backdrop outside the dialog closes it and restores focus.
+  const box = await dialog.boundingBox();
+  expect(box, "dialog must have a bounding box").not.toBeNull();
+  expect(box!.x, "dialog should not cover the left edge of the viewport").toBeGreaterThan(20);
+  expect(box!.y, "dialog should not cover the top edge of the viewport").toBeGreaterThan(20);
+  await page.mouse.click(8, 8);
+  await expect(dialog).toBeHidden();
+  await expect(trigger).toBeFocused();
+
+  // Escape still closes and restores focus to the trigger.
+  await trigger.click();
+  const reopened = page.getByRole("dialog", { name: /^add shift$/i });
+  await expect(reopened).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(reopened).toBeHidden();
+  await expect(trigger).toBeFocused();
 });
 
 async function addDateBlockFor(client: any, date: string): Promise<{ id: number | null }> {

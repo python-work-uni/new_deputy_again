@@ -247,6 +247,42 @@ export function deleteTimesheetEntry(id: number | string): void {
   });
 }
 
+// Inserts draft shifts out-of-band to exercise publish-all validation against
+// legacy/pre-existing overlapping drafts that normal save validation rejects.
+export function insertDraftShiftInDb(input: {
+  employeeId: number;
+  locationId: number;
+  areaId: number;
+  date: string;
+  startTime: string;
+  endTime: string;
+  breakMinutes?: number;
+  notes?: string;
+}): number {
+  return withDb((db) => {
+    const now = new Date().toISOString();
+    const result = db
+      .prepare(
+        `INSERT INTO shifts (employee_id, location_id, area_id, work_date, start_time, end_time,
+                             break_minutes, notes, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`,
+      )
+      .run(
+        input.employeeId,
+        input.locationId,
+        input.areaId,
+        input.date,
+        input.startTime,
+        input.endTime,
+        input.breakMinutes ?? 0,
+        input.notes ?? "",
+        now,
+        now,
+      );
+    return Number(result.lastInsertRowid);
+  });
+}
+
 export function findPendingLeaveRow(leaveId: number | string): Record<string, any> | undefined {
   return queryOne("SELECT * FROM leave_requests WHERE id = ?", leaveId);
 }

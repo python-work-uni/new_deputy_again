@@ -727,3 +727,208 @@ test("AC-17 UI: swap request/accept, manager review compares slots, conflict ale
     await cleanupShifts(manager, createdShifts);
   }
 });
+
+test("AC-16/AC-17 regression: unpublishing shifts masks draft details from employee offers/swaps and blocks accept", async ({
+  page,
+}) => {
+  const manager = await managerClient();
+  const dir = await loadDirectory(manager);
+  const owen = await employeeClient("owen@kestrel.test");
+  const tessa = await employeeClient("tessa@kestrel.test");
+  const weekStart = "2027-10-04";
+  const locationKp = dir.locationId("Kestrel Pavilion");
+  const floorLead = dir.areaId("Floor Lead");
+  const guestDesk = dir.areaId("Guest Desk");
+  const offerSecret = "AC-SECRET-OFFER-DRAFT-NOTE";
+  const swapSecretA = "AC-SECRET-SWAP-DRAFT-NOTE-A";
+  const swapSecretB = "AC-SECRET-SWAP-DRAFT-NOTE-B";
+  const createdShifts: Array<number | string> = [];
+  try {
+    const offerShift = await createShift(manager, dir, "owen@kestrel.test", {
+      date: "2027-10-04",
+      startTime: "09:00",
+      endTime: "17:00",
+      breakMinutes: 30,
+      locationId: locationKp,
+      areaId: floorLead,
+      notes: offerSecret,
+      status: "published",
+    });
+    createdShifts.push(offerShift.id);
+    const offerRes = await owen.post("/api/shift-offers", {
+      data: {
+        shiftId: offerShift.id,
+        targetType: "employee",
+        targetEmployeeId: dir.staffId("tessa@kestrel.test"),
+        note: "AC16 offer after unpublish",
+      },
+    });
+    expect(offerRes.status, offerRes.text).toBe(201);
+    const offer = expectJsonContent(offerRes, 201).offer;
+
+    const owenSwapShift = await createShift(manager, dir, "owen@kestrel.test", {
+      date: "2027-10-05",
+      startTime: "09:00",
+      endTime: "17:00",
+      breakMinutes: 0,
+      locationId: locationKp,
+      areaId: floorLead,
+      notes: swapSecretA,
+      status: "published",
+    });
+    createdShifts.push(owenSwapShift.id);
+    const tessaSwapShift = await createShift(manager, dir, "tessa@kestrel.test", {
+      date: "2027-10-06",
+      startTime: "10:00",
+      endTime: "14:00",
+      breakMinutes: 0,
+      locationId: locationKp,
+      areaId: guestDesk,
+      notes: swapSecretB,
+      status: "published",
+    });
+    createdShifts.push(tessaSwapShift.id);
+    const swapRes = await owen.post("/api/shift-swaps", {
+      data: {
+        requesterShiftId: owenSwapShift.id,
+        targetShiftId: tessaSwapShift.id,
+        note: "AC17 swap after unpublish",
+      },
+    });
+    expect(swapRes.status, swapRes.text).toBe(201);
+    const swap = expectJsonContent(swapRes, 201).swap;
+
+    // Unpublish the offered shift and the swap requester's shift.
+    const unpublishOffer = await manager.post(`/api/shifts/${offerShift.id}/unpublish`, { data: {} });
+    expect(unpublishOffer.status, unpublishOffer.text).toBe(200);
+    const unpublishSwapRequester = await manager.post(`/api/shifts/${owenSwapShift.id}/unpublish`, {
+      data: {},
+    });
+    expect(unpublishSwapRequester.status, unpublishSwapRequester.text).toBe(200);
+
+    const assertOfferMasked = (body: any, viewerLabel: string): void => {
+      const row = (body.offers as Array<any>).find((o) => Number(o.id) === Number(offer.id));
+      expect(row, `${viewerLabel} must still receive the participant offer row`).toBeTruthy();
+      expect(row.shift, `${viewerLabel} must not receive draft shift details`).toBeUndefined();
+      expect(row.canAccept, `${viewerLabel} canAccept must be false`).toBe(false);
+    };
+    const owenOffersRes = await owen.get("/api/shift-offers");
+    expect(owenOffersRes.status, owenOffersRes.text).toBe(200);
+    const owenOffersBody = expectJsonContent(owenOffersRes, 200);
+    expect(JSON.stringify(owenOffersBody)).not.toContain(offerSecret);
+    assertOfferMasked(owenOffersBody, "offerer Owen");
+    const tessaOffersRes = await tessa.get("/api/shift-offers");
+    expect(tessaOffersRes.status, tessaOffersRes.text).toBe(200);
+    const tessaOffersBody = expectJsonContent(tessaOffersRes, 200);
+    expect(JSON.stringify(tessaOffersBody)).not.toContain(offerSecret);
+    assertOfferMasked(tessaOffersBody, "target Tessa");
+
+    const acceptOfferAfter = await tessa.post(`/api/shift-offers/${offer.id}/accept`, { data: {} });
+    expectJsonError(acceptOfferAfter, 409);
+    const offersAfterAccept = expectJsonContent(await manager.get("/api/shift-offers"), 200)
+      .offers as Array<any>;
+    expect(offersAfterAccept.find((o) => Number(o.id) === Number(offer.id))?.status).toBe("pending");
+
+    const managerOffer = (
+      expectJsonContent(await manager.get("/api/shift-offers"), 200).offers as Array<any>
+    ).find((o) => Number(o.id) === Number(offer.id));
+    expect(managerOffer?.shift?.status).toBe("draft");
+    expect(managerOffer?.shift?.notes).toBe(offerSecret);
+
+    const assertSwapMasked = (
+      body: any,
+      viewerLabel: string,
+      requesterMasked: boolean,
+      targetMasked: boolean,
+    ): void => {
+      const row = (body.swaps as Array<any>).find((s) => Number(s.id) === Number(swap.id));
+      expect(row, `${viewerLabel} must still receive the participant swap row`).toBeTruthy();
+      if (requesterMasked) {
+        expect(row.requesterShift, `${viewerLabel} requesterShift must be omitted`).toBeUndefined();
+      } else {
+        expect(row.requesterShift?.status).toBe("published");
+      }
+      if (targetMasked) {
+        expect(row.targetShift, `${viewerLabel} targetShift must be omitted`).toBeUndefined();
+      } else {
+        expect(row.targetShift?.status).toBe("published");
+      }
+      expect(row.canAccept, `${viewerLabel} canAccept must be false`).toBe(false);
+    };
+
+    // Requester shift is draft: only that shift is omitted; target shift stays visible.
+    for (const [client, label] of [
+      [owen, "swap requester Owen"],
+      [tessa, "swap target Tessa"],
+    ] as const) {
+      const res = await client.get("/api/shift-swaps");
+      expect(res.status, res.text).toBe(200);
+      const body = expectJsonContent(res, 200);
+      expect(JSON.stringify(body)).not.toContain(swapSecretA);
+      assertSwapMasked(body, label, true, false);
+    }
+    const acceptSwapAfter = await tessa.post(`/api/shift-swaps/${swap.id}/accept`, { data: {} });
+    expectJsonError(acceptSwapAfter, 409);
+    const swapsAfterReject = expectJsonContent(await manager.get("/api/shift-swaps"), 200)
+      .swaps as Array<any>;
+    expect(swapsAfterReject.find((s) => Number(s.id) === Number(swap.id))?.status).toBe("pending");
+    const managerSwap = (
+      expectJsonContent(await manager.get("/api/shift-swaps"), 200).swaps as Array<any>
+    ).find((s) => Number(s.id) === Number(swap.id));
+    expect(managerSwap?.status).toBe("pending");
+    expect(managerSwap?.requesterShift?.status).toBe("draft");
+    expect(managerSwap?.requesterShift?.notes).toBe(swapSecretA);
+    expect(managerSwap?.targetShift?.status).toBe("published");
+    expect(managerSwap?.targetShift?.notes).toBe(swapSecretB);
+
+    // Unpublish the target shift too: both draft shift objects must be omitted for employees.
+    const unpublishSwapTarget = await manager.post(`/api/shifts/${tessaSwapShift.id}/unpublish`, {
+      data: {},
+    });
+    expect(unpublishSwapTarget.status, unpublishSwapTarget.text).toBe(200);
+    for (const [client, label] of [
+      [owen, "swap requester Owen"],
+      [tessa, "swap target Tessa"],
+    ] as const) {
+      const res = await client.get("/api/shift-swaps");
+      expect(res.status, res.text).toBe(200);
+      const body = expectJsonContent(res, 200);
+      const serialized = JSON.stringify(body);
+      expect(serialized).not.toContain(swapSecretA);
+      expect(serialized).not.toContain(swapSecretB);
+      assertSwapMasked(body, label, true, true);
+    }
+    const acceptSwapBothDraft = await tessa.post(`/api/shift-swaps/${swap.id}/accept`, { data: {} });
+    expectJsonError(acceptSwapBothDraft, 409);
+    const managerSwapBothDraft = (
+      expectJsonContent(await manager.get("/api/shift-swaps"), 200).swaps as Array<any>
+    ).find((s) => Number(s.id) === Number(swap.id));
+    expect(managerSwapBothDraft?.status).toBe("pending");
+    expect(managerSwapBothDraft?.requesterShift?.status).toBe("draft");
+    expect(managerSwapBothDraft?.requesterShift?.notes).toBe(swapSecretA);
+    expect(managerSwapBothDraft?.targetShift?.status).toBe("draft");
+    expect(managerSwapBothDraft?.targetShift?.notes).toBe(swapSecretB);
+
+    // Employee UI must not render actionable cards or draft shift details.
+    await signIn(page, "tessa@kestrel.test", SEED_PASSWORD);
+    await gotoWithQuery(page, "/calendar", { weekStart });
+    const incomingOffers = page.locator('[data-testid="incoming-offers"]');
+    const incomingSwaps = page.locator('[data-testid="incoming-swaps"]');
+    await expect(incomingOffers).toBeVisible();
+    await expect(incomingSwaps).toBeVisible();
+    await expect(
+      incomingOffers.locator(`[data-testid="incoming-offer"][data-offer-id="${offer.id}"]`),
+    ).toHaveCount(0);
+    await expect(
+      incomingSwaps.locator(`[data-testid="incoming-swap"][data-swap-id="${swap.id}"]`),
+    ).toHaveCount(0);
+    await expect(incomingOffers.getByRole("button", { name: /^accept offer$/i })).toHaveCount(0);
+    await expect(incomingSwaps.getByRole("button", { name: /^accept swap$/i })).toHaveCount(0);
+    const mainText = await page.locator("main").innerText();
+    expect(mainText).not.toContain(offerSecret);
+    expect(mainText).not.toContain(swapSecretA);
+    expect(mainText).not.toContain(swapSecretB);
+  } finally {
+    await cleanupShifts(manager, createdShifts);
+  }
+});
