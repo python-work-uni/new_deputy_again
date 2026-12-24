@@ -269,6 +269,283 @@ and `Q-010` in `ANSWERS.md`):
 - **Rollback:** revert specific task commits; do not rewrite history; final
   phase rollback is reverting all Phase 1 branch commits locally.
 
+## Phase 1 acceptance contract (adopted at /acceptance, 2026-12-24)
+
+These are the exact test-harness interfaces the red acceptance tests in
+`tests/acceptance/` and `e2e/` address. They are derived from `SPEC.md` and the
+P1 tasks above; P1-T1–P1-T9 must wire the app to them (they do not change the
+product scope).
+
+### Commands, harness and docs
+
+- `package.json` scripts: `dev` (`next dev`), `build` (`next build`), `start`
+  (`next start`, forwarding extra args such as `-p <port>`), `lint` (ESLint),
+  `typecheck` (`tsc --noEmit`), `test` (`node --test`, discovering
+  `tests/**/*.test.mjs` including `tests/acceptance/**`), `test:e2e`
+  (`playwright test`), `gate` (`npm run lint && npm run typecheck && npm test &&
+  npm run build` in that order), `db:reset` (drop/recreate/seed the DB at
+  `process.env.DATABASE_PATH || "data/harbourline.db"`).
+- Playwright (`playwright.config.ts`) runs one production server on
+  `http://localhost:3107` with `DATABASE_PATH=.tmp/e2e/harbourline-e2e.db`,
+  launched by `npm run db:reset && npm run build && npm run start -- -p 3107`.
+  The DB is reset once per E2E run; specs run serially (`workers: 1`) and clean
+  up any seeded data they mutate.
+- `AGENTS.md` at repo root documents all seven commands (`npm run lint`,
+  `npm run typecheck`, `npm test`, `npm run build`, `npm run gate`,
+  `npm run test:e2e`, `npm run db:reset`). `README.md` documents local run,
+  all nine seeded account emails, password `demo1234`, cookie name
+  `harbourline_session`, `DATABASE_PATH`/`data/harbourline.db`, demo walkthrough
+  and PWA/auth notes.
+- `.gitignore` ignores `node_modules/`, `.next/`, `.env`/`.env.*` (except
+  `.env.example`), `data/`, `*.db`/`*.sqlite` files, `.tmp/`, `.pipeline/`,
+  `deputy_extract_taste/`, `test-results/`, `playwright-report/`. No `.env`
+  secrets, DB files, build output, pipeline files or reference images are
+  tracked.
+
+### SQLite schema and seed (P1-T2)
+
+- SQLite file path: `DATABASE_PATH` env override, default
+  `data/harbourline.db` (gitignored). `node:sqlite` (`DatabaseSync`),
+  parameterised statements and transactions.
+- Phase 1 tables/columns (snake_case; later phases may add tables/columns):
+  - `business(id, name, timezone, currency, week_start)` — single row seeded as
+    `Kestrel Pavilion`, `Australia/Sydney`, `AUD`, `monday` (case-insensitive
+    weekday allowed in DB).
+  - `locations(id, name, address, state)` — seeded `Kestrel Pavilion` and
+    `North Quay`.
+  - `areas(id, name, colour)` — `colour` is `#rrggbb` hex; seeded `Floor Lead`
+    `#40406d`, `Guest Desk` `#1f77bc`, `Reception` `#108f6e`, `Kitchen`
+    `#ba4993`.
+  - `users(id, email, password_hash, role, active, created_at, updated_at)` —
+    `role` is `manager|employee`; `email` unique case-insensitively; `active`
+    boolean/integer; `password_hash` is a Node `scrypt` salted hash (per-user
+    random salt; never plaintext).
+  - `employee_profiles(user_id, first_name, last_name, preferred_name, phone,
+    employment_type, start_date, primary_location_id, area_id,
+    hourly_rate_cents, annual_leave_days, sick_leave_days)` —
+    `employment_type` is `full-time|part-time|casual`; money in integer AUD
+    cents; start date `YYYY-MM-DD`.
+  - `sessions(id, token_hash, user_id, expires_at, revoked_at)` — random
+    session token stored only as a hash; expiry/revocation server-side.
+- Exact seeded accounts (all password `demo1234`): manager `maya@kestrel.test`
+  (Maya Lin, $45.00, Floor Lead); employees `owen@kestrel.test` (Owen Patel,
+  full-time, Floor Lead, 3250), `tessa@kestrel.test` (Tessa Brooks, part-time,
+  Guest Desk, 3000), `liam@kestrel.test` (Liam Novak, casual, Guest Desk,
+  2950), `sora@kestrel.test` (Sora Chen, casual, Guest Desk, 2900),
+  `nadia@kestrel.test` (Nadia Reyes, part-time, Reception, 2850),
+  `rianna@kestrel.test` (Rianna Pereira, casual, Kitchen, 2700),
+  `vincent@kestrel.test` (Vincent Chen, full-time, Kitchen, 2800),
+  `elizabeth@kestrel.test` (Elizabeth Petrova, full-time, Floor Lead, 3300).
+  Full-time/part-time leave balances 20 annual / 10 sick days; casual 0/0.
+  Every profile has a valid primary location from the two seeded locations.
+  Seed/reset is deterministic and idempotent (no random IDs, no duplicate rows
+  on repeated reset, no plaintext passwords).
+- `npm run db:reset` exits 0 with `DATABASE_PATH` set, leaves a consistent
+  baseline, and repeated runs against the same file produce the same business/
+  locations/areas/accounts (password hashes may differ per-user salt).
+- No public signup, tenant-creation or organisation-switcher route/API exists:
+  `/signup`, `/register`, `/tenants`, `/tenants/new`, `/organisations`,
+  `/organizations`, `/org/switch`, `/api/signup`, `/api/register`,
+  `/api/tenants`, `/api/organizations`, `/api/organisations` answer 404 (never
+  200 or a working signup; unauthenticated page paths may instead 3xx redirect
+  to `/login` and unauthenticated API paths may instead return `401` JSON).
+
+### HTTP/auth/API contract
+
+- Cookie: `harbourline_session`, `Path=/`, `HttpOnly`, `SameSite=Lax`,
+  `Secure` when `NODE_ENV=production` (the E2E production server), documented
+  max-age. Login creates a server-side session row; logout revokes it
+  server-side and clears the cookie.
+- `POST /api/auth/login` JSON `{ email, password }` → `200 { user: { id, email,
+  role, ... } }` + `Set-Cookie`. Missing fields → `400`; invalid credentials
+  (unknown email or wrong password) → `401` with the same generic `{ error }`
+  message (never reveals whether the email exists). Deactivated users cannot
+  log in (`401`), and existing sessions of deactivated users are rejected.
+- `POST /api/auth/logout` with a session → `200`/`204`, clears cookie and
+  revokes the server session; reusing the old cookie on a protected page
+  redirects to `/login` and on a protected API returns `401` JSON.
+- Signed-in users visiting `/login` are redirected away (to `/home`). `/`
+  redirects to `/home` when signed in or `/login` otherwise. Unauthenticated
+  page requests redirect (3xx) to `/login`; unauthenticated `/api/*` requests
+  return `401` JSON (never HTML).
+- JSON errors use a consistent top-level shape `{ error: string }` (optional
+  `fields`/`details` allowed); `Content-Type: application/json`; statuses
+  `400`, `401`, `403`, `404`, `409` as applicable; never stacks, source paths,
+  password hashes, tokens or plaintext passwords. Invalid payloads make no
+  partial writes.
+- Resources use camelCase JSON fields matching the UI/DB concepts:
+  - Profile: `GET /api/profile` → `200 { profile: { id, email, role, active,
+    firstName, lastName, preferredName, phone, employmentType, startDate,
+    primaryLocationId, areaId, hourlyRateCents, annualLeaveDays,
+    sickLeaveDays } }` (no password/token/hash fields). `PATCH /api/profile`
+    accepts only `{ preferredName, phone }`; any identity/role/pay/leave/active
+    field (`id`, `userId`, `firstName`, `lastName`, `email`, `role`,
+    `hourlyRateCents`, `employmentType`, `startDate`, `primaryLocationId`,
+    `areaId`, `annualLeaveDays`, `sickLeaveDays`, `active`) is rejected
+    `400`/`403` with no changes. `?userId=` never exposes another user.
+    `POST /api/profile/password` `{ currentPassword, newPassword }` requires
+    both non-empty and the correct current password (`400`/`401`/`403` for
+    wrong/missing current, no change); on success old password stops working
+    and new password logs in (`200`/`204`).
+  - Staff (manager-only, all mutations; reads manager-only):
+    - `GET /api/staff` → `{ staff: [...] }`; query filters `q` (case-insensitive
+      substring over names/email), `locationId`, `areaId`, `status`
+      (`active|inactive`), combinable.
+    - `GET /api/staff/[id]` → `{ staff: {...} }`; `404` if missing.
+    - `POST /api/staff` requires `firstName, lastName, email, employmentType,
+      startDate, primaryLocationId, areaId, hourlyRateCents, annualLeaveDays,
+      sickLeaveDays`; optional `preferredName, phone, role` (default
+      `employee`), `active` (default true); `201 { staff: {...} }`. Validates
+      all fields; duplicate email (case-insensitive) → `409`; bad enum/date/
+      negative or non-integer cents/negative leave/nonexistent IDs → `400`.
+      Initial password creation is not exercised by Phase 1 acceptance tests.
+    - `PATCH /api/staff/[id]` partial update, all-or-nothing validation;
+      `active: false` deactivates, `active: true` reactivates; `409` when
+      deactivating the last active manager; `404` unknown id; returned staff
+      includes `active` and all fields.
+    - Employee attempts on `/api/staff*` → `403` JSON, no data change.
+  - Business settings (manager-only):
+    - `GET /api/settings` → `{ settings: { businessName, timezone, currency,
+      weekStart } }` (defaults Kestrel Pavilion / Australia/Sydney / AUD /
+      monday); `PATCH /api/settings` partial; `businessName` non-empty trimmed;
+      `timezone` valid IANA timezone (e.g. `Australia/Sydney`,
+      `Australia/Brisbane`); `currency` 3 uppercase letters (e.g. `AUD`);
+      `weekStart` one of `monday`..`sunday` (case-insensitive; stored
+      lowercase). Invalid payload → `400`, no partial change. Employee
+      attempts → `403`.
+  - Locations (manager-only mutations; authenticated reads allowed):
+    - `GET /api/locations` → `{ locations: [{ id, name, address, state }] }`.
+    - `POST /api/locations` `{ name, address?, state? }` (name required
+      non-empty) → `201 { location: {...} }`; `PATCH /api/locations/[id]`;
+      `DELETE /api/locations/[id]` → `200`/`204` when unused, `409` JSON when
+      referenced by a staff profile or other record (no orphan records), `404`
+      unknown id. Employee mutations → `403`.
+  - Areas (manager-only mutations; authenticated reads allowed):
+    - `GET /api/areas` → `{ areas: [{ id, name, colour }] }`.
+    - `POST /api/areas` `{ name, colour }` (name required non-empty; colour
+      must match `^#[0-9a-fA-F]{6}$`) → `201 { area: {...} }`;
+      `PATCH /api/areas/[id]`; `DELETE /api/areas/[id]` → `200`/`204` unused,
+      `409` when in use, `404` unknown id. Invalid colour → `400`.
+      Employee mutations → `403`.
+- SQL injection payloads in login, search/filters, IDs and text fields are
+  treated literally or rejected; auth is never bypassed and tables remain
+  intact. Manager `/api/staff` list and `/api/profile` never expose password
+  hashes or session tokens.
+
+### UI, shell and PWA contract
+
+- Login page: visible labels `Email` and `Password`; submit button named
+  `Sign in`; failure shown in a `role="alert"` region with the same generic
+  message for unknown email and wrong password. Login success lands on
+  `/home`.
+- Authenticated shell: every route renders `<main>` and a visible `<h1>`.
+  Desktop primary nav is `<nav aria-label="Primary navigation">` with links
+  `Home` (`/home`), `Schedule` (`/schedule`), `Timesheets` (`/timesheets`),
+  `Team` (`/team`); manager also sees `Payroll` (`/payroll`), `Staff`
+  (`/staff`), `Settings` (`/settings`). Employee desktop nav omits `/staff` and
+  `/settings` links. Active link has `aria-current="page"`. Account menu is a
+  button with accessible name `Account menu`, containing a `Profile` link
+  (`/profile`) and `Log out` control.
+- Mobile bottom nav is `<nav aria-label="Mobile navigation">` with links
+  `Home` (`/home`), `Team` (`/team`), `Schedule` (`/schedule`), `Timesheets`
+  (`/timesheets`); fixed floating pill, ~87% viewport width (within ±5%), 52px
+  tall, white, pill radius, active link uses violet `#3e1cb9` and/or tint
+  `#ece3ff`, touch targets ≥40×40px. The `Account menu` on mobile exposes
+  `Profile` and `Payroll` links for both roles and `Staff`/`Settings` links for
+  managers only, plus `Log out`.
+- Routes `/home`, `/schedule`, `/calendar`, `/timesheets`, `/team`, `/payroll`,
+  `/profile`, `/staff` (manager), `/settings` (manager) load for their allowed
+  roles (placeholders where later phases fill content) with no 404/500 dead
+  ends; no horizontal overflow at 390px and 1280px on any route or `/login`.
+  Employee visits to `/staff` and `/settings` are redirected (e.g. `/home`) or
+  return 403 without leaking staff/settings content.
+- Desktop (`1280px`): Inter, body `14px/20px`, `h1` `28px/34px` weight 600,
+  `<header>` 64px tall, active nav tab flat `#d8d8d8` with 0 radius and 64px
+  height, body ink `#1e163c` on white `#ffffff`, no pure `rgb(0,0,0)` text, no
+  box-shadow blur >16px or alpha >0.25, primary button `#3d1cba` with 8px
+  radius (not pill), controls ≥40px tall.
+- Mobile (`390px`): Roboto, body `15px/22px`, `h1` `22px/28px` weight 700,
+  lilac ground `#f3f2f7`, ink `#1e163b`, white cards with 16px radius, primary
+  controls ≥40px tall/wide.
+- Design tokens exposed as CSS custom properties on `:root` with exact values:
+  `--hl-desktop-ground:#ffffff`, `--hl-desktop-panel:#f9f9fb`,
+  `--hl-desktop-ink:#1e163c`, `--hl-desktop-line:#e0dfe5`,
+  `--hl-desktop-control:#f3f2fb`, `--hl-desktop-accent:#3d1cba`,
+  `--hl-desktop-shift:#d2f8d9`, `--hl-desktop-published:#1f9d3a`,
+  `--hl-desktop-requested:#ba4993`, `--hl-desktop-alert:#af1105`,
+  `--hl-desktop-radius:8px`, `--hl-mobile-ground:#f3f2f7`,
+  `--hl-mobile-surface:#ffffff`, `--hl-mobile-ink:#1e163b`,
+  `--hl-mobile-accent:#3e1cb9`, `--hl-mobile-accent-soft:#ece3ff`,
+  `--hl-mobile-action:#d8eddc`, `--hl-mobile-action-ink:#0c8527`,
+  `--hl-mobile-approved:#31a46d`, `--hl-mobile-approved-bg:#f4faf6`,
+  `--hl-mobile-pending:#d6aa41`, `--hl-mobile-pending-bg:#fffaea`,
+  `--hl-mobile-radius:16px`.
+- Fonts self-hosted via `@fontsource` (no requests to
+  `fonts.googleapis.com`/`fonts.gstatic.com` or any external origin).
+- Settings page `/settings` manager-only; tabs/links named `Profile`,
+  `Business`, `Locations`, `Areas`; business form labels `Business name`,
+  `Timezone`, `Currency`, `Week start`; locations/areas lists expose
+  `Edit`/`Delete` row actions and `Add location`/`Add area` buttons; location
+  form labels `Name`, `Address`, `State`; area form labels `Name`, `Colour`;
+  `Save` controls. Business name/area colour/location edits persist after
+  reload and reflect in settings/selectors.
+- Staff page `/staff` manager-only: shows seeded staff; search field labelled
+  `Search staff`; `Add staff` button opens/links a form with labels `First
+  name`, `Last name`, `Preferred name`, `Email`, `Phone`, `Employment type`,
+  `Start date`, `Primary location`, `Area`, `Hourly rate (AUD)`, `Annual leave
+  balance (days)`, `Sick leave balance (days)`, `Role`; `Save` control; row
+  actions `Edit` and `Deactivate`/`Reactivate`; confirms deactivation. Profile
+  page `/profile`: labels `Preferred name`, `Phone`, `Save profile`; password
+  form labels `Current password`, `New password`, button `Change password`.
+- PWA: `/manifest.webmanifest` reachable unauthenticated with `name` containing
+  `harbourline`, non-empty `short_name`, `start_url` `/` or `/home`, `display:
+  "standalone"`, valid taste colour `theme_color`/`background_color`, icons
+  array with `192x192` and `512x512` PNG icons plus at least one icon whose
+  `purpose` includes `maskable`; each icon URL is PNG, unauthenticated `200`,
+  and actual PNG dimensions match declared size. `/login` and `/home` HTML
+  include `<link rel="manifest">` (resolving to the manifest),
+  `<meta name="theme-color">`, `<meta name="viewport">`; `apple-touch-icon`
+  link present. `/sw.js` unauthenticated `200` JavaScript at root scope with
+  install/activate handlers, `skipWaiting`, `clients.claim`, shell precache
+  (manifest, icons and an offline fallback URL matching `/offline/i`), fetch
+  fallback; offline fallback asset returns unauthenticated `200` HTML. In
+  production the app registers `/sw.js` with scope `/` (`navigator
+  .serviceWorker.ready`) without console errors, and its cache contains the
+  shell/manifest/icon/offline entries.
+
+### Manual validation (Phase 1 acceptance)
+
+These checks remain inherently manual/subjective and are recorded here instead
+of brittle automated assertions:
+
+- **AC-6 / AC-7 taste fidelity:** compare the login page, desktop shell
+  (`/home`, `/schedule`, `/settings`, `/profile`) and mobile shell (390px) side
+  by side with `deputy_extract_taste/desktop/taste/index.html` and
+  `deputy_extract_taste/mobile/index.html`: palette roles (white ground, plum
+  ink, lavender controls/indigo accent, mint shift blocks and semantic borders;
+  lilac mobile ground, violet/mint), type scale, 8px/16px radii, flat active
+  desktop tab, left rail/vertical settings rail, floating pill nav, status
+  pills, shadows and spacing; confirm no dark chrome, pure-black text, heavy
+  card shadows or pill primary CTAs.
+- **AC-6 / AC-7 placeholder route visual review:** visit every nav item at
+  1280px and 390px for manager and employee; confirm placeholders are polished
+  and consistent with the shells, mobile exposes every role-allowed task via
+  the Account menu/bottom nav, and keyboard tab order shows visible
+  `:focus-visible` outlines.
+- **AC-1 persistence across app restart:** run `npm run db:reset`, start the
+  app, change a manager-entered value (e.g. business name), stop and restart
+  the app against the same DB file; confirm the value persists without
+  duplicate seed rows; run `npm run db:reset` and confirm baseline restored.
+- **AC-8 PWA installability:** in Chromium DevTools → Application → Manifest
+  confirm valid installable icons/service worker; install/open standalone
+  window; go offline and confirm the offline shell/fallback is not a blank
+  error page (authenticated schedule/timesheet caching is Phase 5).
+- **AC-34 self-contained operation:** from a fresh clone/install with no
+  network, run `npm ci`, `npm run gate`, `npm run test:e2e`, `npm run db:reset`;
+  confirm only local Node/npm and SQLite are needed, no external API keys or
+  accounts, `git status --short` clean of generated DBs/secrets, and README
+  instructions let a new developer log in as the seeded manager/employee.
+
 ## Rollback notes (Phase 1)
 
 - All work stays local on `factory/phase-1-foundation`; nothing is pushed,
