@@ -1,0 +1,203 @@
+# Answers
+
+Decision records for questions in [MAP.md](MAP.md). Each record states the
+answer, rationale, evidence, and consequences. Answers supplied by the Board
+through the Paperclip question interaction are quoted/summarised with their
+date and interaction id.
+
+## Q-001: Workspace and tenancy model
+
+**Answer (Board, 2026-12-24, interaction `441db6e6-e65f-4a5c-a9bb-890a28acf35f`):**
+seeded demo business option, with the explicit addition that the app is
+**solely for the use of one singular business**. One seeded business
+(**Kestrel Pavilion**) with multiple locations, manager and employee staff
+logins, no public signup, no multi-tenant/organisation switching.
+
+**Rationale:** Board selected the recommended seeded-business option and
+clarified single-business-only scope.
+
+**Consequences:** Seed one business with two locations, areas, a manager
+account and eight employee accounts; manager can add staff accounts within the
+business; reject/omit any signup, tenant-creation or org-switcher routes/APIs.
+No cross-business isolation layer is needed beyond server-side role/ownership
+checks.
+
+## Q-002: Payroll depth and region
+
+**Answer (Board, 2026-12-24, interaction `441db6e6-e65f-4a5c-a9bb-890a28acf35f`):**
+**Australia payroll-ready calculation** (`au_payroll_ready`): AUD, configurable
+pay rates, ordinary/overtime hours, weekend/public-holiday penalty rates,
+allowances, 12% superannuation and PAYG withholding estimate; pay runs from
+approved timesheets, payslips and CSV export. No ATO/STP lodgement or bank
+payments.
+
+**Rationale:** Board selected the recommended payroll-ready option, keeping
+Payroll substantive without statutory lodgement/payment compliance.
+
+**Consequences:** Payroll includes a pure, deterministic calculation engine
+with integer cents/minutes, configured rules, seeded tax brackets labelled as
+estimates, pay-run draft/finalise locking, immutable payslips and CSV export.
+STP/ATO lodgement, bank payments and compliance certification are explicitly
+out of scope; UI must display the "estimate only" disclaimer.
+
+## Q-003: Tech stack and persistence
+
+**Answer (Board, 2026-12-24, interaction `441db6e6-e65f-4a5c-a9bb-890a28acf35f`):**
+**Next.js + TypeScript + SQLite** (`next_sqlite`): App Router, Tailwind CSS,
+SQLite local file (`node:sqlite`), server actions/API routes, seeded data,
+installable PWA, Playwright E2E and node tests; self-contained with no external
+accounts or keys.
+
+**Rationale:** Board selected the recommended self-contained stack.
+
+**Consequences:** No cloud/Supabase dependency or credentials are required;
+all persistence is in a gitignored SQLite file with migrations/reset. Fonts are
+self-hosted; runtime/build avoid external services. Local gate commands are
+`npm run gate`, `npm run test:e2e`, `npm run db:reset`.
+
+## Q-004: HR and module scope
+
+**Answer (Board, 2026-12-24, interaction `441db6e6-e65f-4a5c-a9bb-890a28acf35f`):**
+lightweight HR option **plus team messaging and news feed**. Includes staff
+profiles, employment details, roles/areas, pay rates, availability, leave
+requests/balances, team channels/DMs and a manager-authored news feed;
+excludes deeper HR (documents, onboarding checklists, certification/expiry
+tracking, HR reporting), tasks/checklists and AI scheduling.
+
+**Rationale:** Board selected lightweight HR and explicitly added team
+messaging and news feed.
+
+**Consequences:** Add news feed and messaging (company channels + DMs, unread
+counts/filters) to scope and phases; do not add deeper HR modules, documents,
+tasks or AI features.
+
+## Q-005: PWA offline behaviour
+
+**Answer (Board, 2026-12-24, interaction `441db6e6-e65f-4a5c-a9bb-890a28acf35f`):**
+**offline shell + cached schedule/timesheets, online writes**
+(`cached_read_only`): installable PWA caches the app shell and most recent
+schedule/timesheet data for offline viewing; clock-in/out and all edits
+require a connection.
+
+**Rationale:** Board selected the recommended read-only offline behavior.
+
+**Consequences:** Implement manifest/icons/service-worker baseline in Phase 1
+and authenticated network-first schedule/timesheet caching with offline
+indicator, online-only write blocking and per-user cache clearing in Phase 5.
+No offline mutation queue/sync.
+
+## Q-006: Additional must-haves or exclusions
+
+**Answer (Board, 2026-12-24, interaction `441db6e6-e65f-4a5c-a9bb-890a28acf35f`):**
+No additional answer provided.
+
+**Rationale:** Optional question left blank; no extra scope beyond Q-001–Q-005
+and the issue description.
+
+**Consequences:** Scope is exactly as defined in `SPEC.md`.
+
+## Q-007: Design language and reference screens
+
+**Answer (resolved from repository evidence, 2026-12-24):** The app uses two
+related Deputy-inspired taste systems from `deputy_extract_taste/`:
+
+- **Desktop web (any modern browser):** crisp, utilitarian, high-density light
+  UI using Inter (swap for platform Segoe UI), deep plum-navy ink `#1e163c`
+  (soft `#6c6a72`) on white `#ffffff`, panels `#f9f9fb`, 1px `#e0dfe5`
+  hairlines, pale lavender `#f3f2fb` controls with indigo `#3d1cba` accent,
+  flat `#d8d8d8` active top-bar tab (64px bar), 3px indigo active vertical-tab
+  bar, mint shift blocks `#d2f8d9` with semantic 1px borders (published
+  `#1f9d3a`, requested `#ba4993`, swap/alert `#af1105`), 8px radius, no pure
+  black, no heavy shadows, no pill primary CTAs, no dark chrome. Type scale:
+  28/34 600 page titles, 18/24 section headings, 15/20 600 card times, 14/20
+  body/controls, 13/18 400 meta, 10/14 700 uppercase badges. Left rail ~14% on
+  Schedule, 7-day equal-width grid, weekly "Week by Area" roster layout, top
+  nav (Me, Communications, Tasks, Locations, Schedule), notification popover,
+  account menu, vertical settings rail with form inputs.
+- **Mobile app (PWA):** calm, bright utility with Roboto; lilac ground
+  `#f3f2f7`, white `#ffffff` cards at 16px radius, plum ink `#1e163b` (soft
+  `#6c6b72`, muted `#b4b3b9`, line `#e5e4ea`), royal violet accent `#3e1cb9`
+  with selected tint `#ece3ff`, soft mint shift CTA fill `#d8eddc` with
+  `#0c8527` ink, status pills (Approved `#31a46d` on `#f4faf6`, Pending
+  `#d6aa41` on `#fffaea`), on-shift dot `#006360`, tinted category tiles
+  (32px, 10px radius), floating pill bottom nav (~87% width, 52px), clock-in
+  home hero with display clock 38/44 700, 7-day schedule grid with area pills
+  and mint shift blocks, timesheet week cards, shift swap modal. Avoid pure
+  black, warm grey grounds, heavy shadows, full-bleed dark tab bars.
+
+**Rationale:** The user explicitly supplied `deputy_extract_taste` as the
+analysed design taste of the Deputy app and website. Reference material:
+`deputy_extract_taste/desktop/taste/index.html`,
+`deputy_extract_taste/mobile/index.html`, the 10 desktop screenshots, and the
+8-screen mobile contact sheet. Screens show: Schedule (Week by Area grid with
+Open shifts row, area bands, published/locked/requested/swap states and
+legend), Calendar/personal week view with weekly total, clock-in Home with
+Upcoming shifts, Team/Timesheets tabs, timesheet week cards with Pending /
+Approved pills, shift swap approval dialog, notifications feed, and Edit
+Profile settings rail.
+
+**Consequences:** The app must implement a responsive experience that presents
+the desktop taste at desktop widths and the mobile taste (floating pill nav,
+lilac ground, card system) on handset widths, including PWA installability.
+Color roles, typography, radii, and component states from both taste files are
+design requirements to verify visually and through markup/style tests. The
+`source.png`/`source.jpg` assets are reference-only and excluded by the nested
+`.gitignore` files; do not commit them.
+
+## Q-008: Access surfaces and browser targets
+
+**Answer (resolved from user request, 2026-12-24):** Mobile access is through
+an installable Progressive Web App; desktop access is through a website usable
+in any modern browser.
+
+**Rationale:** Directly stated in the RYA-28 issue description.
+
+**Consequences:** Ship a web manifest, icons, theme color, standalone display,
+and service worker; ensure responsive layouts and touch-friendly controls; no
+native mobile app or desktop wrapper. Verify in Chromium-based browsers via
+Playwright, with standards-based markup and no browser-specific APIs required.
+
+## Q-009: Payroll-ready calculation defaults
+
+**Answer (Factory Lead planning default, proposed for Board approval with the
+Phase 1 plan, 2026-12-24):** `Australia/Sydney` timezone, AUD integer cents,
+integer minutes; daily overtime threshold 8h, overtime multiplier 1.5×;
+penalty multipliers weekday 1.0, Saturday 1.25, Sunday 1.5, public holiday
+2.5; superannuation 12% of ordinary-time earnings (excluding overtime and
+manual allowances); PAYG withholding estimate via annualised 2025–26 resident
+tax brackets ($18,200/16%, $45,000/30% + $4,288, $135,000/37% + $31,288,
+$190,000/45% + $51,638) plus 2% Medicare levy, clearly labelled as an estimate;
+allowances add to gross/taxable, deductions reduce net post-tax; finalised pay
+runs snapshot values and lock included timesheets.
+
+**Rationale:** Board chose Australia payroll-ready calculation without
+statutory compliance; these defaults are deterministic, testable and editable
+for super/penalty/overtime rules, and the spec freezes the exact formulas so
+Acceptance and Verifier can grade golden vectors consistently.
+
+**Consequences:** Implement pure calculation modules with golden-vector tests
+for weekday/Saturday/Sunday/public-holiday/overtime/overnight cases. No
+statutory certification, STP or payments; UI carries disclaimer.
+
+## Q-010: Seed demo workspace and credentials
+
+**Answer (Factory Lead planning default, proposed for Board approval with the
+Phase 1 plan, 2026-12-24):** App brand **harbourline**; single seeded business
+**Kestrel Pavilion** (`Australia/Sydney`, AUD, Monday week start) with
+locations **Kestrel Pavilion** and **North Quay** and areas Floor Lead
+(`#40406d`), Guest Desk (`#1f77bc`), Reception (`#108f6e`), Kitchen
+(`#ba4993`); manager `maya@kestrel.test` and employees
+`owen@kestrel.test`, `tessa@kestrel.test`, `liam@kestrel.test`,
+`sora@kestrel.test`, `nadia@kestrel.test`, `rianna@kestrel.test`,
+`vincent@kestrel.test`, `elizabeth@kestrel.test`; all seeded passwords
+`demo1234` (hashed in SQLite, documented in README); seeded sample shifts,
+timesheets, leave, news, Team channel messages and a DM; leave balances annual
+20 / sick 10 days for full-time and part-time, 0 for casual.
+
+**Rationale:** Needed to make a single-business demo app immediately usable and
+testable with deterministic accounts, while matching names/colours from the
+provided taste reference.
+
+**Consequences:** Seed/reset must reproduce this baseline idempotently; no
+public signup; README documents credentials; demo credentials are local test
+data, not production secrets.

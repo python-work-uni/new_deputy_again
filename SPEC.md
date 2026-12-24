@@ -1,0 +1,458 @@
+# Specification
+
+## Destination
+
+Build **harbourline**, a single-business workforce management web app and
+installable mobile Progressive Web App modelled on Deputy, focused on
+**Rostering, Timesheets and Payroll** for one Australian business (seeded demo
+business **Kestrel Pavilion**) with two locations, staff logins, lightweight
+HR, team messaging and a news feed. Managers plan and publish shifts, manage
+staff, availability, leave, shift offers/swaps and open shifts, review and
+approve timesheets, and run Australia payroll-ready calculations with payslips
+and CSV exports. Employees use the same app on desktop or installable mobile
+PWA to view schedules, clock in/out with breaks, manage availability/leave/
+swaps, view and edit their pending timesheets, view payslips, read news and
+message teammates.
+
+The stopping point is a locally runnable, seeded, self-contained application
+(SQLite persistence, no external accounts, API keys or services) whose
+acceptance criteria **AC-1 through AC-35** pass through the local automated
+gate (`npm run gate` and `npm run test:e2e`) or an explicit manual verification
+procedure. This file is canonical for `ROADMAP.md` and `TASKS.md`.
+
+## Acceptance criteria
+
+1. **AC-1:** The app serves **one** business only (seeded **Kestrel Pavilion**)
+   with two locations, seeded areas, one seeded manager account and at least
+   six seeded employee accounts; there is no public signup, tenant creation or
+   organisation switcher route/API; seed/reset is reproducible (`npm run
+   db:reset` or documented equivalent) and documented demo credentials work.
+2. **AC-2:** Unauthenticated visitors are redirected to `/login` for pages and
+   receive `401` JSON for protected APIs/mutations; login with email and
+   password creates a server-side session carried in an `HttpOnly`,
+   `SameSite=Lax` cookie (`Secure` in production); passwords are stored only as
+   salted hashes; logout revokes the session server-side; invalid credentials
+   return a generic error without revealing whether the email exists.
+3. **AC-3:** Role-based access control is enforced server-side on every page,
+   API route and mutation: `manager` accounts can manage all staff, schedules,
+   timesheets and payroll; `employee` accounts can read team published
+   schedules, and only read/modify their own profile, availability, leave,
+   offers/swaps, timesheets, payslips, notifications and conversations;
+   attempts to access or mutate another employee's records or manager-only
+   functionality return `403`/redirect without changing data.
+4. **AC-4:** Manager staff management: list/search/filter employees, create
+   and edit staff (legal first/last name, preferred name, email, phone,
+   employment type full-time/part-time/casual, start date, primary location,
+   area/role, hourly pay rate in AUD, annual and sick leave balances) and
+   deactivate/reactivate accounts; deactivated users cannot log in and are
+   excluded from new shift assignment, swaps and payroll; employees can edit
+   their own preferred name/phone and change their password (current password
+   required).
+5. **AC-5:** Manager business settings: view/edit the single business's name,
+   timezone (`Australia/Sydney`), currency (`AUD`), week start (Monday) and
+   manage locations and areas (name, colour) with persistence; these values
+   drive scheduling, display and payroll day classification; deleting a
+   location/area in use is rejected or safely handled without orphan records.
+6. **AC-6:** Desktop visual system and web shell implement
+   `deputy_extract_taste/desktop`: Inter, white ground, plum-navy ink
+   `#1e163c`, `#f9f9fb` panels, `#e0dfe5` hairlines, `#f3f2fb`/`#3d1cba`
+   lavender/indigo controls, mint shift blocks `#d2f8d9` with semantic
+   `#1f9d3a`/`#ba4993`/`#af1105` borders, 8px radius, 64px top bar with flat
+   active tab, left rail, 7-day schedule grid, and the specified type scale;
+   desktop navigation exposes the role-appropriate sections (Home, Schedule,
+   Timesheets, Team, Payroll, Staff, Settings); no pure-black text, heavy card
+   shadows, or pill primary CTAs.
+7. **AC-7:** Mobile visual system and responsive app shell implement
+   `deputy_extract_taste/mobile`: Roboto, lilac ground `#f3f2f7`, white 16px
+   cards, plum ink `#1e163b`, royal violet `#3e1cb9` with `#ece3ff` selected
+   tint, soft mint shift CTA `#d8eddc`/`#0c8527`, status pills (Approved
+   `#31a46d` on `#f4faf6`, Pending `#d6aa41` on `#fffaea`), tinted category
+   tiles, floating pill bottom navigation (Home/Team/Schedule/Timesheets,
+   ~87% width, 52px tall), 38/44 clock display and touch-sized controls;
+   handset layouts (~360–430px) have no horizontal overflow and expose every
+   employee and manager task without a desktop-only dead end.
+8. **AC-8:** The app is an installable PWA: `/manifest.webmanifest` (or
+   equivalent manifest link) exposes name, short_name, start_url, `display:
+   standalone`, theme/background colours and 192px, 512px and maskable icons;
+   `/sw.js` is served at scope `/` and registered by the app; icons and
+   manifest are reachable without authentication; production build serves
+   them correctly.
+9. **AC-9:** Manager Schedule shows a **Week by Area** grid for Mon–Sun with
+   previous/next/today navigation, location switcher, employee search/filter,
+   area bands with colour pills, shift blocks positioned by day and grouped by
+   area, an Open shifts section, and a status legend (empty, published,
+   unpublished/draft, open shifts, warnings, leave, unavailable); data
+   persists across reload.
+10. **AC-10:** Manager can create, edit, duplicate and delete shifts with
+    employee (or unassigned/open), location, area, date, start time, end time,
+    unpaid break minutes and notes; shifts save as draft or published; drafts
+    are visible/edit-able only to managers and never to employees; manager can
+    publish/unpublish one shift or all drafts in the viewed week; published
+    shifts cannot be deleted once a linked timesheet entry exists.
+11. **AC-11:** Shift save validates input (end after start, duration <= 24h,
+    0 <= break < shift duration) and enforces conflicts: assigning an employee
+    to a shift whose interval overlaps another non-deleted shift for that
+    employee is rejected with a clear conflict error; assigning on a date
+    covered by that employee's approved leave is rejected; assignment outside
+    the employee's weekly availability or on a date-specific unavailable date
+    saves with visible non-blocking warnings on the shift, legend counts, and
+    an API warnings array.
+12. **AC-12:** Employee schedule views: personal Calendar week grid (desktop)
+    and mobile weekly schedule + day list show only published shifts for that
+    employee with date, start–end time, area, location, break, duration and
+    status (including swap/offer pending state); weekly shift count and total
+    hours are shown; Home shows upcoming shifts; employees can also view the
+    published team Week-by-Area schedule read-only; draft shifts are never
+    exposed.
+13. **AC-13:** Open shifts: manager can create an unassigned published open
+    shift; employees see open shifts for their location(s) and can submit a
+    request to work one; manager can assign any active employee directly or
+    approve one requester; assigning fills the shift (now published assigned),
+    marks other pending requests not selected, rejects assignment conflicts
+    per AC-11, and creates notifications for affected employees.
+14. **AC-14:** Availability: each employee can edit recurring weekly
+    availability per weekday (available/unavailable, optional start/end time)
+    and date-specific unavailable entries; changes persist, are visible to
+    managers while scheduling and as unavailable markers on calendar/schedule,
+    and feed the AC-11 soft warnings.
+15. **AC-15:** Leave/time-off: employee can request Annual, Sick/Personal or
+    Unpaid leave with start date, end date and reason, view own leave
+    balances/history and cancel a pending request; manager can approve or
+    decline (optional note); approval rejects overlapping requests and
+    insufficient balance for Annual/Sick (deducting the requested days),
+    decline/cancel does not deduct, approved leave appears on calendars/schedule
+    and blocks shift assignment per AC-11, and cancelling approved leave
+    restores the balance; each decision notifies the employee.
+16. **AC-16:** Shift offers/coverage: an employee can offer their own
+    published shift for coverage to the whole location or a named active
+    coworker with an optional note, and withdraw a pending offer; eligible
+    coworkers can accept the offer; manager approves or declines accepted
+    offers; approval reassigns the shift after re-running AC-11 conflict checks
+    (blocking with an error if conflicted); until approved the shift remains
+    with the original employee; involved users are notified.
+17. **AC-17:** Shift swaps: an employee can request a swap of one own published
+    shift with one published shift of another active employee (same business,
+    optional note); the target employee accepts or declines; manager reviews
+    accepted swaps in a dialogs comparing both slots with an optional manager
+    note and Approve/Decline buttons; approval atomically swaps both shift
+    assignments after conflict validation (conflicts block approval); declines
+    and withdrawals leave both shifts unchanged; involved users are notified.
+18. **AC-18:** Schedule notifications and notification center: actions for
+    shift publish/assignment/change/cancellation, open-shift request outcomes,
+    leave decisions, and offer/swap decisions create per-user notifications;
+    desktop bell with unread badge/popover and mobile notifications list show
+    newest first with timestamps; opening marks read and unread count updates
+    and persists; users never see another user's notifications.
+19. **AC-19:** Clock in/out: an employee can clock in from mobile Home/desktop
+    as either a scheduled shift (choosing today's published shift at their
+    location) or an unscheduled shift (selecting location and area); only one
+    active clock session is allowed at a time; clock-out stores server
+    timestamps and creates a pending timesheet entry linked to the scheduled
+    shift when applicable, with scheduled vs actual times and computed payable
+    hours; clocking in/out requires network (no offline write).
+20. **AC-20:** While clocked in the employee can start/end unpaid breaks
+    (multiple breaks accumulate) and add notes; clock-out automatically closes
+    any active break at clock-out time; payable hours = actual duration minus
+    summed unpaid break minutes; active session shows elapsed time and break
+    state; breaks cannot be edited to negative duration.
+21. **AC-21:** Timesheet entries show scheduled start/end (when linked), actual
+    start/end, unpaid break, payable hours, variance (actual payable hours
+    minus scheduled payable hours) and late/early indicators; manager can add
+    manual timesheet entries for missed shifts (employee, location, area,
+    start/end, break, notes) with the same validation as clock-out.
+22. **AC-22:** Manager timesheet review: manager can list all employees'
+    timesheets by week/date, location, employee and status, view variance and
+    notes, edit pending/rejected entries (start/end, break, notes), approve,
+    reject with a reason, and bulk-approve selected pending entries; rejected
+    entries can be edited and resubmitted/approved; manager can reopen an
+    approved entry to pending only when it is not included in a finalised pay
+    run; employees are notified of approve/reject decisions; approval metadata
+    (who/when) and rejection reason persist.
+23. **AC-23:** Employee timesheet view: employee sees own timesheets grouped
+    by week with total payable hours and Pending/Approved/Rejected status pills
+    on desktop and mobile; can edit start/end/break/notes on own pending or
+    rejected entries and resubmit rejected entries to pending; cannot see or
+    edit other employees' timesheets or edit approved entries; edits record
+    editor/time audit fields.
+24. **AC-24:** Payroll settings and money handling: all monetary values are
+    stored as integer AUD cents and hours as integer minutes; manager can
+    view/edit payroll settings — superannuation rate (default 12%), daily
+    overtime threshold hours (default 8), overtime multiplier (default 1.5),
+    day-type penalty multipliers (weekday 1.0, Saturday 1.25, Sunday 1.5,
+    public holiday 2.5) — and manage the public holiday calendar (date, name,
+    add/edit/remove) with seeded Australian (NSW) holidays; the PAYG estimator
+    rules are seeded and displayed with a clear "estimate only" disclaimer.
+25. **AC-25:** Pay calculation engine is a pure, unit-tested function using
+    approved timesheet entries:
+    - payable time is the entry duration minus unpaid break, allocated
+      sequentially from local start time across local midnights into per-day
+      segments;
+    - each segment's day type is public holiday (configured date) > Saturday >
+      Sunday > weekday, in `Australia/Sydney`;
+    - daily ordinary minutes = min(segment minutes, threshold) and overtime
+      minutes = remainder;
+    - ordinary pay = rounded(ordinaryMinutes / 60 × hourlyRate × dayMultiplier),
+      overtime pay = rounded(overtimeMinutes / 60 × hourlyRate × overtimeMultiplier
+      × dayMultiplier), in cents;
+    - golden-vector tests cover weekday, Saturday, Sunday, public holiday,
+      weekday overtime, weekend overtime, overnight split and multiple entries.
+26. **AC-26:** Payroll earnings and deductions: manager can add per-employee
+    adjustment lines to a draft pay run (allowance adds to gross/taxable;
+    deduction subtracts post-tax from net); superannuation = rounded(configured
+    super rate × ordinary-time earnings excluding overtime and allowances);
+    PAYG withholding estimate = annualise taxable gross by period days
+    (taxableGross × 365 / periodDays), apply seeded resident tax brackets
+    (2025–26: nil to $18,200; 16% over $18,200; $4,288 + 30% over $45,000;
+    $31,288 + 37% over $135,000; $51,638 + 45% over $190,000) plus 2% Medicare
+    levy, then de-annualise by periodDays / 365 and round to cents; net pay =
+    taxable gross − PAYG estimate − deductions; payslip shows gross, super,
+    PAYG estimate, deductions and net separately.
+27. **AC-27:** Pay runs: manager creates a draft pay run for a date range
+    (default current/selected Mon–Sun week); it previews all approved
+    timesheet entries whose work date falls in range and not already included
+    in another pay run, grouped per employee with ordinary/overtime/penalty
+    lines, allowances/deductions, super, PAYG estimate, net and totals;
+    manager can add adjustments and recalculate, and delete a draft;
+    finalising atomically assigns a sequential run number, freezes immutable
+    payslips/settings snapshot and marks included timesheets as included;
+    finalised runs cannot be edited/deleted, re-running a period does not
+    duplicate included timesheets, and pay history is visible to managers and
+    the owning employee.
+28. **AC-28:** Payslips and CSV: each included employee has a payslip view
+    with pay period, hours, rate lines, allowances, deductions, gross, super,
+    PAYG estimate and net; employees can view/download only their own
+    payslips; managers can view all payslips and export a pay-run CSV with
+    stable columns (employee, email, period start/end, ordinary hours,
+    overtime hours, ordinary pay, overtime pay, allowances, deductions, gross,
+    super, payg, net) using exact 2-decimal AUD values; payslip issuance
+    creates an employee notification; export endpoints enforce auth/role.
+29. **AC-29:** News feed: manager can create, edit and delete announcements
+    (title, body; seeded welcome post); all signed-in users see the feed
+    newest-first on the Team page (desktop) and mobile Team tab with author
+    name and timestamp; edits/deletes reflect immediately; employees cannot
+    create/edit/delete announcements.
+30. **AC-30:** Team messaging: all active users can access a seeded company
+    channel and direct 1:1 conversations; manager can create additional
+    company channels; conversation list shows last message, time and unread
+    counts with filter chips (All, Unread, Direct, Channels); opening a thread
+    shows messages with author/avatar/timestamp and resets unread; sending
+    persists and updates the list; users cannot read or send to conversations
+    they are not participants of (DMs) or channels that do not exist;
+    messaging works on desktop and mobile Team tab.
+31. **AC-31:** Role-aware dashboard/overview: manager Home shows today's
+    on-shift and scheduled counts, open shifts, pending approvals (leave,
+    swaps/offers, timesheets), and current-week scheduled hours/labour cost
+    (published shifts' payable hours × employee base rate) with quick links;
+    employee Home shows current clock time, clock-in/out card, upcoming
+    published shifts, weekly total and pending actions; values match the
+    underlying data and update after actions.
+32. **AC-32:** Offline PWA behaviour: service worker caches the app shell and
+    authenticated schedule/timesheet GET responses on a network-first basis;
+    when offline, the last cached schedule and timesheets render with a clear
+    offline indicator, while all write actions (clock in/out, edits, approvals,
+    sends) are unavailable or fail with a visible online-only message and do
+    not mutate local state; caches are namespaced/cleared per user on logout
+    so data from one user is not shown to another; online requests refresh
+    cached data.
+33. **AC-33:** Input validation, integrity and privacy: all mutations validate
+    required fields, IDs, dates, times, numeric ranges and enum values
+    server-side and return consistent `400`/`403`/`404`/`409` JSON (or form
+    errors) without stack traces or secrets; invalid payloads cause no partial
+    writes; multi-record operations (swap approval, pay-run finalisation,
+    seed/reset) are transactional/atomic; SQL uses parameterised statements;
+    errors never expose password hashes/session tokens; secrets are not
+    committed.
+34. **AC-34:** Local gate, tests and self-contained operation: the repository
+    defines `npm run lint`, `npm run typecheck`, `npm test` (unit/integration),
+    `npm run build`, `npm run gate` (lint + typecheck + test + build),
+    `npm run test:e2e` (Playwright) and `npm run db:reset`; all pass on the
+    phase HEAD; `AGENTS.md` documents these commands; the app runs with only
+    Node/npm and a local SQLite file (no external API keys/accounts/services);
+    `git diff --check` is clean and no `.env` secrets or generated DB files are
+    committed.
+35. **AC-35:** Accessibility and interaction quality: inputs have labels,
+    controls are keyboard reachable with visible `:focus-visible` outlines,
+    dialogs/popovers manage focus and close with Escape/backdrop, status is
+    conveyed by text/icon as well as colour, `prefers-reduced-motion` disables
+    non-essential transitions, and touch targets on mobile are at least 40px
+    tall/wide for primary controls; automated checks (Playwright/keyboard
+    tests and accessible-name assertions) cover the main login, schedule,
+    clock, timesheet, payroll and messaging flows.
+
+## In scope
+
+- Single-business workspace (one seeded Australian business, two locations,
+  multiple areas/roles, seeded manager + employee accounts, demo credentials).
+- Email/password authentication with server-side sessions and manager/employee
+  RBAC; staff/HR management; business settings, locations and areas.
+- Rostering: desktop Week-by-Area schedule grid, mobile weekly/day schedule,
+  deadline-free draft/publish workflow, shift CRUD/duplicate, open shifts and
+  requests, conflicts/unavailability warnings, availability, leave/time-off
+  with balances, shift offers and swaps with manager approval, personal
+  calendar.
+- Timesheets: mobile/desktop clock in/out for scheduled or unscheduled shifts,
+  unpaid breaks, notes, variance vs scheduled shift, manual entries, manager
+  edit/approve/reject/bulk-approve/reopen, employee pending edits, status
+  pills and week summaries.
+- Payroll (Australia payroll-ready): configurable pay rules and public
+  holidays, pure calculation engine with overtime/penalty loadings, weekly or
+  custom pay runs, allowances/deductions, superannuation and PAYG estimate,
+  locking, payslips, CSV export, pay history.
+- Team engagement: news feed announcements (manager-authored) and team
+  messaging (company channels + DMs, unread counts and filters).
+- Notifications (bell/popover on desktop, list on mobile) for schedule,
+  timesheet and payslip events.
+- Responsive Deputy-inspired design systems for desktop and mobile, installable
+  PWA manifest/icons/service worker, offline read-only cache of schedule and
+  timesheets, online-only writes.
+- Local SQLite persistence, seeded demo data, reset script, automated unit/
+  integration and Playwright E2E tests, local gate and docs.
+
+## Out of scope
+
+- Multi-tenant SaaS signup, multiple businesses/organisations, org switching
+  or public account creation.
+- Statutory payroll compliance: ATO STP lodgement, official PAYG tax tables/
+  withholding certification, superannuation fund choice/payments, Fair Work
+  award interpretation certification, bank payments, payslip legal compliance.
+- Native iOS/Android apps, offline write queue/sync, push notifications,
+  real-time websockets/chat presence.
+- Deeper HR (documents, onboarding checklists, certifications/expiry tracking,
+  performance, recruitment), tasks/checklists, AI auto-scheduling or AI
+  assistance, payroll provider integrations (Xero/MYOB/QuickBooks), SMS/email
+  delivery, file/photo uploads, maps/GPS geofencing, biometrics/2FA, audit log
+  UI beyond stored metadata.
+- Cloud deployment, remote CI, or pushing/merging without explicit Board
+  approval.
+
+## Requirements
+
+### Workspace, seed and credentials
+
+- App brand: **harbourline**. Seeded business: **Kestrel Pavilion**
+  (`Australia/Sydney`, AUD, week starts Monday) with locations **Kestrel
+  Pavilion** and **North Quay**, areas `Floor Lead` (`#40406d`), `Guest Desk`
+  (`#1f77bc`), `Reception` (`#108f6e`), `Kitchen` (`#ba4993`).
+- Seeded accounts (all passwords `demo1234`, hashed in SQLite; documented in
+  `README.md`):
+  - manager: `maya@kestrel.test` (Maya Lin, manager, $45.00/hr, Floor Lead)
+  - employees: `owen@kestrel.test` (Owen Patel, full-time, Floor Lead,
+    $32.50), `tessa@kestrel.test` (Tessa Brooks, part-time, Guest Desk,
+    $30.00), `liam@kestrel.test` (Liam Novak, casual, Guest Desk, $29.50),
+    `sora@kestrel.test` (Sora Chen, casual, Guest Desk, $29.00),
+    `nadia@kestrel.test` (Nadia Reyes, part-time, Reception, $28.50),
+    `rianna@kestrel.test` (Rianna Pereira, casual, Kitchen, $27.00),
+    `vincent@kestrel.test` (Vincent Chen, full-time, Kitchen, $28.00),
+    `elizabeth@kestrel.test` (Elizabeth Petrova, full-time, Floor Lead,
+    $33.00).
+- Seed contains sample shifts for the current week/next week relative to seed
+  date, a few past timesheets (pending + approved), leave requests, seeded
+  news post, seeded Team channel messages and a seeded DM conversation, seeded
+  leave balances (annual 20 days, sick 10 days for full-time/part-time; 0 for
+  casual unless edited), and seeded Australian NSW public holidays.
+- No public signup/multi-tenant routes. Authentication cookie name documented
+  in README; sessions are revocable rows in SQLite.
+
+### Routing and navigation contract
+
+Top-level routes exist and are server-protected: `/login`, `/home`,
+`/schedule`, `/calendar`, `/timesheets`, `/team` (news + messages),
+`/payroll` (manager pay runs/settings; employee payslips), `/staff` (manager
+directory), `/profile` (employee self-service), `/settings` (manager business/
+pay settings), plus `/manifest.webmanifest`/manifest route, `/sw.js`, icons,
+and auth/payroll/timesheet/export APIs. `/` redirects to `/home` when signed in
+or `/login` otherwise. Mobile navigation exposes Home, Team, Schedule and
+Timesheets plus access to profile/leave/availability/payroll as role allows.
+
+### Payroll rules (exact defaults)
+
+- Money in integer cents; time in integer minutes; timestamps stored in UTC
+  and rendered/classified in `Australia/Sydney`.
+- Payable minutes = `(endAt - startAt)` minutes minus `breakMinutes`; must be
+  > 0. Payable time is allocated sequentially from local start across local
+  midnights into segments (break deducted before allocation).
+- Day type priority: configured public holiday date > Saturday > Sunday >
+  weekday. Default multipliers: weekday 1.0, Saturday 1.25, Sunday 1.5,
+  public holiday 2.5. Daily overtime threshold default 480 minutes; overtime
+  multiplier default 1.5 applied on top of the day multiplier. Superannuation
+  default 12% of ordinary-time earnings (ordinary components only, excluding
+  overtime and manual allowances).
+- Rounding: each earnings component rounded to nearest cent using integer-safe
+  rounding (half up for non-negative values); totals sum rounded components.
+- PAYG estimate: periodDays = inclusive calendar days from period start to end;
+  annualised = taxableGrossCents × 365 / periodDays; annual tax from resident
+  brackets (nil to $18,200; 16% of excess over $18,200 to $45,000; $4,288 +
+  30% of excess over $45,000 to $135,000; $31,288 + 37% of excess over
+  $135,000 to $190,000; $51,638 + 45% of excess over $190,000) plus 2%
+  Medicare levy on annualised taxable gross; de-annualised = × periodDays /
+  365; rounded to cents. Clearly labelled "PAYG withholding estimate only —
+  not ATO-certified".
+- Adjustments: allowance lines add to gross and taxable gross; deduction lines
+  reduce net after tax and do not affect PAYG or super. Finalised pay runs
+  snapshot computed values and included timesheets.
+- Example golden checks: weekday 8h at $30.00 = $240.00 ordinary, $0.00
+  overtime, super $28.80; weekday 9h at $30.00 = $240.00 + $45.00 overtime,
+  super $28.80; Sunday 8h at $30.00 = $360.00; public holiday 8h at $30.00 =
+  $600.00.
+
+### Timesheets and schedule rules
+
+- Shift duration = end − start − unpaid break minutes; shifts up to 24h,
+  cross-midnight allowed; shift save conflict check over interval overlap with
+  non-deleted shifts of same employee; approved leave blocks; availability
+  mismatches warn only.
+- Leave balances stored in days (allow half days? integers only for simplicity:
+  whole days inclusive from start to end; Annual/Sick deducted on approval,
+  restored if approved leave is cancelled). Overlapping pending/approved leave
+  for same employee rejected. Approved leave dates block shift assignment.
+- Shifts can be open (unassigned) or assigned; employees request open shifts;
+  manager assignment/approval fills the shift. Offers and swaps require active
+  employees and published shifts; manager approval re-validates conflict rules
+  and applies atomically.
+- Timesheet statuses: `pending`, `approved`, `rejected`, plus included-in-pay-
+  run marker (`pay_run_id`); approved entries in finalised pay run immutable.
+- Clock session server time only; one active session per employee; active
+  break auto-closed on clock out.
+
+### Messaging and news
+
+- Company channels visible to all active users; seeded `Team` channel; manager
+  can create channels; DMs 1:1 between any two active users; unread counts per
+  user per conversation tracked via read markers; text messages persist with
+  author/timestamp; conversation list filters All/Unread/Direct/Channels.
+- News posts manager-authored (title/body) with author/timestamp, newest first;
+  seeded welcome post.
+
+### UI, PWA and accessibility
+
+- Design tokens from `deputy_extract_taste` (see ANSWERS Q-007): desktop and
+  mobile breakpoints share one responsive app; fonts self-hosted
+  (`@fontsource/inter`, `@fontsource/roboto`) so offline works without external
+  requests.
+- Mobile floating pill nav fixed above content with sufficient bottom padding;
+  desktop top bar 64px; consistent focus-visible rings; dialogs close on Escape
+  and focus trap/restore; reduced-motion honored.
+- Service worker: precache app shell/manifest/icons; network-first GET cache
+  for authenticated schedule and timesheet responses, offline fallback page
+  when shell not cached, offline banner; no caching of mutation responses;
+  clear/namespace user caches on logout/session change.
+
+## Constraints
+
+- Stack: Next.js (App Router) + TypeScript (strict) + Tailwind CSS + SQLite
+  (`node:sqlite` built into Node 24 or better-sqlite3 if needed) with
+  server-side session auth and server actions/route handlers; Node 24/npm
+  only; self-contained local operation; no external services, keys or cloud
+  dependencies.
+- Test/gate commands (must exist by end of Phase 1, documented in `AGENTS.md`):
+  `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`,
+  `npm run gate`, `npm run test:e2e`, `npm run db:reset`.
+- All user-facing facts and actions are server-authorized; never trust
+  client-supplied user IDs/roles/prices for authorization or payroll.
+- Never commit `.pipeline/`, generated SQLite DB files, `node_modules`, build
+  output, secrets or source reference images (`source.png`/`source.jpg` are
+  already excluded by nested `.gitignore` files).
+- Plan/branch discipline: Zone 1 documents are canonical; Zone 2 runs on one
+  explicit phase branch per phase with Acceptance → Implement → Independent
+  Verify and at most 3 fix rounds; no push/PR/merge without explicit Board
+  approval.

@@ -1,0 +1,5 @@
+# Local pipeline/resume state (never committed)
+.pipeline/
+
+# User-provided Deputy design taste reference (kept local, not committed)
+deputy_extract_taste/

@@ -1,0 +1,342 @@
+# Project roadmap
+
+Canonical acceptance criteria live in [SPEC.md](SPEC.md) (`AC-1`–`AC-35`).
+Phases are ordered so each has a demonstrable outcome and its own single phase
+branch (`factory/phase-N-<slug>`). Each phase is executed only after the
+previous phase reaches a verified `PASS`, with the per-phase Acceptance →
+Implement → Independent Verify chain and the max-3 fix-round cap. All execution
+is local-only; push, PR and merge require explicit Board approval. Within one
+autonomous Zone 2 batch at most **5 phases** run (this roadmap has exactly 5).
+
+## Phase 1: Foundation, authentication, staff/HR and design shell
+
+**Branch:** `factory/phase-1-foundation` (from planning base on `main`)
+
+### Outcome
+
+A runnable, seeded, self-contained Next.js + TypeScript + Tailwind + SQLite
+application with one seeded business (**Kestrel Pavilion**), email/password
+auth and sessions, manager/employee RBAC, staff/HR management, business
+settings (locations/areas), the desktop and mobile Deputy-inspired design
+shells, an installable PWA baseline, and the full local gate/test harness.
+
+### Included work
+
+- Scaffold Next.js App Router + TypeScript strict + Tailwind CSS 4 + SQLite
+  (`node:sqlite`) + unit test runner (`node --test`) + Playwright E2E config +
+  self-hosted fonts + icons + manifest + service-worker registration.
+- SQLite schema/migrations, idempotent seed and reset script for the single
+  business, locations, areas, users/sessions, staff employment/pay/leave
+  records, settings; documented demo credentials.
+- Login/logout, scrypt password hashing, server-side sessions, HttpOnly cookie,
+  route/API guards, role checks and own-resource authorization, validation
+  helpers, consistent error JSON, atomic writes for multi-record operations.
+- Staff directory + create/edit/deactivate/reactivate, employee self-profile
+  and password change; manager business/locations/areas settings.
+- Desktop top-bar shell with flat active tab, left rails and role nav; mobile
+  shell with lilac ground, 16px cards and floating pill bottom nav; design
+  tokens and typography; login screen; placeholder routes for later modules so
+  navigation has no dead ends; keyboard/focus baseline.
+- PWA baseline: manifest with standalone display, 192/512/maskable icons,
+  `/sw.js` at scope `/` with shell precache/registration; offline caching of
+  authenticated schedule/timesheets is deferred to Phase 5.
+- `AGENTS.md`, `README.md`, `npm` scripts (`gate`, `test:e2e`, `db:reset`),
+  unit/integration + Playwright smoke tests, `.gitignore` hygiene.
+
+### Acceptance criteria covered
+
+AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8, AC-33, AC-34.
+
+### Dependencies and risks
+
+- Greenfield acceptance tests must be written before scaffold exists; red-phase
+  failures on missing modules/routes are expected and documented by the
+  Acceptance Engineer.
+- Next.js 16 App Router conventions differ from older Next.js; read the
+  installed Next docs before coding.
+- SQLite is a local file; use a single server-side connection/transaction
+  layer and avoid committing DB files. `node:sqlite` ships with Node 24.
+- Font origins must be self-hosted packages to keep offline PWA self-contained.
+
+### Exit criteria
+
+- Seeded manager and employee accounts can log in/log out; inactive users are
+  rejected; unauthenticated and cross-role/cross-user requests are refused.
+- Manager can create/edit/deactivate staff and edit locations/areas/business
+  settings; employee can edit own profile and change password.
+- Desktop and mobile shells match the taste tokens and navigation; manifest,
+  icons and service worker are served and registered.
+- `npm run gate` and `npm run test:e2e` pass on the phase HEAD.
+
+### Validation
+
+- Automated: `npm run gate` (lint, typecheck, unit/integration tests,
+  production build), `npm run test:e2e`, `npm run db:reset`.
+- Manual: open `/login` and sign in as seeded manager and employee; inspect
+  desktop (≥1280px) vs handset (~390px) layouts for taste palette/type/nav; run
+  Chromium PWA manifest/installability check; confirm no horizontal overflow.
+
+## Phase 2: Rostering, availability, leave, offers/swaps and schedule notifications
+
+**Branch:** `factory/phase-2-rostering` (from verified Phase 1 HEAD)
+
+### Outcome
+
+Complete rostering for the single business: managers build and publish a
+Week-by-Area schedule, resolve conflicts and open shifts, see availability and
+leave; employees view their calendar, manage availability and leave, request
+open shifts, offer shifts for coverage and request swaps; approvals update
+shifts atomically and send per-user notifications.
+
+### Included work
+
+- SQLite migrations + seed extensions for shifts, open-shift requests,
+  availability rules/date blocks, leave requests/balances, offers, swaps and
+  notifications.
+- Manager Week-by-Area schedule (desktop) and mobile schedule/day list with
+  date navigation, location switch, search/filter, area bands, shift states,
+  legend and Open shifts section; draft/publish lifecycle; shift create/edit/
+  duplicate/delete; validation and conflicts/warnings.
+- Employee personal Calendar week view, upcoming shifts, read-only team
+  Week-by-Area schedule; mobile weekly grid and day list with status dots.
+- Open shifts + employee requests + manager assignment/approval.
+- Weekly availability + date-specific unavailability; leave request/approval/
+  balance deduction/restore flows and calendar/schedule display.
+- Shift offers/coverage and shift swaps (employee create/accept/withdraw,
+  manager review dialog comparing slots, atomic swap on approval with conflict
+  re-validation).
+- Notification generation for schedule/leave/open-shift/offer/swap events,
+  bell/popover on desktop and mobile notifications list; unread/read
+  persistence and per-user isolation.
+
+### Acceptance criteria covered
+
+AC-9, AC-10, AC-11, AC-12, AC-13, AC-14, AC-15, AC-16, AC-17, AC-18.
+
+### Dependencies and risks
+
+- Requires Phase 1 seeded staff/locations/areas/auth/RBAC.
+- Largest workflow phase; keep domain rules in testable pure/DB modules and
+  perform swap/assignment approval in SQLite transactions.
+- Timezone-aware date handling in `Australia/Sydney` (including DST boundary
+  weeks) must be shared by schedule and payroll.
+- Leave balance units are whole days inclusive; half-days are out of scope.
+
+### Exit criteria
+
+- Manager can build, draft, publish, edit and delete a week of shifts; overlap/
+  leave hard conflicts and availability warnings behave per AC-11.
+- Employee sees only published relevant data, can request/accept offers and
+  swaps, and every manager approval produces the correct shift reassignment
+  and notifications.
+- Availability/leave flows persist, deduct/restore balances, block leave
+  conflicts, and render on desktop + mobile without overflow.
+- `npm run gate` and `npm run test:e2e` pass on the phase HEAD.
+
+### Validation
+
+- Automated: `npm run gate`, `npm run test:e2e` (manager schedule creation/
+  publish/conflict, employee calendar, open shift request/assignment, leave
+  lifecycle, offer/swap approval, notification read state).
+- Manual: desktop Week-by-Area visual review against the desktop taste;
+  handset schedule/day list and swap dialog review; verify draft shifts are
+  invisible to employees.
+
+## Phase 3: Time tracking and timesheets
+
+**Branch:** `factory/phase-3-timesheets` (from verified Phase 2 HEAD)
+
+### Outcome
+
+Employees clock in and out on scheduled or unscheduled shifts with unpaid
+breaks and notes on mobile and desktop; timesheet entries are created with
+scheduled vs actual variance; managers review, correct, add manual entries,
+approve/reject/bulk-approve/reopen; employees view weekly summaries and edit
+own pending/rejected entries; approval metadata is stored and employees are
+notified.
+
+### Included work
+
+- SQLite migrations + seed updates for clock sessions, clock breaks and
+  timesheet entries; audit fields; handlers for clock in/out and notes.
+- Mobile Home clock card (current time, scheduled/unscheduled clock actions,
+  elapsed timer, break controls, notes) and desktop equivalent; one active
+  clock session enforcement; server timestamps; auto-close active break on
+  clock out; payable hours = duration − breaks.
+- Timesheet list/review UI for managers: filters (week/date, location,
+  employee, status), variance and late/early indicators, inline edit, manual
+  entry creation, approve/reject with reason, bulk approve, reopen approved
+  (unless included in a finalised pay run), notifications to employees.
+- Employee timesheets view: week cards with total hours and Pending/Approved/
+  Rejected pills (mobile) and desktop table; edit pending/rejected entries,
+  resubmit rejected; approved entries read-only; audit editor/time.
+- Unit/integration tests for duration/variance/state-transition rules and E2E
+  flows for clock/break/approval/edit flows, desktop + mobile viewports.
+
+### Acceptance criteria covered
+
+AC-19, AC-20, AC-21, AC-22, AC-23.
+
+### Dependencies and risks
+
+- Requires Phase 1 sessions/RBAC/staff and Phase 2 published shifts for
+  scheduled clock-in links; unscheduled clock-in only needs location/area.
+- Server time (not client clock) is authoritative; tests may need controllable
+  clock injection or tolerant assertions.
+- Approved entries included in a draft pay run are not yet locked; only
+  finalised pay runs (Phase 4) make them immutable — Phase 3 enforces the
+  non-finalised reopen rule and Phase 4 finalises locking.
+- Rejected-entry editing loop must not bypass audit history.
+
+### Exit criteria
+
+- Clock in/out and breaks produce correct pending entries and payable hours;
+  double active clock-in refused; offline write attempt rejected.
+- Manager review transitions (pending → approved/rejected → pending reopen,
+  bulk approve, manual entry) persist with metadata and notify employees.
+- Employee views/edit rights match AC-22/AC-23 and are enforced server-side.
+- `npm run gate` and `npm run test:e2e` pass on the phase HEAD.
+
+### Validation
+
+- Automated: `npm run gate`, `npm run test:e2e` (mobile clock in/break/out,
+  manager approve/reject/bulk/reopen, manual entry, employee weekly summary and
+  pending edit, authorization checks).
+- Manual: mobile Home clock card visual/UX check against mobile taste; verify
+  variance display on a scheduled vs unscheduled entry.
+
+## Phase 4: Australia payroll-ready payroll
+
+**Branch:** `factory/phase-4-payroll` (from verified Phase 3 HEAD)
+
+### Outcome
+
+Managers configure payroll rules/public holidays, build draft pay runs from
+approved timesheets, add allowances/deductions, review computed ordinary/
+overtime/penalty earnings, superannuation and PAYG estimate, finalise immutable
+pay runs with locked timesheets, view/download payslips and export CSV;
+employees view only their own payslips and receive issuance notifications.
+
+### Included work
+
+- SQLite migrations + seed for pay settings, public holidays, tax brackets,
+  pay runs, payslip snapshots/lines, adjustments and timestamps' pay-run link.
+- Pure calculation modules (minutes/day-splitting in Australia/Sydney,
+  day-type classification, ordinary/overtime split, cent rounding, super, PAYG
+  estimate from seeded brackets, adjustments) with golden-vector unit tests
+  (AC-25/AC-26 examples plus overnight/DST edge cases).
+- Manager Payroll section: settings + public holiday CRUD; pay-run builder
+  with date range, draft preview grouped per employee, adjustment lines,
+  recalculate, delete draft, finalise (transactional), run history, payslip
+  detail and CSV export; immutable finalised runs and timesheet locking.
+- Employee payslips list/detail (own only) and issuance notifications; payslip
+  printing-friendly layout responsive on mobile/desktop.
+- E2E coverage: settings/holidays, approved-timesheet inclusion, calculation
+  spot-checks, adjustments, finalise/lock/immutability, duplicate-period
+  protection, payslip access control, CSV contents and auth.
+
+### Acceptance criteria covered
+
+AC-24, AC-25, AC-26, AC-27, AC-28.
+
+### Dependencies and risks
+
+- Requires Phase 3 approved timesheets + audit states and Phase 1 staff pay
+  rates.
+- Monetary rounding and timezone/day-split rules must be deterministic and
+  covered by golden vectors; store cents/minutes as integers, avoid floats in
+  persisted values.
+- PAYG/super are explicitly **estimates**, not statutory payroll; UI must label
+  this and exclude STP/payments.
+- Finalising pay runs must be atomic and idempotent against double submission.
+
+### Exit criteria
+
+- Golden-vector calculation tests pass; pay run preview matches manual
+  expected values for ordinary, overtime, Saturday, Sunday, public holiday,
+  allowances, deductions, super and PAYG estimate.
+- Finalised pay runs freeze snapshots, lock included timesheets, prevent
+  duplicate inclusion/edit/delete, and only allow own-payslip access to
+  employees.
+- CSV export values and columns match the contract and preserve cents.
+- `npm run gate` and `npm run test:e2e` pass on the phase HEAD.
+
+### Validation
+
+- Automated: `npm run gate`, `npm run test:e2e` (payroll settings, pay run
+  draft/finalise, locking/immutability, payslips, CSV, employee RBAC,
+  notifications).
+- Manual: review a seeded week's payslip arithmetic against the SPEC formulas;
+  check payslip layout on handset and desktop; open exported CSV and verify
+  values.
+
+## Phase 5: Team messaging, news feed, offline PWA, dashboard and accessibility polish
+
+**Branch:** `factory/phase-5-team-offline-polish` (from verified Phase 4 HEAD)
+
+### Outcome
+
+The team surface (news feed + channels/DMs with unread/filter behavior), the
+role-aware dashboard, offline read-only schedule/timesheet caching with
+online-only writes and per-user cache isolation, accessibility hardening, and
+final end-to-end regression/release readiness for all AC-1–AC-35.
+
+### Included work
+
+- SQLite migrations + seed for news posts, channels, channel members, DMs/
+  conversations, messages and per-user read markers; manager channel creation.
+- News feed UI (desktop Team page/mobile Team tab) with manager create/edit/
+  delete; seeded welcome post.
+- Messaging UI: conversation list with last message/time/unread and All/
+  Unread/Direct/Channels filter chips; thread view; composer; DM creation with
+  active users; unread reset on open; participant authorization on every read/
+  write; responsive desktop two-pane and mobile stack.
+- Role-aware manager and employee dashboards/Home with today's counts,
+  pending approvals, scheduled hours/labour cost, quick links, and mobile
+  clock/upcoming shifts.
+- Service worker upgrade for network-first caching of authenticated schedule/
+  timesheet GET data, offline indicator/banner, read-only offline views, write
+  blocking with online-only message, per-user cache namespacing + clear on
+  logout, precache shell; verify offline behavior in Playwright production
+  build context.
+- Accessibility pass: labels, focus-visible, dialog focus/Escape/backdrop,
+  reduced-motion, non-colour status cues, touch target sizes; automated
+  accessibility-name/keyboard checks on main flows.
+- Final docs (`README.md` demo walkthrough, offline/PWA behavior, payroll
+  disclaimers), full regression run, and Independent Verifier assessment-only
+  PR-readiness review on the final HEAD.
+
+### Acceptance criteria covered
+
+AC-29, AC-30, AC-31, AC-32, AC-35; final regression of AC-1–AC-34 already
+verified in earlier phases.
+
+### Dependencies and risks
+
+- Requires all previous phases verified; phases 2–4 already write notification
+  records so the bell/popover from Phase 2 is extended rather than rebuilt.
+- Service worker caching can serve stale HTML in dev; guard dev mode and test
+  production build, clear caches on logout and on version bump.
+- Messaging is not real-time; define refresh-on-navigation/poll-free behavior
+  and document it.
+- Scope discipline: no deeper HR, tasks, AI, push notifications or realtime
+  chat in this phase.
+
+### Exit criteria
+
+- Manager posts/edits/deletes news; employees see it; channels/DMs send and
+  persist with correct unread counts/filters and strict participant checks.
+- Dashboard counts/costs match seeded and live data.
+- Offline Playwright flow shows cached schedule/timesheets read-only with
+  offline indicator; write attempts fail cleanly; user caches cleared on logout.
+- Full `npm run gate` + `npm run test:e2e` green; accessibility checks pass;
+  final PR-readiness assessment presented to the Board without pushing/merging.
+
+### Validation
+
+- Automated: `npm run gate`, `npm run test:e2e` (news CRUD, messaging/unread/
+  filter/authorization, dashboards, offline cache/isolation/write-blocking,
+  accessibility/keyboard checks, full regression).
+- Manual: install PWA in Chromium/phone browser, load schedule/timesheets
+  online, go offline and verify read-only caching + online-only writes; visual
+  review of Team/Home on desktop and handset; confirm no secrets/untracked junk.
