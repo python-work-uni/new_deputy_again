@@ -2137,3 +2137,275 @@ textarea {
     min-width: 0;
   }
 }
+
+/* ---------- Phase 4: payroll, payslips and print view ---------- */
+.hl-stack-tight {
+  gap: 4px;
+}
+
+.hl-row-between {
+  justify-content: space-between;
+  align-items: flex-start;
+}
+
+.hl-payroll {
+  min-width: 0;
+}
+
+.hl-payroll-settings-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 14px;
+  min-width: 0;
+}
+
+.hl-payroll-brackets {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  gap: 8px;
+  min-width: 0;
+}
+
+.hl-payroll-brackets li {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e0dfe5;
+  border-radius: 8px;
+  background: #f9f9fb;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.hl-payroll-brackets li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hl-payroll-disclaimer {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+.hl-payroll-holiday-list,
+.hl-payroll-run-list,
+.hl-payroll-lines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hl-payroll-holiday-row,
+.hl-payroll-run-row,
+.hl-payroll-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e0dfe5;
+  border-radius: 8px;
+  background: #ffffff;
+  min-width: 0;
+}
+
+.hl-payroll-holiday-date {
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.hl-payroll-holiday-name {
+  flex: 1 1 160px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hl-payroll-holiday-actions,
+.hl-payroll-run-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.hl-payroll-run-main {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1 1 220px;
+  overflow-wrap: anywhere;
+}
+
+.hl-payroll-detail,
+.hl-payroll-employees,
+.hl-payroll-employee {
+  min-width: 0;
+}
+
+.hl-payroll-totals,
+.hl-payslip-meta,
+.hl-payroll-employee-totals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 10px;
+  min-width: 0;
+}
+
+.hl-payslip-meta {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+}
+
+.hl-payslip-amounts {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+}
+
+.hl-payroll-total {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border: 1px solid #e0dfe5;
+  border-radius: 8px;
+  background: #f9f9fb;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hl-payroll-total-label {
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6c6a72;
+}
+
+.hl-payroll-employees {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.hl-payroll-employee {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border: 1px solid #e0dfe5;
+  border-radius: 8px;
+  background: #f9f9fb;
+}
+
+.hl-payroll-employee-name {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 600;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.hl-payroll-hours {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hl-payroll-line {
+  background: #ffffff;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.hl-payroll-line > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hl-payroll-employee-totals {
+  gap: 8px;
+}
+
+.hl-payroll-employee-totals .hl-payroll-total {
+  background: #ffffff;
+}
+
+.hl-payroll-link {
+  text-decoration: none;
+}
+
+.hl-payslip {
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  .hl-payroll-holiday-row,
+  .hl-payroll-run-row {
+    align-items: flex-start;
+  }
+
+  .hl-payroll-holiday-actions,
+  .hl-payroll-run-actions {
+    width: 100%;
+  }
+
+  .hl-payroll-holiday-actions .hl-btn,
+  .hl-payroll-run-actions .hl-btn,
+  .hl-payroll-link {
+    min-height: 44px;
+  }
+
+  .hl-payroll-total,
+  .hl-payroll-employee,
+  .hl-payroll-line,
+  .hl-payroll-brackets li,
+  .hl-payroll-holiday-row,
+  .hl-payroll-run-row {
+    background: #ffffff;
+    border-color: #e5e4ea;
+    border-radius: 12px;
+  }
+
+  .hl-payroll-employee {
+    border-radius: 14px;
+    padding: 12px;
+  }
+}
+
+@media print {
+  .hl-app-header,
+  .hl-mobile-nav,
+  .hl-no-print {
+    display: none !important;
+  }
+
+  .hl-main {
+    padding: 0 !important;
+    max-width: none !important;
+  }
+
+  .hl-card {
+    border: 0 !important;
+    padding: 0 !important;
+  }
+
+  .hl-page-head {
+    display: none !important;
+  }
+
+  .hl-payslip {
+    gap: 10px;
+  }
+}
