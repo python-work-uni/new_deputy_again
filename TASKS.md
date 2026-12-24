@@ -307,6 +307,164 @@ Domain rules belong in pure/testable modules plus transactional DB helpers.
 - **Rollback:** revert specific task commits; final Phase 2 rollback is
   reverting all `factory/phase-2-rostering` commits locally.
 
+## Phase 2 acceptance contract (adopted at /acceptance, 2026-12-24)
+
+These are the exact test-harness interfaces the Phase 2 red acceptance tests in
+`tests/acceptance/` and `e2e/` address. They are derived from `SPEC.md` AC-9..AC-18
+(plus AC-3/AC-33/AC-35 regression) and P2-T1..P2-T9; P2-T1..P2-T9 must wire the
+app to them without changing product scope. Dates (`date`, `work_date`,
+`startDate`, `endDate`) are local `Australia/Sydney` calendar dates
+`YYYY-MM-DD`; clock times are local 24-hour `HH:MM`; API timestamps are UTC
+ISO-8601 dates (`...Z`).
+
+### Schema (migration `002_phase2_rostering`)
+
+`npm run db:reset` on an empty or existing Phase 1 DB must apply
+`002_phase2_rostering` (row in `migrations`) and create the following tables
+and required columns (extra columns/indexes allowed; snake_case; money in cents,
+time in minutes where applicable):
+
+- `shifts`: `id, employee_id` (nullable; NULL = unassigned/open), `location_id, area_id, work_date, start_time, end_time, break_minutes, notes, status, created_at, updated_at`. `status` is `draft|published`. Open shifts are published rows with `employee_id IS NULL`.
+- `open_shift_requests`: `id, shift_id, employee_id, status, created_at, updated_at`; `status` is `pending|approved|not_selected|withdrawn`.
+- `availability_weekly`: `id, employee_id, weekday, available, start_time, end_time, created_at, updated_at`; `weekday` is lowercase `monday..sunday`, `available` boolean/integer, optional same-day `start_time`/`end_time` `HH:MM`.
+- `availability_date_blocks`: `id, employee_id, date, created_at`.
+- `leave_requests`: `id, employee_id, type, start_date, end_date, reason, status, manager_note, decided_by, decided_at, created_at, updated_at`; `type` is `annual|sick|unpaid`, `status` is `pending|approved|declined|cancelled`; inclusive whole-day date ranges.
+- `shift_offers`: `id, shift_id, original_employee_id, target_type, target_employee_id, target_location_id, note, status, accepted_by, accepted_at, manager_note, decided_by, decided_at, created_at, updated_at`; `target_type` is `location|employee`; `status` is `pending|accepted|withdrawn|approved|declined`.
+- `shift_swaps`: `id, requester_shift_id, target_shift_id, requester_id, target_employee_id, note, status, accepted_at, manager_note, decided_by, decided_at, created_at, updated_at`; `status` is `pending|accepted|declined|withdrawn|approved`.
+- `notifications`: `id, user_id, type, title, body, entity_type, entity_id, read_at, created_at`; per-user rows, `read_at` nullable.
+- `timesheet_entries` (Phase 2 minimal linked-timesheet hook for AC-10; Phase 3 may add nullable/defaulted columns, these columns must remain insertable with only `employee_id, shift_id, created_at`): `id, employee_id, shift_id, created_at`.
+- Accepted leave/availability hard/soft rules: approved leave covering a shift's `work_date` makes assignment a hard conflict (`409`); overlap with another non-deleted shift of the same employee is a hard conflict (`409`). Availability mismatch or a date-specific block is a non-blocking warning (`warnings` arrays); with no saved weekly rules an employee is available all day.
+
+### Pure domain helpers (P2-T1)
+
+`src/lib/rostering.ts` must exist and export these pure functions (no DB/React
+imports), exercised by `tests/acceptance/ac-11-domain.test.mjs`:
+
+- `localToUtc(date, time, timezone = "Australia/Sydney"): string` → ISO UTC string for a local date/time, correct on both DST boundaries; `utcToLocal(iso, timezone = "Australia/Sydney"): { date, time }`.
+- `weekBounds(date, weekStart = "monday"): { startDate, endDate, days }` → the Monday–Sunday dates of the week containing `date`, DST-safe.
+- `shiftDurationMinutes(startTime, endTime, breakMinutes): number` → net payable minutes (`end - start - break`), `endTime < startTime` means next day; equal times are invalid.
+- `validateShiftTiming({ date, startTime, endTime, breakMinutes, timezone = "Australia/Sydney" }): { ok: boolean, errors: string[], durationMinutes?: number, startAt?: string, endAt?: string }` → rejects equal times, `breakMinutes < 0`, `breakMinutes >= span` (span = end-start, max 24h) and cross-midnight end normalization; `startAt`/`endAt` use DST-aware UTC conversion.
+- `intervalsOverlap(aStart, aEnd, bStart, bEnd): boolean` → half-open interval overlap (touching endpoints do not overlap; ISO strings and/or Date accepted).
+- `leaveDaysInclusive(startDate, endDate): number` → inclusive whole-day count.
+
+### HTTP/API contract
+
+All endpoints below require the Phase 1 session cookie and return the Phase 1
+consistent `{ error: string }` JSON errors (400/401/403/404/409, no leaks).
+Unauthenticated requests return `401` JSON; manager-only mutations return
+`403` JSON to employees without changing data; own-resource violations return
+`403` (or `404` where noted) without changing data. Every mutation is
+validated server-side all-or-nothing; multi-row operations (open-shift
+assignment, offer/swap approval, leave approve/cancel) run in transactions.
+Unknown/nonexistent location/area/employee IDs in payloads → `400`.
+
+**Shift JSON** used throughout: `{ id, employeeId: number|null, employeeName:
+string|null, locationId, locationName, areaId, areaName, areaColour, date:
+"YYYY-MM-DD", startTime: "HH:MM", endTime: "HH:MM", breakMinutes, notes, status:
+"draft"|"published", isOpen: boolean (employeeId null AND published), startAt,
+endAt (UTC ISO), durationMinutes (net = span - break), warnings: [{ code:
+"availability"|"unavailable_date", message: string }], offerPending?: boolean,
+swapPending?: boolean }`. `durationMinutes`/startAt/endAt/warnings are computed
+server-side; cross-midnight is `endTime < startTime`. Equal start/end is `400`.
+
+- `GET /api/schedule?weekStart=YYYY-MM-DD&locationId=<id>&employeeId=<id>&areaId=<id>&q=<text>` (any signed-in user). `weekStart` defaults to the current Monday in `Australia/Sydney`; must be a Monday date or `400`. Managers receive all matching shifts (draft + published, open included); employees receive **only published** shifts (never drafts) for the published team Week-by-Area view. Response `200 { weekStart, weekEnd, locationId, shifts: Shift[], openShifts: Shift[] (published, employeeId null subset), leave: [{ id, employeeId, employeeName, type, startDate, endDate, status }] (approved leave overlapping the week for included employees), unavailable: [{ employeeId, date, source: "date_block"|"weekly_unavailable" }] }`. Optional filters narrow `shifts`; `locationId` omitted returns all locations. Drafts never appear for employees in any response or page.
+- `GET /api/calendar?weekStart=YYYY-MM-DD` (signed-in user; always the caller). Employee `employeeId` query is ignored or `403`, never another employee. Response `200 { weekStart, weekEnd, shifts: Shift[] (own published only, with offerPending/swapPending), totals: { shiftCount, totalMinutes, totalHours }, leave: [{ id, type, startDate, endDate, status }] (own approved leave overlapping the week), unavailable: [{ date, source }], openShifts: Shift[] (published open shifts at caller's primary location in the week) }`.
+- `POST /api/shifts` (manager-only) body `{ employeeId?: number|null, locationId, areaId, date, startTime, endTime, breakMinutes?, notes?, status?: "draft"|"published" }` (defaults `breakMinutes: 0, notes: "", status: "draft"`). Validates timing/ranges and hard conflicts; `201 { shift, warnings }`. Overlap → `409` with `error` matching `/overlap|conflict/i`; approved leave date → `409` with `error` matching `/leave/i`; availability mismatch saves with `warnings` entries (and shift.warnings). `employeeId: null` or omitted is unassigned; with `status: "published"` it is an open shift. Employee callers → `403`.
+- `GET /api/shifts/[id]` (auth): managers see any; employees get published shifts only (draft or missing → `404`). Response `200 { shift, warnings }`.
+- `PATCH /api/shifts/[id]` (manager-only) accepts any of the create fields; re-validates timing/conflicts/leave and returns `200 { shift, warnings }`; all-or-nothing; allows changing assignment/status/details. Updates to a published assigned shift create a `shift_changed` notification for the assigned employee.
+- `POST /api/shifts/[id]/duplicate` (manager-only) optional body `{ date?, startTime?, endTime?, employeeId?, status? }`; copies the shift with overrides, defaulting to `status: "draft"`; returns `201 { shift, warnings }`.
+- `DELETE /api/shifts/[id]` (manager-only) `200/204`; deletes draft or published shift without linked timesheet; if the shift is published and any `timesheet_entries` row references it → `409` JSON and no deletion. Deleting a published assigned shift creates a `shift_cancelled` notification for the employee. `404` unknown.
+- `POST /api/shifts/[id]/publish` / `POST /api/shifts/[id]/unpublish` (manager-only) → `200 { shift, warnings }` (publish re-checks hard conflicts; publish notifies assigned employee `shift_published`).
+- `POST /api/shifts/publish-all` (manager-only) body `{ weekStart, locationId? }` → publishes all draft shifts in that week/location; `200 { published: number, shifts: Shift[], warnings?: [] }`; notifies each assigned employee `shift_published`; hard conflicts block the conflicted shift (leave it draft or fail all-or-nothing with `409`; no partial status change on failure).
+- `GET /api/open-shifts?locationId=&weekStart=` (auth) → `200 { openShifts: Shift[], myRequests: [{ id, shiftId, status }] }`. Employees only see published open shifts at their `primary_location_id` (other-location open shifts are never returned; direct request on another location → `403`); managers see all matching, filtered by optional `locationId`/`weekStart`. Drafts are never open shifts.
+- `POST /api/open-shifts/[id]/requests` (employee/own) → `201 { request: { id, shiftId, employeeId, status: "pending", createdAt } }`; duplicate pending request or shift not open → `409`; inactive user or wrong location → `403`; manager role → `403`.
+- `GET /api/open-shifts/[id]/requests` (manager-only) → `200 { requests: [{ id, shiftId, employeeId, employeeName, status, createdAt }] }`. Employees → `403`.
+- `POST /api/open-shifts/[id]/assign` (manager-only) body `{ employeeId }` or `{ requestId }` → assigns the shift (published, assigned) to that active employee; if a request is approved/employee had a pending request, mark it `approved`, mark all other pending requests for the shift `not_selected`; re-run AC-11 conflicts (`409` overlap/leave error, no shift/request changes, nothing partial); availability warnings allowed. `200 { shift, warnings, requests }`. Notifications: assigned employee `shift_assigned`, other pending requesters `open_shift_not_selected`. Inactive employee → `400/409`, unknown shift/request → `404`, request not pending/not for shift → `409`.
+- Availability:
+  - `GET /api/availability?employeeId=<id>` (auth): employee gets own only (foreign `employeeId` → `403`); manager must pass `employeeId` (missing `400`, unknown `404`). `200 { employeeId, weekly: [{ weekday, available, startTime, endTime }] (all 7 weekdays, defaults available:true, null times), dateBlocks: [{ id, date }] }`.
+  - `PUT /api/availability/weekly` (own only) body `{ weekly: [7 entries] }` (exactly one per weekday, lowercase; unknown/duplicate/missing → `400`; `available` boolean; if available: either both `startTime`/`endTime` null/omitted = all day, or both valid `HH:MM` with `startTime < endTime`; only one provided → `400`; if unavailable: times must be null/omitted → else `400`). Foreign `employeeId` → `403`. Replaces own weekly rules atomically; `200 { employeeId, weekly, dateBlocks }`.
+  - `POST /api/availability/date-blocks` (own) body `{ date }` → `201 { dateBlock: { id, date } }`; duplicate date for same employee → `409`; foreign `employeeId` → `403`.
+  - `DELETE /api/availability/date-blocks/[id]` (owner only) → `200/204`; foreign owner → `403`; unknown → `404`.
+- Leave:
+  - Leave request JSON: `{ id, employeeId, employeeName, type: "annual"|"sick"|"unpaid", startDate, endDate, days, reason, status: "pending"|"approved"|"declined"|"cancelled", managerNote, decidedBy, decidedAt, createdAt }`. Display labels: Annual, Sick/Personal (stored `sick`), Unpaid.
+  - `GET /api/leave?employeeId=&status=` (auth): employee own only (foreign `employeeId` → `403`) `{ balances: { annualLeaveDays, sickLeaveDays }, requests: LeaveRequest[] }` newest first; manager with `employeeId` gets that employee's balances/requests, manager without gets `{ requests: LeaveRequest[] }` across all employees (`employeeName` included); optional `status` filter.
+  - `POST /api/leave` (own; body must not name another employee) body `{ type, startDate, endDate, reason }` → `201 { request, balances? }`; validates enum/dates/`endDate >= startDate`/non-empty reason/foreign employee `403`; overlapping pending or approved request for same employee → `409` `/overlap/i`; creation does not deduct balances or reject for insufficient balance (approval does).
+  - `POST /api/leave/[id]/approve` (manager-only) body `{ note? }` → `200 { request, balances }`; only `pending` (`409` otherwise); rejects `409` if overlapping another pending/approved request for the employee (excluding itself; `/overlap/i`) or if Annual/Sick balance < inclusive `days` (`/balance|insufficient/i`), changing nothing; on success sets `approved`, `managerNote`, `decidedBy`, `decidedAt`, deducts `days` from annual or sick balance (Unpaid never deducts), notifies employee `leave_approved`.
+  - `POST /api/leave/[id]/decline` (manager-only) body `{ note? }`; only pending; sets `declined` with note/metadata, no deduction, notifies employee `leave_declined`; `200 { request, balances }`.
+  - `POST /api/leave/[id]/cancel` (owner only) allowed for `pending` or `approved` (declined/cancelled → `409`, non-owner → `403`); sets `cancelled`; if the request was approved Annual/Sick, restores `days` to the balance; `200 { request, balances }`.
+- Shift offers:
+  - Offer JSON `{ id, shiftId, originalEmployeeId, targetType: "location"|"employee", targetEmployeeId, targetLocationId, note, status, acceptedBy, acceptedAt, managerNote, decidedBy, decidedAt, createdAt, shift?: Shift, canAccept?: boolean }`.
+  - `POST /api/shift-offers` (employee/own) body `{ shiftId, targetType, targetEmployeeId?, note? }` → `201 { offer }`; shift must be caller's own published shift (other owner → `403`, draft/unpublished/inactive → `409`); `targetType: "employee"` requires an active coworker != self (`400`/`404`), `"location"` omits `targetEmployeeId` and targets the shift's location; duplicate pending/accepted offer on same shift → `409`; notifies named target, or active location coworkers excluding the offerer, with type `offer_received`. Shift stays with original employee.
+  - `GET /api/shift-offers?status=` (auth): manager all; employee offers they created or are eligible for (`canAccept` true only for eligible active non-offerers on pending offers; location eligibility = caller's `primary_location_id` equals `targetLocationId`, named = caller is `targetEmployeeId`); `200 { offers: Offer[] }`.
+  - `POST /api/shift-offers/[id]/accept` (eligible employee only; `403` otherwise) pending → `accepted` with `acceptedBy/acceptedAt`; `409` if not pending; shift still original employee; notifies original employee `offer_accepted`; `200 { offer }`.
+  - `POST /api/shift-offers/[id]/withdraw` (offerer/original employee only; `403` otherwise) pending → `withdrawn` (`409` otherwise); `200 { offer }`.
+  - `POST /api/shift-offers/[id]/approve` (manager-only) accepted only (`409` otherwise) body `{ note? }`; re-runs AC-11 hard conflict checks for `acceptedBy` on the shift excluding itself (overlap and approved leave → `409` with no shift/offer changes; availability warnings allowed), verifies original ownership/published/active; atomically sets shift `employee_id` to `acceptedBy`, offer `approved` with manager metadata; notifies original employee `offer_approved` and new assignee `shift_assigned`; `200 { offer, shift, warnings }`.
+  - `POST /api/shift-offers/[id]/decline` (manager-only) accepted only, body `{ note? }`; sets `declined` with note/metadata, shift unchanged; notifies original employee `offer_declined`; `200 { offer }`.
+- Shift swaps:
+  - Swap JSON `{ id, requesterShiftId, targetShiftId, requesterId, targetEmployeeId, note, status, acceptedAt, managerNote, decidedBy, decidedAt, createdAt, requesterShift?: Shift, targetShift?: Shift, canAccept?: boolean, canWithdraw?: boolean }`.
+  - `POST /api/shift-swaps` (employee/own requester shift) body `{ requesterShiftId, targetShiftId, note? }` → `201 { swap }`; both shifts published, distinct; requester owns requester shift (`403` otherwise); target shift belongs to another active employee (same single business; inactive → `409`, draft → `409`, same shift → `400`); duplicate active (pending/accepted) swap on either shift → `409`; shifts unchanged; notifies target employee `swap_requested`.
+  - `GET /api/shift-swaps?status=` (auth): manager all; employee where requester or target is caller; includes both shift objects and `canAccept` (caller is target and pending) / `canWithdraw` (caller is requester and pending|accepted); `200 { swaps: Swap[] }`.
+  - `POST /api/shift-swaps/[id]/accept` (target employee only; `403` otherwise) pending → `accepted` with `acceptedAt`; `409` otherwise; shifts unchanged; notifies requester `swap_accepted`; `200 { swap }`.
+  - `POST /api/shift-swaps/[id]/decline`: target employee on pending → `declined` (notifies requester `swap_declined`); manager on accepted → `declined` with `managerNote/decidedBy/decidedAt` (body `{ note? }`; notifies both `swap_declined`); manager on pending → `409`; non-target/non-manager employee → `403`; returns `200 { swap }`.
+  - `POST /api/shift-swaps/[id]/withdraw` (requester only; `403` otherwise) pending|accepted → `withdrawn` (`409` otherwise); shifts unchanged; notifies target `swap_withdrawn`; `200 { swap }`.
+  - `POST /api/shift-swaps/[id]/approve` (manager-only) accepted only (`409` otherwise) body `{ note? }`; verifies both shifts are still published and owned by requester/target and both users active; runs AC-11 hard conflict checks for target employee receiving requester shift and requester receiving target shift against all other non-deleted shifts (excluding the two swapped shifts) and approved leave on the respective dates; any overlap/leave conflict → `409` with **no partial change** (both shifts keep original employees, swap stays accepted); availability warnings allowed; on success atomically exchanges the two shifts' `employee_id`, sets swap `approved` with manager metadata, notifies both users `swap_approved`; `200 { swap, shifts: [Shift, Shift], warnings }`.
+- Notifications:
+  - `GET /api/notifications?unread=true` (auth) → own rows only newest first (`created_at DESC, id DESC`): `200 { notifications: [{ id, type, title, body, entityType, entityId, readAt, createdAt }], unreadCount }`. Never returns another user's rows.
+  - `GET /api/notifications/unread-count` (auth) → `200 { unreadCount }`.
+  - `POST /api/notifications/[id]/read` (owner only; other user's id → `404`/`403`, no change) sets `read_at` if null (idempotent) → `200 { notification, unreadCount }`.
+  - `POST /api/notifications/read-all` (auth) marks all own unread read → `200 { unreadCount: 0 }`.
+  - Notification types generated: `shift_published`, `shift_assigned`, `shift_changed`, `shift_cancelled`, `open_shift_not_selected`, `leave_approved`, `leave_declined`, `offer_received`, `offer_accepted`, `offer_approved`, `offer_declined`, `swap_requested`, `swap_accepted`, `swap_declined`, `swap_withdrawn`, `swap_approved`. `title`/`body` are non-empty human-readable strings; `entityType`/`entityId` identify the related shift/leave/offer/swap when applicable.
+
+### UI, responsive and accessibility contract (AC-9..AC-18, AC-35)
+
+All authenticated pages keep the Phase 1 shell (h1, nav, focus-visible, no
+overflow at 1280px/390px, touch targets ≥40px on mobile). New routes
+`/availability`, `/leave` and `/notifications` are server-protected and load
+for their permitted roles. The Account menu exposes `Leave` (`/leave`) and
+`Availability` (`/availability`) links for both roles.
+
+- **Manager `/schedule`:** `h1` includes `Schedule`. Accepts optional query params `weekStart=YYYY-MM-DD` (Monday) and `locationId=<id>`; navigation controls are buttons with accessible names `Previous week`, `Next week`, `Today` and update the URL/displayed week. Toolbar `[data-testid="schedule-toolbar"]` contains a labelled `Location` select (seeded locations), a labelled `Search employees` input (typing narrows visible shift blocks to matching employees; clearing restores), button `Add shift`, and button `Publish all drafts`. Legend `[data-testid="schedule-legend"]` has items `[data-testid="legend-item"][data-key="empty|published|draft|open|warning|leave|unavailable"]` with visible labels `Empty`, `Published`, `Draft`, `Open`, `Warning`, `Leave`, `Unavailable` and numeric `data-count` attributes (counts for the viewed week; warning count reflects shifts with AC-11 warnings).
+  - Desktop: `[data-testid="week-grid"]` visible with seven `[data-testid="day-column"]` elements carrying `data-date="YYYY-MM-DD"` for Mon–Sun and weekday labels; one `[data-testid="area-band"][data-area-id=<id>]` per seeded area with its name and colour pill, with matching shift blocks nested inside the area band. Shift blocks `[data-testid="shift-block"]` carry `data-shift-id`, `data-date`, `data-status` (`draft|published`), `data-open` (`true|false`), `data-employee-id` (if assigned), `data-warning` (`true|false`), show employee name or `Open`, time range and area/location; warning shifts show a visible/text `Warning` marker `[data-testid="shift-warning"]`. Approved leave markers `[data-testid="leave-marker"]` and unavailable markers `[data-testid="unavailable-marker"]` render in the relevant day/employee context with `data-date` (and `data-employee-id`).
+  - `Open shifts` section `[data-testid="open-shifts"]` lists viewed-week open shifts as `[data-testid="open-shift"][data-shift-id]` with date/time/area/location, `[data-testid="open-shift-requests"]` rows `[data-testid="open-shift-request"][data-request-id][data-status]` with requester name and button `Approve`, plus direct-assign select labelled `Assign employee` and button `Assign`.
+  - Dialog: `Add shift` opens a `role="dialog"` accessible name `Add shift` (edit: `Edit shift`) with labelled controls `Employee` (select; includes option `Open (unassigned)`), `Location`, `Area`, `Date`, `Start time`, `End time`, `Unpaid break (minutes)`, `Notes`, `Status` (Draft/Published), buttons `Save shift`, `Cancel`; edit dialogs also expose `Duplicate`, `Delete`, and `Publish` (when draft) or `Unpublish` (when published). A shift block exposes an `Edit` button to open the edit dialog. Server/validation errors render in a `role="alert"` region inside the dialog (e.g. overlap/conflict, leave, break/timing) and keep the dialog open; Escape closes the dialog and returns focus to the trigger. Saving a valid draft and reloading preserves it (same week/location). `Publish all drafts` publishes the viewed week's drafts. Availability-warning saves still succeed, showing the warning marker on the block/legend.
+  - Mobile (390px): `[data-testid="mobile-schedule"]` visible with `[data-testid="mobile-week-strip"]` containing seven selectable day chips `[data-testid="mobile-day-chip"][data-date]` and `[data-testid="mobile-day-list"]` containing `[data-testid="mobile-shift"][data-shift-id]` for the selected day; buttons `Previous day`, `Next day`, `Today`; `Add shift` reachable; no horizontal overflow; dialog usable within viewport.
+- **Employee `/schedule`:** read-only published team Week-by-Area view: `[data-testid="week-grid"]` and published `[data-testid="shift-block"]` only (never drafts); no `Add shift`, `Edit`, `Publish all drafts` or shift dialog controls.
+- **Employee `/calendar`:** `h1` includes `Calendar`; accepts `weekStart` (Monday) query param; desktop buttons `Previous week`, `Next week`, `Today`. Totals `[data-testid="calendar-totals"]` show `{n} shift(s) · {hours.toFixed(1)} hours` (e.g. `2 shifts · 11.5 hours`). Desktop `[data-testid="calendar-week"]` has seven `[data-testid="calendar-day"][data-date]` columns and shift cards `[data-testid="calendar-shift"][data-shift-id][data-date][data-status]` showing formatted time range (e.g. `9:00 am – 5:00 pm`), area, location, `Break: {n} min`, `Duration: {h} h`, status text `Published`, plus `Offer pending` / `Swap pending` when pending (and `data-offer-pending`/`data-swap-pending`). Only the employee's own published shifts appear (no drafts, no coworkers). Own published shift cards expose buttons `Offer shift`, `Request swap`, and when pending `Withdraw offer` / `Withdraw swap`. Approved leave markers `[data-testid="leave-marker"]` and unavailable markers `[data-testid="unavailable-marker"][data-date]` render on the calendar. Sections `[data-testid="incoming-offers"]` (cards `[data-testid="incoming-offer"][data-offer-id]` with shift/offerer info and button `Accept offer`) and `[data-testid="incoming-swaps"]` (cards `[data-testid="incoming-swap"][data-swap-id]` with both slot summaries and buttons `Accept swap`, `Decline swap`).
+  - `Open shifts` section `[data-testid="open-shifts"]` lists published open shifts at the caller's primary location for the week as cards `[data-testid="open-shift-card"][data-shift-id]` with date/time/area/location and button `Request shift`; after a request is submitted the card shows a visible `Requested` state (pending requests cannot be duplicated from the UI).
+  - Offer dialog accessible name `Offer shift`: labelled `Offer to` select (options `Whole location` and each active coworker name excluding self), `Note`, buttons `Send offer`, `Cancel`.
+  - Swap dialog accessible name `Request swap`: own shift summary, labelled `Swap with` select of other active employees' published shifts in the viewed week (option labels include coworker name/date/time), `Note`, buttons `Send swap request`, `Cancel`.
+  - Mobile (390px): `[data-testid="calendar-mobile"]` visible with `[data-testid="calendar-week-strip"]` chips `[data-testid="calendar-day-chip"][data-date]` and `[data-testid="calendar-day-list"]` showing the selected day's shift cards; no horizontal overflow.
+- **Employee Home:** employee `/home` has an `Upcoming shifts` section `[data-testid="upcoming-shifts"]` listing future/current published shifts for the signed-in employee as `[data-testid="upcoming-shift"][data-shift-id]` (date, start–end, area, location); drafts never appear.
+- **Availability `/availability`:** `h1` includes `Availability`. Weekly section `[data-testid="weekly-availability"]` has for each weekday a checkbox labelled `Available on {Weekday}` and time inputs labelled `{Weekday} start` / `{Weekday} end`, button `Save availability`. Date blocks section `[data-testid="date-blocks"]` has input `Unavailable date` and button `Add unavailable date`; entries `[data-testid="unavailable-date"][data-date]` with button `Remove`. Values persist after reload; no overflow at 1280/390.
+- **Leave `/leave`:** `h1` includes `Leave`.
+  - Employee: balances `[data-testid="annual-balance"]` and `[data-testid="sick-balance"]` show `{n} days`; request form labels `Leave type` (options displayed `Annual`, `Sick/Personal`, `Unpaid`), `Start date`, `End date`, `Reason`, button `Request leave`; errors in `role="alert"`; history `[data-testid="leave-history"]` rows `[data-testid="leave-request"][data-leave-id][data-status]` showing type, dates, days, reason, status label and manager note when present; pending or approved rows expose button `Cancel` (applies to own only).
+  - Manager: rows `[data-testid="leave-request"][data-leave-id][data-status]` for all employees (name included); pending rows have labelled `Manager note` input and buttons `Approve`, `Decline`; decisions update row status and persist across reload.
+- **Manager review queue on `/schedule`:** section `[data-testid="review-queue"]` under an `Offers and swaps` heading lists accepted offers/swaps awaiting manager decision as `[data-testid="review-item"][data-kind="offer|swap"][data-id]` with button `Review`. Offer review dialog accessible name `Review shift offer`: shift/employees/note details, labelled `Manager note`, buttons `Approve`, `Decline`, `Close`. Swap review dialog accessible name `Review shift swap`: `[data-testid="requester-slot"]` and `[data-testid="target-slot"]` each comparing employee/date/time/area/location, labelled `Manager note`, buttons `Approve`, `Decline`, `Close`. Decision closes dialog and refreshes data; approval conflicts render in `role="alert"` inside the dialog with no shift changes. Dialogs close on Escape and fit inside 390px without horizontal overflow.
+- **Notifications shell/UI:** Header notifications control:
+  - Desktop (≥768px): button accessible name `Notifications` (`aria-haspopup="dialog"`) with unread badge `[data-testid="notification-badge"]` showing the unread count when >0 (hidden/removed at 0). Clicking opens `role="dialog"` accessible name `Notifications` (`[data-testid="notifications-popover"]`) with items `[data-testid="notification-item"][data-notification-id]` newest first, each showing title/body and `<time datetime="ISO">` timestamp; Escape closes. Opening marks all own notifications read (API read-all), updates or hides the badge, and stays read after reload.
+  - Mobile (390px): header `Notifications` link/control with badge navigates to `/notifications`; `/notifications` has `h1` `Notifications` and `[data-testid="notifications-list"]` with the same newest-first items and timestamps, empty state `No notifications`. Opening the page marks own notifications read, badge updates and persists after reload; no horizontal overflow; another user's notifications never appear.
+
+### Manual validation (Phase 2 acceptance)
+
+Inherently subjective/manual checks recorded here instead of brittle automated
+assertions:
+
+- Desktop Week-by-Area schedule and mobile schedule/day-list visual review
+  against `deputy_extract_taste/desktop/taste/index.html` and
+  `deputy_extract_taste/mobile/index.html`: area bands/colour pills, mint
+  shift blocks, semantic borders, legend, legend/status text, spacing, no
+  pure-black text/heavy shadows/pill primary CTAs.
+- Handset (390px) manager schedule/week view, shift dialog, calendar day list,
+  availability, leave, offer/swap dialogs and notification list: touch target
+  sizing, no horizontal overflow, keyboard Escape/focus behavior.
+- Fresh `npm run db:reset` manager + employee walkthrough: build/publish week,
+  calendar, open-shift request/approval, availability/date block, leave
+  request/approval/balance restore, offer and swap approvals with notifications;
+  confirm drafts remain invisible to employees and users never see another
+  user's notifications.
+- DST-boundary manual sanity check around `Australia/Sydney` clock changes
+  (shift local times and week navigation display correctly).
+
 ## Phase 1 tasks (completed — verified PASS at cdf4251)
 
 ### P1-T1 Project scaffold, local gate, test harness and docs

@@ -1,13 +1,9 @@
 import { defineConfig } from "@playwright/test";
-import fs from "node:fs";
-import path from "node:path";
 import { BASE_URL, E2E_DB_PATH, E2E_PORT } from "./e2e/support/env";
 
-// Remove any previous isolated database before the webServer starts it.
-fs.mkdirSync(path.dirname(E2E_DB_PATH), { recursive: true });
-for (const suffix of ["", "-wal", "-shm", "-journal"]) {
-  fs.rmSync(`${E2E_DB_PATH}${suffix}`, { force: true });
-}
+// The isolated E2E database is reset by the webServer command (`npm run db:reset`)
+// with DATABASE_PATH set to E2E_DB_PATH. Do not delete it at config load: Playwright
+// may evaluate this config in worker processes while the server holds the database open.
 
 export default defineConfig({
   testDir: "./e2e",
