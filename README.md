@@ -7,14 +7,18 @@ over time, built with Next.js App Router, TypeScript, Tailwind CSS 4 and SQLite
 (`node:sqlite`). Everything runs locally with Node 24/npm — no external
 accounts, API keys or cloud services.
 
-This repository currently implements **Phase 1** and **Phase 2** (Phase 2
-awaiting independent verification): the seeded single-business foundation,
-authentication/sessions, server-side RBAC, manager staff/HR management, business
-settings with locations/areas, the desktop and mobile design shells and PWA
-baseline, plus Phase 2 rostering — manager Week-by-Area schedule and shift
-draft/publish workflow, employee Calendar and read-only team schedule, open
-shifts, weekly/date-specific availability, leave requests and balances, shift
-offers and swaps with manager review, and per-user notifications.
+This repository currently implements **Phase 1**, **Phase 2** and **Phase 3**:
+the seeded single-business foundation, authentication/sessions, server-side
+RBAC, manager staff/HR management, business settings with locations/areas, the
+desktop and mobile design shells and PWA baseline, Phase 2 rostering — manager
+Week-by-Area schedule and shift draft/publish workflow, employee Calendar and
+read-only team schedule, open shifts, weekly/date-specific availability, leave
+requests and balances, shift offers and swaps with manager review, and per-user
+notifications — and Phase 3 time tracking: server-authoritative clock in/out for
+scheduled or unscheduled work, accumulating unpaid breaks, clock notes, weekly
+employee timesheets with edit/resubmit flows, manager review with filters,
+manual entries, approve/reject with required reasons, transactional bulk
+approval, pay-run locked reopen guard, and timesheet notifications.
 
 ## Quick start
 
@@ -112,6 +116,47 @@ password `demo1234` in Phase 1 (password reset flows arrive later).
    and persists across reload. At mobile widths the control navigates to
    `/notifications`; users only ever see their own notifications.
 
+### Phase 3 walkthrough (clock in/out, breaks, timesheets and manager review)
+
+1. Run `npm run db:reset && npm run dev`. The Home page shows a **Clock in /
+   out** card with the current business-timezone time (`Australia/Sydney` by
+   default). Every write requires the network; when offline the action shows an
+   accessible error and is not queued or replayed.
+2. Scheduled clock-in: as manager `maya@kestrel.test` / `demo1234`, open
+   **Schedule** and add a published shift for Owen (`owen@kestrel.test`) for
+   today (for example 09:00–17:00 with a 30-minute unpaid break). Sign in as
+   Owen, open **Home**, choose **Scheduled shift**, select today's shift under
+   **Today's shift**, add optional notes and click **Clock in**.
+3. Active session: the card shows elapsed time, `Working` / `On break`, and
+   accumulated break minutes. Use **Start break** / **End break** as many times
+   as needed, edit **Clock notes** and **Save notes**, then **Clock out**. The
+   server timestamps every action, auto-closes an active break at clock-out, and
+   creates a pending timesheet entry with the scheduled shift snapshot, actual
+   start/end, break, payable time, variance and late/early indicators.
+4. Unscheduled clock-in: choose **Unscheduled shift**, select a location and
+   area, then clock in and out. The entry has no scheduled snapshot or variance;
+   starting a second active session is refused with a conflict.
+5. Employee timesheets: open **Timesheets** as Owen to see your entries grouped
+   by Monday–Sunday local weeks with payable totals, Pending/Approved/Rejected
+   pills, scheduled vs actual times, variance/late/early markers, notes and
+   audit metadata. Pending/rejected entries can be edited (date, start/end,
+   unpaid break, notes) with server validation and recomputed payable time;
+   rejected entries can be **Resubmit**ted. Approved entries are read-only.
+6. Manager review: sign in as Maya and open **Timesheets** to filter by week,
+   location, employee or status, edit pending/rejected entries, or use **Add
+   manual entry** for a missed shift (same timing/break validation as clock-out;
+   employee and location/area must be active/existing). Approve or reject with a
+   required reason (the owning employee receives a `timesheet_approved` /
+   `timesheet_rejected` notification, with the reason in the rejection body).
+   Select pending rows with their checkboxes and use **Approve selected** for an
+   all-or-nothing transactional bulk approval.
+7. Reopen: an approved entry can be reopened to pending while `pay_run_id` is
+   null; a row linked to a finalised pay run (Phase 4 hook, simulated in tests
+   via `pay_run_id`) is locked and Reopen is disabled/`409`.
+8. Notifications: approved/rejected results are delivered newest-first to the
+   owning employee in the existing notification bell / `/notifications` view.
+   Only the owning employee receives them.
+
 ## Commands
 
 | Command | Purpose |
@@ -185,11 +230,14 @@ src/app/(app)/           Authenticated shell routes (/home, /schedule, /calendar
 src/components/          Client components (AppShell with notification bell,
                          ScheduleClient, CalendarClient, AvailabilityClient,
                          LeaveClient, NotificationsClient, StaffClient,
-                         SettingsClient, ProfileClient, LoginForm, Modal)
+                         SettingsClient, ProfileClient, ClockCard,
+                         EmployeeTimesheetsClient, ManagerTimesheetsClient,
+                         TimesheetEditDialog, LoginForm, Modal)
 src/lib/                 SQLite db/migrations/seed, password hashing, sessions,
                          guards, validation, API errors and data stores; Phase 2
-                         domain helpers (rostering, schedule/availability/leave/
-                         offers/swaps/notifications stores, rostering-http)
+                         rostering helpers/stores plus Phase 3 pure timesheet
+                         helpers (timesheets.ts), timesheet display helpers,
+                         timesheet/clock store and types
 scripts/reset-db.ts      npm run db:reset entry point
 public/                  sw.js and PWA icons
 tests/acceptance/        Node acceptance tests (AC-1, AC-34, etc.)
@@ -198,15 +246,17 @@ e2e/                     Playwright acceptance specs and support helpers
 
 ## Phase scope notes
 
-Phase 2 is implemented on `factory/phase-2-rostering` and awaits independent
-verification. The `timesheet_entries` table in migration `002_phase2_rostering`
-is only a minimal groundwork hook so published shifts with a linked timesheet
-entry cannot be deleted (AC-10); `timesheets` contain no clock-in UI, approval
-workflow or payroll calculations yet. Routes `/timesheets`, `/team` and
-`/payroll` remain tasteful placeholders for later phases so navigation has no
-dead ends. Do not expect clock-in, pay-run finalisation, news/messaging or
-offline data caching yet — those arrive in Phases 3–5 per `ROADMAP.md` and
-`SPEC.md`.
+Phase 3 is implemented on `factory/phase-3-timesheets`: additive migration
+`003_phase3_timesheets` adds `clock_sessions`, `clock_breaks` and the
+defaulted/nullable timesheet fields while keeping the Phase 2 minimal
+`timesheet_entries (employee_id, shift_id, created_at)` insert and linked-shift
+delete/unpublish guards working. The service worker still does not cache or
+queue `/api/*` requests or authenticated data; offline clock/timesheet writes
+fail cleanly and are never replayed (Phase 5 adds offline read-only caching).
+Payroll calculations, pay-run management UI, team messaging/news and offline
+data caching are not part of Phase 3 — `pay_run_id` is only the finalised pay-run
+lock hook for reopen. Routes `/team` and `/payroll` remain tasteful placeholders
+for later phases so navigation has no dead ends.
 
 All work in this repository is local-only until explicit Board approval; do not
 push, open a PR or merge.

@@ -1080,6 +1080,20 @@ export function listCalendar(
   };
 }
 
+export function listPublishedAssignedShiftsForEmployeeOnDate(
+  userId: number,
+  date: string,
+): ShiftRecord[] {
+  const rows = getDb()
+    .prepare(
+      `${SHIFT_SELECT}
+       WHERE s.employee_id = ? AND s.status = 'published' AND s.work_date = ?
+       ORDER BY s.start_time ASC, s.id ASC`,
+    )
+    .all(userId, date) as Row[];
+  return rows.map((row) => mapShiftRow(row));
+}
+
 export function listUpcomingShiftsForUser(userId: number, today: string): ShiftRecord[] {
   const rows = getDb()
     .prepare(

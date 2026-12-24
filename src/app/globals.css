@@ -1917,3 +1917,223 @@ textarea {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* ---------- Phase 3: clock card, timesheets, manager review ---------- */
+
+.hl-clock-card {
+  min-width: 0;
+}
+
+.hl-clock-now-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hl-clock-now {
+  font-size: 20px;
+  line-height: 26px;
+  font-weight: 700;
+  color: #1e163c;
+  white-space: nowrap;
+}
+
+.hl-clock-modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.hl-clock-modes legend {
+  width: 100%;
+  padding: 0;
+}
+
+.hl-clock-active {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.hl-stat-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hl-ts-week {
+  gap: 12px;
+  min-width: 0;
+}
+
+.hl-ts-week-label {
+  gap: 2px;
+}
+
+.hl-ts-week-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hl-ts-week-total {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 700;
+  color: #1e163c;
+  white-space: nowrap;
+}
+
+.hl-ts-entries {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hl-ts-entry {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e0dfe5;
+  border-radius: 8px;
+  background: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.hl-ts-entry-main {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hl-ts-entry-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hl-ts-date {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 600;
+  color: #1e163c;
+}
+
+.hl-ts-entry-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  gap: 6px 14px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 18px;
+  color: #1e163c;
+}
+
+.hl-ts-entry-grid > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hl-ts-notes {
+  font-size: 13px;
+  line-height: 18px;
+  color: #1e163c;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.hl-ts-rejection {
+  font-size: 13px;
+  line-height: 18px;
+  color: #af1105;
+  overflow-wrap: anywhere;
+}
+
+.hl-ts-entry-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hl-ts-entry-actions .hl-btn {
+  min-height: 40px;
+}
+
+.hl-ts-checkbox {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  cursor: pointer;
+}
+
+.hl-ts-checkbox input {
+  width: 20px;
+  height: 20px;
+  accent-color: #3d1cba;
+}
+
+.hl-ts-filters {
+  gap: 12px;
+  min-width: 0;
+}
+
+.hl-ts-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hl-pill-rejected {
+  background: #fff5f4;
+  color: #af1105;
+}
+
+.hl-pill-warning {
+  background: #fffaea;
+  color: #8a6412;
+}
+
+@media (max-width: 767px) {
+  .hl-clock-now {
+    font-size: 18px;
+    line-height: 24px;
+  }
+
+  .hl-ts-entry {
+    padding: 12px;
+    border-radius: 12px;
+  }
+
+  .hl-ts-entry-actions .hl-btn,
+  .hl-ts-toolbar .hl-btn {
+    min-height: 44px;
+  }
+
+  .hl-stat {
+    flex: 1 1 130px;
+    min-width: 0;
+  }
+}

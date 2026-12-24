@@ -2,6 +2,7 @@ import { requirePageUser } from "@/lib/auth";
 import { listUpcomingShiftsForUser } from "@/lib/schedule-store";
 import { formatShiftDate, formatTime12h, todayInTimezone } from "@/lib/rostering";
 import { getBusinessSettings, getStaffById } from "@/lib/store";
+import { ClockCard } from "@/components/ClockCard";
 
 export const metadata = { title: "Home" };
 
@@ -11,7 +12,8 @@ export default async function HomePage() {
   const settings = getBusinessSettings();
   const displayName = profile?.preferredName || profile?.firstName || "there";
   const isManager = user.role === "manager";
-  const today = todayInTimezone(settings.timezone || "Australia/Sydney");
+  const timezone = settings.timezone || "Australia/Sydney";
+  const today = todayInTimezone(timezone);
   const upcoming = listUpcomingShiftsForUser(user.id, today);
 
   return (
@@ -26,6 +28,8 @@ export default async function HomePage() {
         </div>
         <span className="hl-pill hl-pill-approved">Signed in</span>
       </div>
+
+      <ClockCard timezone={timezone} />
 
       <div className="hl-grid">
         <section className="hl-card" aria-labelledby="home-today-title">
