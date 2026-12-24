@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
 
 export function Modal({
   title,
@@ -67,8 +67,14 @@ export function Modal({
     };
   }, []);
 
+  function handleOverlayClick(event: MouseEvent<HTMLDivElement>) {
+    if (event.target === event.currentTarget) {
+      onCloseRef.current();
+    }
+  }
+
   return (
-    <div className="hl-overlay">
+    <div className="hl-overlay" onClick={handleOverlayClick}>
       <div
         ref={dialogRef}
         className="hl-dialog"

@@ -36,11 +36,11 @@ function BellIcon() {
   );
 }
 
-function formatNotificationTime(iso: string): string {
+function formatNotificationTime(iso: string, timezone: string): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return iso;
   return new Intl.DateTimeFormat("en-AU", {
-    timeZone: "Australia/Sydney",
+    timeZone: timezone,
     day: "numeric",
     month: "short",
     hour: "numeric",
@@ -104,10 +104,12 @@ function MobileIcon({ kind }: { kind: "home" | "team" | "schedule" | "timesheets
 export function AppShell({
   user,
   businessName,
+  timezone,
   children,
 }: {
   user: ShellUser;
   businessName: string;
+  timezone: string;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -119,6 +121,8 @@ export function AppShell({
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [notifications, setNotifications] = useState<ShellNotification[]>([]);
   const notifyContainerRef = useRef<HTMLDivElement | null>(null);
+  const notifyTriggerRef = useRef<HTMLButtonElement | null>(null);
+  const notifyPopoverRef = useRef<HTMLDivElement | null>(null);
   const readVersionRef = useRef(0);
   const isManager = user.role === "manager";
   const displayName = user.preferredName || user.firstName || user.email;
@@ -163,8 +167,39 @@ export function AppShell({
 
   useEffect(() => {
     if (!notifyOpen) return;
+    const popover = notifyPopoverRef.current;
+    if (popover) popover.focus();
     function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === "Escape") setNotifyOpen(false);
+      if (event.key === "Escape") {
+        event.preventDefault();
+        notifyTriggerRef.current?.focus();
+        setNotifyOpen(false);
+        return;
+      }
+      if (event.key === "Tab") {
+        const currentPopover = notifyPopoverRef.current;
+        if (!currentPopover) return;
+        const focusable = Array.from(
+          currentPopover.querySelectorAll<HTMLElement>(
+            'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        ).filter((element) => element.getClientRects().length > 0);
+        event.preventDefault();
+        if (focusable.length === 0) {
+          currentPopover.focus();
+          return;
+        }
+        const active = document.activeElement as HTMLElement | null;
+        const currentIndex = active ? focusable.indexOf(active) : -1;
+        const nextIndex = event.shiftKey
+          ? currentIndex <= 0
+            ? focusable.length - 1
+            : currentIndex - 1
+          : currentIndex < 0 || currentIndex === focusable.length - 1
+            ? 0
+            : currentIndex + 1;
+        focusable[nextIndex].focus();
+      }
     }
     function handlePointerDown(event: MouseEvent) {
       if (!notifyContainerRef.current?.contains(event.target as Node)) setNotifyOpen(false);
@@ -271,6 +306,7 @@ export function AppShell({
           ) : (
             <div className="hl-notify-wrap" ref={notifyContainerRef}>
               <button
+                ref={notifyTriggerRef}
                 type="button"
                 className="hl-notify-btn"
                 aria-label="Notifications"
@@ -287,9 +323,12 @@ export function AppShell({
               </button>
               {notifyOpen ? (
                 <div
+                  ref={notifyPopoverRef}
                   className="hl-notify-popover"
                   role="dialog"
+                  aria-modal="true"
                   aria-label="Notifications"
+                  tabIndex={-1}
                   data-testid="notifications-popover"
                 >
                   <div className="hl-notify-popover-title">Notifications</div>
@@ -307,7 +346,7 @@ export function AppShell({
                       >
                         <strong>{item.title}</strong>
                         <span>{item.body}</span>
-                        <time dateTime={item.createdAt}>{formatNotificationTime(item.createdAt)}</time>
+                        <time dateTime={item.createdAt}>{formatNotificationTime(item.createdAt, timezone)}</time>
                       </div>
                     ))
                   )}
