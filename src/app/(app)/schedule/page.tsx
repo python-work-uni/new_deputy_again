@@ -1,11 +1,48 @@
+import { ScheduleClient } from "@/components/ScheduleClient";
 import { requirePageUser } from "@/lib/auth";
+import {
+  formatsValidDate,
+  todayInTimezone,
+  weekBounds,
+  weekdayIndexMondayFirst,
+} from "@/lib/rostering";
+import { getBusinessSettings, listAreas, listLocations, listStaff } from "@/lib/store";
 
 export const metadata = { title: "Schedule" };
 
-const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
+function firstParam(value: string | string[] | undefined): string {
+  if (Array.isArray(value)) return value[0] ?? "";
+  return value ?? "";
+}
 
-export default async function SchedulePage() {
+export default async function SchedulePage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   const user = await requirePageUser();
+  const params = await searchParams;
+  const settings = getBusinessSettings();
+  const today = todayInTimezone(settings.timezone || "Australia/Sydney");
+  const defaultWeek = weekBounds(today, "monday").startDate;
+  const rawWeek = firstParam(params.weekStart).trim();
+  const weekStart =
+    formatsValidDate(rawWeek) && weekdayIndexMondayFirst(rawWeek) === 0 ? rawWeek : defaultWeek;
+  const rawLocation = firstParam(params.locationId).trim();
+  const locationId = /^[1-9]\d*$/.test(rawLocation) ? rawLocation : "";
+  const locations = listLocations();
+  const areas = listAreas();
+  const staff =
+    user.role === "manager"
+      ? listStaff().map((person) => ({
+          id: person.id,
+          role: person.role,
+          active: person.active,
+          firstName: person.firstName,
+          lastName: person.lastName,
+        }))
+      : [];
+
   return (
     <div className="hl-page">
       <div className="hl-page-head">
@@ -13,36 +50,21 @@ export default async function SchedulePage() {
           <span className="hl-page-kicker">Rostering</span>
           <h1>Schedule</h1>
           <p className="hl-subtitle">
-            {user.role === "manager" ? "Week by area roster overview." : "Published team and personal shifts."}
+            {user.role === "manager"
+              ? "Build and publish the week by area roster."
+              : "Published team and personal shifts."}
           </p>
         </div>
         <span className="hl-pill hl-pill-neutral">Week by Area</span>
       </div>
-
-      <section className="hl-card" aria-labelledby="schedule-week-title">
-        <h2 id="schedule-week-title" className="hl-card-title">
-          This week
-        </h2>
-        <div className="hl-week-grid">
-          {DAYS.map((day, index) => (
-            <div className="hl-week-day" key={day}>
-              <span className="hl-week-day-label">{day}</span>
-              {index === 0 || index === 2 ? (
-                <div className="hl-shift-sample">
-                  <strong>Floor Lead</strong>
-                  <span className="hl-meta">9:00 am – 5:00 pm</span>
-                </div>
-              ) : (
-                <span className="hl-meta hl-muted">Open</span>
-              )}
-            </div>
-          ))}
-        </div>
-        <p className="hl-meta hl-muted">
-          Shift creation, conflicts, open shifts and publishing arrive in Phase 2. This shell is ready for the
-          Week-by-Area grid and the legend: empty, published, draft, open, warning, leave and unavailable.
-        </p>
-      </section>
+      <ScheduleClient
+        role={user.role}
+        initialWeekStart={weekStart}
+        initialLocationId={locationId}
+        initialLocations={locations.map((location) => ({ id: location.id, name: location.name }))}
+        initialAreas={areas.map((area) => ({ id: area.id, name: area.name, colour: area.colour }))}
+        initialStaff={staff}
+      />
     </div>
   );
 }

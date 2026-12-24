@@ -7,11 +7,14 @@ over time, built with Next.js App Router, TypeScript, Tailwind CSS 4 and SQLite
 (`node:sqlite`). Everything runs locally with Node 24/npm — no external
 accounts, API keys or cloud services.
 
-This repository currently implements **Phase 1**: the seeded single-business
-foundation, authentication/sessions, server-side RBAC, manager staff/HR
-management, employee self-profile and password change, business settings with
-locations/areas, the desktop and mobile design shells with placeholder routes,
-and the installable PWA baseline.
+This repository currently implements **Phase 1** and **Phase 2** (Phase 2
+awaiting independent verification): the seeded single-business foundation,
+authentication/sessions, server-side RBAC, manager staff/HR management, business
+settings with locations/areas, the desktop and mobile design shells and PWA
+baseline, plus Phase 2 rostering — manager Week-by-Area schedule and shift
+draft/publish workflow, employee Calendar and read-only team schedule, open
+shifts, weekly/date-specific availability, leave requests and balances, shift
+offers and swaps with manager review, and per-user notifications.
 
 ## Quick start
 
@@ -74,6 +77,40 @@ password `demo1234` in Phase 1 (password reset flows arrive later).
 7. Resize to ~390px (or use a handset viewport) to review the mobile shell:
    lilac ground, white 16px cards, floating pill bottom nav and manager/employee
    tasks via the Account menu.
+
+### Phase 2 walkthrough (rostering, leave, offers/swaps, notifications)
+
+1. `npm run db:reset && npm run dev`, then sign in as manager
+   `maya@kestrel.test` / `demo1234` and open **Schedule**.
+2. Use **Add shift** to create a draft or published shift (or an unassigned
+   open shift), edit/duplicate/delete it from the edit dialog, and use
+   **Publish all drafts** to publish the viewed week. Drafts are manager-only.
+   Hard overlap and approved-leave conflicts return an in-dialog alert;
+   availability mismatches save with a visible **Warning** marker and legend
+   count. Published shifts with a linked timesheet entry cannot be deleted.
+3. As manager, review the **Open shifts** section to approve a pending request
+   or directly assign an active employee; **Offers and swaps** shows accepted
+   offers/swaps awaiting a decision. The review dialogs compare shift slots,
+   accept an optional manager note and block conflicted approvals with no
+   partial changes.
+4. Sign in as employee `owen@kestrel.test` / `demo1234`: **Calendar** shows only
+   your published shifts for the selected week (times, break, duration, area,
+   location, status, offer/swap pending markers, totals), **Home** lists upcoming
+   published shifts, and **Schedule** shows the read-only team Week-by-Area view.
+   Use **Offer shift** to offer a shift to the whole location or a named
+   coworker, or **Request swap** with another coworker's published shift.
+5. Open **Availability** to set recurring weekly availability per weekday and
+   add date-specific unavailable blocks; these persist and appear as markers to
+   managers and on the calendar.
+6. Open **Leave** to request Annual, Sick/Personal or Unpaid leave, see balances
+   and history, and cancel a pending/approved request. As manager, approve or
+   decline with an optional note; approval deducts inclusive days, rejects
+   overlaps or insufficient balance, shows approved leave on schedule/calendar
+   and blocks shift assignment.
+7. Notifications: the desktop header **Notifications** bell shows an unread
+   badge and opens a newest-first popover; opening marks own notifications read
+   and persists across reload. At mobile widths the control navigates to
+   `/notifications`; users only ever see their own notifications.
 
 ## Commands
 
@@ -143,23 +180,33 @@ records.
 ```text
 src/app/                 App Router pages, route handlers, manifest, offline page
 src/app/(app)/           Authenticated shell routes (/home, /schedule, /calendar,
-                         /timesheets, /team, /payroll, /profile, /staff, /settings)
-src/components/          Client components (AppShell, LoginForm, StaffClient,
-                         SettingsClient, ProfileClient, service-worker registration)
+                         /availability, /leave, /notifications, /timesheets,
+                         /team, /payroll, /profile, /staff, /settings)
+src/components/          Client components (AppShell with notification bell,
+                         ScheduleClient, CalendarClient, AvailabilityClient,
+                         LeaveClient, NotificationsClient, StaffClient,
+                         SettingsClient, ProfileClient, LoginForm, Modal)
 src/lib/                 SQLite db/migrations/seed, password hashing, sessions,
-                         guards, validation, API errors and data store
+                         guards, validation, API errors and data stores; Phase 2
+                         domain helpers (rostering, schedule/availability/leave/
+                         offers/swaps/notifications stores, rostering-http)
 scripts/reset-db.ts      npm run db:reset entry point
 public/                  sw.js and PWA icons
 tests/acceptance/        Node acceptance tests (AC-1, AC-34, etc.)
 e2e/                     Playwright acceptance specs and support helpers
 ```
 
-## Phase 1 scope notes
+## Phase scope notes
 
-Routes `/schedule`, `/calendar`, `/timesheets`, `/team` and `/payroll` are
-tasteful placeholders for later phases so navigation has no dead ends. Do not
-expect shift creation, clock-in, pay-run finalisation, news/messaging or offline
-data caching yet — those arrive in Phases 2–5 per `ROADMAP.md` and `SPEC.md`.
+Phase 2 is implemented on `factory/phase-2-rostering` and awaits independent
+verification. The `timesheet_entries` table in migration `002_phase2_rostering`
+is only a minimal groundwork hook so published shifts with a linked timesheet
+entry cannot be deleted (AC-10); `timesheets` contain no clock-in UI, approval
+workflow or payroll calculations yet. Routes `/timesheets`, `/team` and
+`/payroll` remain tasteful placeholders for later phases so navigation has no
+dead ends. Do not expect clock-in, pay-run finalisation, news/messaging or
+offline data caching yet — those arrive in Phases 3–5 per `ROADMAP.md` and
+`SPEC.md`.
 
 All work in this repository is local-only until explicit Board approval; do not
 push, open a PR or merge.

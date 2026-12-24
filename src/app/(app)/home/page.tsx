@@ -1,4 +1,6 @@
 import { requirePageUser } from "@/lib/auth";
+import { listUpcomingShiftsForUser } from "@/lib/schedule-store";
+import { formatShiftDate, formatTime12h, todayInTimezone } from "@/lib/rostering";
 import { getBusinessSettings, getStaffById } from "@/lib/store";
 
 export const metadata = { title: "Home" };
@@ -9,6 +11,8 @@ export default async function HomePage() {
   const settings = getBusinessSettings();
   const displayName = profile?.preferredName || profile?.firstName || "there";
   const isManager = user.role === "manager";
+  const today = todayInTimezone(settings.timezone || "Australia/Sydney");
+  const upcoming = listUpcomingShiftsForUser(user.id, today);
 
   return (
     <div className="hl-page">
@@ -33,34 +37,49 @@ export default async function HomePage() {
             <strong>Guest Desk · 9:00 am – 5:00 pm</strong>
             <span className="hl-meta">Kestrel Pavilion · 30 min unpaid break</span>
           </div>
-          <p className="hl-meta hl-muted">Schedule and clock actions will be wired in the next phases.</p>
+          <p className="hl-meta hl-muted">Your schedule, leave and availability live in the top navigation.</p>
         </section>
 
         <section className="hl-card" aria-labelledby="home-upcoming-title">
           <h2 id="home-upcoming-title" className="hl-card-title">
-            Upcoming
-          </h2>
-          <div className="hl-row">
-            <span className="hl-pill hl-pill-neutral">Draft</span>
-            <span className="hl-meta">No published shifts yet</span>
-          </div>
-          <p className="hl-meta hl-muted">
-            {isManager
-              ? "Build and publish the roster from Schedule when Phase 2 lands."
-              : "Your published shifts will appear here once the roster is published."}
-          </p>
-        </section>
-
-        <section className="hl-card" aria-labelledby="home-tasks-title">
-          <h2 id="home-tasks-title" className="hl-card-title">
             Pending tasks
           </h2>
           <div className="hl-row">
             <span className="hl-pill hl-pill-pending">0 awaiting review</span>
           </div>
-          <p className="hl-meta hl-muted">Timesheets, leave and swap approvals appear here as modules come online.</p>
+          <p className="hl-meta hl-muted">Timesheets and approvals appear here as modules come online.</p>
         </section>
       </div>
+
+      <section className="hl-card" aria-labelledby="home-upcoming-shifts-title" data-testid="upcoming-shifts">
+        <h2 id="home-upcoming-shifts-title" className="hl-card-title">
+          Upcoming shifts
+        </h2>
+        {upcoming.length === 0 ? (
+          <p className="hl-meta hl-muted">No published shifts are scheduled from today onward.</p>
+        ) : (
+          <ul className="hl-list">
+            {upcoming.map((shift) => (
+              <li
+                key={shift.id}
+                className="hl-list-row"
+                data-testid="upcoming-shift"
+                data-shift-id={shift.id}
+              >
+                <div className="hl-stack">
+                  <strong>{formatShiftDate(shift.date)}</strong>
+                  <span className="hl-meta">
+                    {formatTime12h(shift.startTime)} – {formatTime12h(shift.endTime)}
+                  </span>
+                </div>
+                <span className="hl-meta">
+                  {shift.areaName} · {shift.locationName}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </div>
   );
 }

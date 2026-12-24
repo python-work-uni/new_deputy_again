@@ -13,6 +13,41 @@ export interface ShellUser {
   preferredName: string;
 }
 
+interface ShellNotification {
+  id: number;
+  type: string;
+  title: string;
+  body: string;
+  createdAt: string;
+  readAt: string | null;
+}
+
+function BellIcon() {
+  return (
+    <svg className="hl-notify-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+      <path
+        d="M5 8a5 5 0 0 1 10 0c0 3 1.2 4.4 1.8 5.1.2.3 0 .9-.5.9H3.7c-.5 0-.7-.6-.5-.9C3.8 12.4 5 11 5 8Z"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        strokeLinejoin="round"
+      />
+      <path d="M8 16.2a2.2 2.2 0 0 0 4 0" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function formatNotificationTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return new Intl.DateTimeFormat("en-AU", {
+    timeZone: "Australia/Sydney",
+    day: "numeric",
+    month: "short",
+    hour: "numeric",
+    minute: "2-digit",
+  }).format(date);
+}
+
 const BASE_NAV = [
   { name: "Home", href: "/home" },
   { name: "Schedule", href: "/schedule" },
@@ -79,9 +114,94 @@ export function AppShell({
   const router = useRouter();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
+  const [isMobile, setIsMobile] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifyOpen, setNotifyOpen] = useState(false);
+  const [notifications, setNotifications] = useState<ShellNotification[]>([]);
+  const notifyContainerRef = useRef<HTMLDivElement | null>(null);
+  const readVersionRef = useRef(0);
   const isManager = user.role === "manager";
   const displayName = user.preferredName || user.firstName || user.email;
   const initials = `${(user.firstName || user.email).slice(0, 1)}${(user.lastName || "").slice(0, 1)}`.toUpperCase();
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    function update() {
+      setIsMobile(media.matches);
+    }
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const version = readVersionRef.current;
+    async function loadUnread() {
+      try {
+        const response = await fetch("/api/notifications/unread-count");
+        if (!response.ok) return;
+        const data = (await response.json()) as { unreadCount?: number };
+        if (!cancelled && version === readVersionRef.current) {
+          setUnreadCount(Number(data.unreadCount ?? 0));
+        }
+      } catch {
+        // ignore transient fetch errors
+      }
+    }
+    void loadUnread();
+    function handleRead() {
+      readVersionRef.current += 1;
+      setUnreadCount(0);
+    }
+    window.addEventListener("harbourline:notifications-read", handleRead);
+    return () => {
+      cancelled = true;
+      window.removeEventListener("harbourline:notifications-read", handleRead);
+    };
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!notifyOpen) return;
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setNotifyOpen(false);
+    }
+    function handlePointerDown(event: MouseEvent) {
+      if (!notifyContainerRef.current?.contains(event.target as Node)) setNotifyOpen(false);
+    }
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("mousedown", handlePointerDown);
+    };
+  }, [notifyOpen]);
+
+  async function toggleNotifications() {
+    if (notifyOpen) {
+      setNotifyOpen(false);
+      return;
+    }
+    setNotifyOpen(true);
+    try {
+      const response = await fetch("/api/notifications");
+      if (response.ok) {
+        const data = (await response.json()) as { notifications?: ShellNotification[] };
+        setNotifications(Array.isArray(data.notifications) ? data.notifications : []);
+      }
+      const readResponse = await fetch("/api/notifications/read-all", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      if (readResponse.ok) {
+        readVersionRef.current += 1;
+        setUnreadCount(0);
+      }
+    } catch {
+      // keep popover usable even if marking read fails
+    }
+  }
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -139,6 +259,62 @@ export function AppShell({
         </nav>
 
         <div className="hl-header-actions">
+          {isMobile ? (
+            <Link href="/notifications" className="hl-notify-btn" aria-label="Notifications">
+              <BellIcon />
+              {unreadCount > 0 ? (
+                <span className="hl-notify-badge" data-testid="notification-badge">
+                  {unreadCount}
+                </span>
+              ) : null}
+            </Link>
+          ) : (
+            <div className="hl-notify-wrap" ref={notifyContainerRef}>
+              <button
+                type="button"
+                className="hl-notify-btn"
+                aria-label="Notifications"
+                aria-haspopup="dialog"
+                aria-expanded={notifyOpen}
+                onClick={toggleNotifications}
+              >
+                <BellIcon />
+                {unreadCount > 0 ? (
+                  <span className="hl-notify-badge" data-testid="notification-badge">
+                    {unreadCount}
+                  </span>
+                ) : null}
+              </button>
+              {notifyOpen ? (
+                <div
+                  className="hl-notify-popover"
+                  role="dialog"
+                  aria-label="Notifications"
+                  data-testid="notifications-popover"
+                >
+                  <div className="hl-notify-popover-title">Notifications</div>
+                  {notifications.length === 0 ? (
+                    <div className="hl-notify-item">
+                      <span>No notifications</span>
+                    </div>
+                  ) : (
+                    notifications.map((item) => (
+                      <div
+                        key={item.id}
+                        className="hl-notify-item"
+                        data-testid="notification-item"
+                        data-notification-id={item.id}
+                      >
+                        <strong>{item.title}</strong>
+                        <span>{item.body}</span>
+                        <time dateTime={item.createdAt}>{formatNotificationTime(item.createdAt)}</time>
+                      </div>
+                    ))
+                  )}
+                </div>
+              ) : null}
+            </div>
+          )}
           <div ref={menuContainerRef}>
             <button
               type="button"
@@ -158,6 +334,15 @@ export function AppShell({
                 <div className="hl-account-meta">{user.email}</div>
                 <Link className="hl-account-item" href="/profile" onClick={() => setMenuOpen(false)}>
                   Profile
+                </Link>
+                <Link className="hl-account-item" href="/calendar" onClick={() => setMenuOpen(false)}>
+                  Calendar
+                </Link>
+                <Link className="hl-account-item" href="/availability" onClick={() => setMenuOpen(false)}>
+                  Availability
+                </Link>
+                <Link className="hl-account-item" href="/leave" onClick={() => setMenuOpen(false)}>
+                  Leave
                 </Link>
                 <Link className="hl-account-item" href="/payroll" onClick={() => setMenuOpen(false)}>
                   Payroll
