@@ -7,18 +7,24 @@ over time, built with Next.js App Router, TypeScript, Tailwind CSS 4 and SQLite
 (`node:sqlite`). Everything runs locally with Node 24/npm — no external
 accounts, API keys or cloud services.
 
-This repository currently implements **Phase 1**, **Phase 2** and **Phase 3**:
+This repository implements **Phase 1**, **Phase 2**, **Phase 3** and **Phase 4**:
 the seeded single-business foundation, authentication/sessions, server-side
 RBAC, manager staff/HR management, business settings with locations/areas, the
 desktop and mobile design shells and PWA baseline, Phase 2 rostering — manager
 Week-by-Area schedule and shift draft/publish workflow, employee Calendar and
 read-only team schedule, open shifts, weekly/date-specific availability, leave
 requests and balances, shift offers and swaps with manager review, and per-user
-notifications — and Phase 3 time tracking: server-authoritative clock in/out for
+notifications — Phase 3 time tracking: server-authoritative clock in/out for
 scheduled or unscheduled work, accumulating unpaid breaks, clock notes, weekly
 employee timesheets with edit/resubmit flows, manager review with filters,
 manual entries, approve/reject with required reasons, transactional bulk
-approval, pay-run locked reopen guard, and timesheet notifications.
+approval, pay-run locked reopen guard, and timesheet notifications — and
+Phase 4 Australian payroll: manager payroll settings and public holidays,
+seeded 2025–26 PAYG estimate brackets and Medicare levy, a pure integer-cent
+calculation engine (ordinary/overtime/penalty, super, PAYG and net), draft pay
+runs with adjustments and live preview, atomic finalisation with immutable
+frozen payslips/snapshots, timesheet locking, own-only employee payslips, CSV
+export and `payslip_issued` notifications.
 
 ## Quick start
 
@@ -157,6 +163,72 @@ password `demo1234` in Phase 1 (password reset flows arrive later).
    owning employee in the existing notification bell / `/notifications` view.
    Only the owning employee receives them.
 
+### Phase 4 walkthrough (payroll settings, pay runs, payslips and CSV)
+
+> **Estimate only:** PAYG withholding and superannuation are deterministic
+> estimates for the configured rules. They are **not ATO-certified**, and there
+> is no STP/ATO lodgement or bank payment integration. Every payroll screen
+> labels PAYG as an estimate only.
+
+1. Run `npm run db:reset && npm run dev`, then sign in as manager
+   `maya@kestrel.test` / `demo1234` and open **Payroll**.
+2. **Payroll settings:** review/edit the superannuation rate (default `12%`),
+   daily overtime threshold (`8` hours), overtime multiplier (`1.5`) and
+   weekday/Saturday/Sunday/public-holiday multipliers (`1`, `1.25`, `1.5`,
+   `2.5`). Values are stored as integer basis points/minutes; invalid or
+   out-of-range input shows an accessible error and writes nothing. The
+   **PAYG withholding rules** panel displays the seeded 2025–26 resident
+   brackets and 2% Medicare levy with the estimate-only disclaimer.
+3. **Public holidays:** the seeded 2026 NSW holidays are listed (New Year's
+   Day, Australia Day, Good Friday, Easter Saturday/Sunday/Monday, Anzac Day,
+   King's Birthday, Labour Day, Christmas Day, Boxing Day). Use **Add public
+   holiday**, **Edit** and **Remove** to maintain dates; duplicate dates are
+   rejected with a `409` error in the dialog. Holiday changes affect only draft
+   previews and future pay runs.
+4. **Approve timesheets:** open **Timesheets** and approve the approved-week
+   entries you want to pay (only `approved` entries in the pay period and not
+   already included in a finalised run are previewed).
+5. **Create a draft pay run:** in **Pay-run builder** choose the period start
+   and end (Monday–Sunday by default) and click **Create draft**. The draft
+   preview groups included entries per employee with daily ordinary/overtime
+   and day-type lines, hourly rate, allowances, deductions, gross, super, PAYG
+   estimate and net, plus run totals. Preview, recalculate and adjustments
+   never lock or modify timesheets.
+6. **Adjustments and recalculation:** use **Add adjustment** to add an
+   allowance (adds to gross and taxable gross) or deduction (post-tax, reduces
+   net only) per employee, **Edit**/**Remove** existing lines, and
+   **Recalculate** after settings/holiday changes. Superannuation is 12% of
+   ordinary-time earnings only (excluding overtime and allowances); PAYG is
+   annualised by period days, taxed through the seeded brackets plus the
+   Medicare levy, then de-annualised. **Delete draft** discards the draft and
+   its adjustments without touching timesheets.
+7. **Finalise:** use **Finalise pay run** (no confirmation dialog). Finalisation
+   runs in one transaction: assigns the next sequential `Run #n`, freezes
+   immutable payslips, payslip lines, settings/totals snapshots, sets
+   `pay_run_id` on included timesheet entries, and creates one own-only
+   `Payslip issued` notification per included employee. A second finalise
+   returns `409`; finalised runs cannot be edited, deleted, recalculated or
+   re-finalised. Re-running a period excludes already-included entries and
+   uses the next run number.
+8. **Locked timesheets:** included approved entries can no longer be reopened
+   or edited (`409`); unlocked approved entries keep the Phase 3 reopen flow.
+9. **Payslips and CSV:** managers can open **View payslip** for any included
+   employee and download **Export CSV** for a finalised run (stable 14-column
+   header `employee,email,period_start,period_end,ordinary_hours,overtime_hours,ordinary_pay,overtime_pay,allowances,deductions,gross,super,payg,net` with exact 2-decimal AUD values from frozen cents). Later
+   settings/holiday edits never change finalised payslips, snapshots or CSV
+   output.
+10. **Employee view:** sign in as `owen@kestrel.test` / `demo1234` and open
+    **Payroll** (or the **Payroll** link in the Account menu). Owen sees only
+    his own payslips, opens **View payslip** for the printable/responsive
+    payslip (period, rate, hours, line breakdown, adjustments, gross, super,
+    PAYG estimate, deductions, net) and receives the `payslip_issued`
+    notification in the bell / notifications list. Opening another employee's
+    payslip URL returns `404` without leaking data; employees receive `403`
+    from manager payroll APIs and never see manager controls.
+11. **Offline behaviour:** payroll/pay-run writes require the network and fail
+    cleanly when offline; no offline mutation queue or `/api/*` response
+    caching is introduced (Phase 5 adds offline read caching).
+
 ## Commands
 
 | Command | Purpose |
@@ -227,17 +299,20 @@ src/app/                 App Router pages, route handlers, manifest, offline pag
 src/app/(app)/           Authenticated shell routes (/home, /schedule, /calendar,
                          /availability, /leave, /notifications, /timesheets,
                          /team, /payroll, /profile, /staff, /settings)
-src/components/          Client components (AppShell with notification bell,
+src/components/          Client/server components (AppShell with notification bell,
                          ScheduleClient, CalendarClient, AvailabilityClient,
                          LeaveClient, NotificationsClient, StaffClient,
                          SettingsClient, ProfileClient, ClockCard,
                          EmployeeTimesheetsClient, ManagerTimesheetsClient,
-                         TimesheetEditDialog, LoginForm, Modal)
+                         TimesheetEditDialog, PayrollManagerClient,
+                         PayrollEmployeeView, PayslipDetailView, LoginForm,
+                         Modal)
 src/lib/                 SQLite db/migrations/seed, password hashing, sessions,
                          guards, validation, API errors and data stores; Phase 2
-                         rostering helpers/stores plus Phase 3 pure timesheet
-                         helpers (timesheets.ts), timesheet display helpers,
-                         timesheet/clock store and types
+                         rostering helpers/stores; Phase 3 pure timesheet
+                         helpers (timesheets.ts), timesheet/clock store/types;
+                         Phase 4 pure payroll engine (payroll.ts) and payroll
+                         store (payroll-store.ts)
 scripts/reset-db.ts      npm run db:reset entry point
 public/                  sw.js and PWA icons
 tests/acceptance/        Node acceptance tests (AC-1, AC-34, etc.)
@@ -246,17 +321,28 @@ e2e/                     Playwright acceptance specs and support helpers
 
 ## Phase scope notes
 
-Phase 3 is implemented on `factory/phase-3-timesheets`: additive migration
-`003_phase3_timesheets` adds `clock_sessions`, `clock_breaks` and the
-defaulted/nullable timesheet fields while keeping the Phase 2 minimal
-`timesheet_entries (employee_id, shift_id, created_at)` insert and linked-shift
-delete/unpublish guards working. The service worker still does not cache or
-queue `/api/*` requests or authenticated data; offline clock/timesheet writes
-fail cleanly and are never replayed (Phase 5 adds offline read-only caching).
-Payroll calculations, pay-run management UI, team messaging/news and offline
-data caching are not part of Phase 3 — `pay_run_id` is only the finalised pay-run
-lock hook for reopen. Routes `/team` and `/payroll` remain tasteful placeholders
-for later phases so navigation has no dead ends.
+Phase 4 is implemented on `factory/phase-4-payroll`: additive migration
+`004_phase4_payroll` adds `payroll_settings` (seeded single row), seeded 2026
+NSW `public_holidays`, seeded 2025–26 `tax_brackets`, `pay_runs`,
+`pay_run_adjustments`, `payslips` and `payslip_lines`, and uses the existing
+nullable `timesheet_entries.pay_run_id` lock hook. All money is stored,
+computed and returned as integer AUD cents and all durations/thresholds as
+integer minutes; rates and multipliers are integer basis points. The pure
+engine in `src/lib/payroll.ts` allocates payable time across local Sydney
+midnights (DST-aware), aggregates per employee/local day, splits daily
+ordinary/overtime at the threshold, applies public holiday > Saturday > Sunday
+> weekday day-type priority, rounds half-up at the cent, computes super on
+ordinary-time earnings only (excluding overtime and allowances), and estimates
+PAYG withholding by annualising taxable gross, applying the seeded resident
+brackets plus 2% Medicare levy, and de-annualising for the period. Allowances
+add to gross and taxable gross; deductions reduce net post-tax only. Finalised
+pay runs freeze immutable payslips/lines/settings/totals snapshots and lock
+included timesheets. Payroll calculations and PAYG/super figures are estimates
+only and are not ATO-certified; STP/ATO lodgement and bank payments are out of
+scope. The service worker still does not cache or queue `/api/*` requests or
+authenticated data; offline payroll writes fail cleanly and are never replayed
+(Phase 5 adds offline read-only caching). Routes `/team` and remaining
+placeholders are unchanged for later phases so navigation has no dead ends.
 
 All work in this repository is local-only until explicit Board approval; do not
 push, open a PR or merge.
