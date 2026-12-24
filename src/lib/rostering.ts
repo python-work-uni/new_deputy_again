@@ -198,7 +198,7 @@ export function validateShiftTiming(input: ShiftTimingInput): ShiftTimingResult 
   const breakMinutes = input.breakMinutes ?? 0;
   const timezone = input.timezone ?? DEFAULT_TIMEZONE;
 
-  if (!isValidDateString(input.date)) {
+  if (!formatsValidDate(input.date)) {
     errors.push("Date must be a valid YYYY-MM-DD date");
   }
   if (!isValidTimeString(input.startTime)) {

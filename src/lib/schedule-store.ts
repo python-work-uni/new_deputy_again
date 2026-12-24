@@ -186,6 +186,13 @@ export function assertNoHardConflicts(input: {
   }
 }
 
+export function countLinkedTimesheetEntries(shiftId: number): number {
+  const row = getDb()
+    .prepare("SELECT COUNT(*) AS count FROM timesheet_entries WHERE shift_id = ?")
+    .get(shiftId) as Row;
+  return Number(row.count);
+}
+
 export interface ShiftWriteInput {
   employeeId: number | null;
   locationId: number;
@@ -287,6 +294,16 @@ export function updateShift(
   const existing = getShiftRowById(shiftId);
   if (!existing) throw new ApiError(404, "Shift not found");
   assertTiming(input);
+  if (
+    String(existing.status) === "published" &&
+    input.status === "draft" &&
+    countLinkedTimesheetEntries(shiftId) > 0
+  ) {
+    throw new ApiError(
+      409,
+      "Shift has linked timesheet entries and cannot be moved to draft",
+    );
+  }
   if (input.employeeId !== null) {
     const employee = getActiveEmployeeOrNull(input.employeeId);
     if (!employee) throw new ApiError(400, "Employee does not exist");
@@ -340,15 +357,31 @@ export function updateShift(
       now,
       shiftId,
     );
-    if (changed && input.status === "published" && input.employeeId !== null) {
-      createNotification({
-        userId: input.employeeId,
-        type: "shift_changed",
-        title: "Shift updated",
-        body: `Your shift on ${input.date} is now ${input.startTime}–${input.endTime}.`,
-        entityType: "shift",
-        entityId: shiftId,
-      });
+    if (changed && input.status === "published") {
+      if (
+        before.status === "published" &&
+        before.employeeId !== null &&
+        before.employeeId !== input.employeeId
+      ) {
+        createNotification({
+          userId: before.employeeId,
+          type: "shift_changed",
+          title: "Shift updated",
+          body: `Your shift on ${input.date} has been reassigned.`,
+          entityType: "shift",
+          entityId: shiftId,
+        });
+      }
+      if (input.employeeId !== null) {
+        createNotification({
+          userId: input.employeeId,
+          type: "shift_changed",
+          title: "Shift updated",
+          body: `Your shift on ${input.date} is now ${input.startTime}–${input.endTime}.`,
+          entityType: "shift",
+          entityId: shiftId,
+        });
+      }
     }
   });
   const shift = getShiftById(shiftId)!;
@@ -388,6 +421,12 @@ export function duplicateShift(
     const employee = getActiveEmployeeOrNull(input.employeeId);
     if (!employee) throw new ApiError(400, "Employee does not exist");
     if (!employee.active) throw new ApiError(400, "Employee is inactive");
+    assertNoHardConflicts({
+      employeeId: input.employeeId,
+      date: input.date,
+      startTime: input.startTime,
+      endTime: input.endTime,
+    });
   }
   const db = getDb();
   const now = new Date().toISOString();
@@ -436,13 +475,8 @@ export function deleteShift(shiftId: number): { ok: true } {
     existing.employee_id === null || existing.employee_id === undefined
       ? null
       : Number(existing.employee_id);
-  if (status === "published") {
-    const linked = getDb()
-      .prepare("SELECT COUNT(*) AS count FROM timesheet_entries WHERE shift_id = ?")
-      .get(shiftId) as Row;
-    if (Number(linked.count) > 0) {
-      throw new ApiError(409, "Published shift has linked timesheet entries and cannot be deleted");
-    }
+  if (countLinkedTimesheetEntries(shiftId) > 0) {
+    throw new ApiError(409, "Shift has linked timesheet entries and cannot be deleted");
   }
   const db = getDb();
   withTransaction(db, () => {
@@ -513,6 +547,9 @@ export function unpublishShift(shiftId: number): { shift: ShiftRecord; warnings:
   const row = getShiftRowById(shiftId);
   if (!row) throw new ApiError(404, "Shift not found");
   if (String(row.status) !== "draft") {
+    if (countLinkedTimesheetEntries(shiftId) > 0) {
+      throw new ApiError(409, "Shift has linked timesheet entries and cannot be unpublished");
+    }
     getDb()
       .prepare("UPDATE shifts SET status = 'draft', updated_at = ? WHERE id = ?")
       .run(new Date().toISOString(), shiftId);
@@ -541,6 +578,7 @@ export function publishAllDrafts(input: {
   const drafts = listDraftShiftsInWeek(input.weekStart, input.locationId);
   const draftIds = drafts.map((row) => Number(row.id));
   for (const row of drafts) {
+    const draftId = Number(row.id);
     const employeeId =
       row.employee_id === null || row.employee_id === undefined ? null : Number(row.employee_id);
     const timing = {
@@ -560,7 +598,7 @@ export function publishAllDrafts(input: {
         date: timing.date,
         startTime: timing.startTime,
         endTime: timing.endTime,
-        excludeShiftIds: draftIds,
+        excludeShiftIds: [draftId],
       });
     }
   }
