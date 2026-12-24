@@ -7,6 +7,7 @@ import {
   cleanupPhase3,
   clockIn,
   clockOut,
+  clockOutRaw,
   createManualEntryFor,
   createManualEntryRaw,
   endBreakRaw,
@@ -17,6 +18,7 @@ import {
   rejectTimesheet,
   rejectTimesheetRaw,
   reopenTimesheetRaw,
+  setClockSessionStartedMinutesAgo,
   snapshotPhase3,
 } from "./support/phase3";
 import { newClient } from "./support/http";
@@ -151,10 +153,24 @@ test("AC-3 / AC-19..AC-23 / AC-33: own-resource and role guards block cross-user
 
     // Unknown employee id filter is rejected.
     expectJsonError(await owen.get("/api/timesheets?employeeId=999999"), 403);
-    // Owen's own unscheduled clock still works even after cross-user attempt.
+    // Owen's own unscheduled clock obeys the contract: an immediate/sub-minute
+    // clock-out rejects 400 with no entry and the session still active; after
+    // backdating via the fixture hook, clock-out succeeds as a pending entry.
+    const beforeOutCount = ((await listTimesheets(owen)).entries as Array<any>).length;
+    const immediateOutError = expectJsonError(await clockOutRaw(owen, {}), 400);
+    expect(immediateOutError.length).toBeGreaterThan(0);
+    const stillActive = await getClock(owen);
+    expect(stillActive.activeSession?.id).toBe(session.id);
+    expect(stillActive.activeSession?.active).toBe(true);
+    expect(stillActive.activeSession?.endedAt).toBeNull();
+    expect(((await listTimesheets(owen)).entries as Array<any>).length).toBe(beforeOutCount);
+
+    setClockSessionStartedMinutesAgo(session.id, 30);
     const out = await clockOut(owen, {});
     expect(out.entry.status).toBe("pending");
     expect(Number(out.entry.employeeId)).toBe(owenId);
+    expect(Number(out.entry.payableMinutes)).toBeGreaterThanOrEqual(29);
+    expect(Number(out.entry.payableMinutes)).toBeLessThanOrEqual(31);
 
     // Manager remains able to read all and manage entries.
     expect((await getTimesheetEntry(manager, tessaEntry.id)).status).toBe("rejected");

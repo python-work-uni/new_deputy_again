@@ -414,16 +414,28 @@ Maya); manager-only endpoints return `403` to employees.
   auto-closes any active `clock_breaks` row at that same timestamp, computes
   `durationMinutes = floor((ended_at - started_at) / 60000)`,
   `breakMinutes = rounded-down summed closed break minutes`,
-  `payableMinutes = durationMinutes - breakMinutes` (must be `> 0`, else `400`
-  and session stays active); creates a `pending` `timesheet_entries` row in the
-  same transaction with `employee_id`, `shift_id` (when scheduled),
+  `payableMinutes = durationMinutes - breakMinutes`. If `payableMinutes <= 0`
+  (including a zero/sub-minute span, `durationMinutes <= 0`, or a break
+  covering the span, `breakMinutes >= durationMinutes`), return `400 { error }`
+  with **no** `timesheet_entries` row created and **no** partial writes: the
+  clock session remains active (`active:true`, `endedAt:null`), any active
+  break remains active with `endedAt:null` (notes/state unchanged), and there
+  is no closed session/break or leaked entry. Do not force a 60-second
+  validation window or substitute a minimum payable of 1 minute in clock-out or
+  on read. On success creates a `pending` `timesheet_entries` row in the same
+  transaction with `employee_id`, `shift_id` (when scheduled),
   `location_id/area_id`, `work_date` (local date of `started_at`),
   `started_at/ended_at`, `break_minutes`, `payable_minutes`, `notes`,
   `source='clock'`, `created_by=employee_id`, `created_at`; when scheduled also
   snapshots `scheduled_start_at`, `scheduled_end_at`,
   `scheduled_break_minutes`, `scheduled_payable_minutes` from the linked
-  published shift. `session` reflects the ended state (`active:false`,
-  `endedAt`, breaks closed); `entry` is the `TimesheetEntry` JSON.
+  published shift. Persisted `payable_minutes` equals
+  `durationMinutes - breakMinutes` from the actual stored timestamps/breaks (no
+  min-1 patch). `session` reflects the ended state (`active:false`, `endedAt`,
+  breaks closed); `entry` is the `TimesheetEntry` JSON. Acceptance tests must
+  backdate a clock session via the existing fixture hook before expecting a
+  successful clock-out; an immediate/sub-minute clock-out is expected to
+  reject `400` with the session still active and no entry.
 - `POST /api/clock/breaks/start` (body `{}`) → `201 { session, break }`:
   requires active session (`409` otherwise) and no active break (`409`
   otherwise); server `started_at` = now.
@@ -439,9 +451,19 @@ Maya); manager-only endpoints return `403` to employees.
 **TimesheetEntry JSON:**
 `{ id, employeeId, employeeName, shiftId (number|null), locationId, locationName, areaId, areaName, workDate, startedAt, endedAt, breakMinutes, payableMinutes, payableHours, scheduledStartAt (ISO|null), scheduledEndAt (ISO|null), scheduledBreakMinutes (number|null), scheduledPayableMinutes (number|null), varianceMinutes (number|null), varianceHours (number|null), isLate (boolean), lateMinutes, isEarly (boolean), earlyMinutes, status ("pending"|"approved"|"rejected"), rejectionReason (string|null), notes, source ("clock"|"manual"), createdBy (number|null), createdByName, createdAt, updatedAt, approvedBy (number|null), approvedByName, approvedAt (ISO|null), rejectedBy (number|null), rejectedByName, rejectedAt (ISO|null), editedBy (number|null), editedByName, editedAt (ISO|null), resubmittedAt (ISO|null), payRunId (number|null) }`.
 Metrics (`payableMinutes`, variance, late/early) are recomputed on read/write
-from timestamps/breaks using the pure helpers; linked fields/variance/late/early
-derive from the scheduled snapshot when `shiftId` is non-null, otherwise
-`varianceMinutes/varianceHours` are `null` and late/early false/0.
+from the actual stored timestamps/breaks using the pure helpers; linked
+fields/variance/late/early derive from the scheduled snapshot when `shiftId` is
+non-null, otherwise `varianceMinutes/varianceHours` are `null` and late/early
+false/0. All persisted/returned/read metrics must be mutually consistent with
+the stored actual/scheduled timestamps and breaks: `durationMinutes =
+floor((endedAt - startedAt) / 60000)`, `payableMinutes = durationMinutes -
+breakMinutes` (no min-1 read-time patch; a stored sub-minute clock entry with
+zero break reads `payableMinutes = 0` / `payableHours = 0`),
+`varianceMinutes = payableMinutes - scheduledPayableMinutes`, `varianceHours =
+round2(varianceMinutes / 60)`, `lateMinutes = max(0, floor((startedAt -
+scheduledStartAt) / 60000))`, `isLate = lateMinutes > 5`, `earlyMinutes =
+max(0, floor((scheduledEndAt - endedAt) / 60000))`, `isEarly = earlyMinutes >
+5`.
 
 - **List** — `GET /api/timesheets?weekStart=&date=&locationId=&employeeId=&status=&q=`:
   - Employees get **own entries only**; a `employeeId` query naming another
@@ -465,8 +487,10 @@ derive from the scheduled snapshot when `shiftId` is non-null, otherwise
   `403`; approved entry → `409` (changes nothing); missing/unknown entry →
   `404`. Validates the resulting complete input with the same rules as
   clock-out (`validateTimesheetInput`: start < end, span <= 24h, break integer
-  `>=0 < duration`, payable > 0; notes max 1000) → `400` on failure with no
-  change. Recomputes `duration/payable/work_date` (from `startedAt` local date)
+  `>=0 < duration`, payable > 0; sub-minute/zero-payable/break-covered spans
+  rejected; notes max 1000) → `400` on failure with no change. Overnight
+  entries (end local date after start local date, span <=24h) are valid.
+  Recomputes `duration/payable/work_date` (from `startedAt` local date)
   and metrics; never changes `status` (editing rejected keeps `rejected`);
   records `edited_by` = acting user id, `edited_at`, `updated_at`; preserves
   scheduled snapshot fields. Returns `200 { entry }`.
@@ -474,7 +498,9 @@ derive from the scheduled snapshot when `shiftId` is non-null, otherwise
   body `{ employeeId, locationId, areaId, startedAt, endedAt, breakMinutes?, notes? }`
   (unknown fields → `400`; no `shiftId`). Employee must exist and be active
   (`400` invalid/inactive), location/area must exist (`400`). Same timing/break
-  validation as clock-out (`400`; `workDate` from local `startedAt`). Creates an
+  validation as clock-out (`400` for invalid ranges, sub-minute/zero-payable/
+  break-covered spans, with no row created; `workDate` from local `startedAt`;
+  overnight entries ending on the next local day are valid). Creates an
   unscheduled `source='manual'` pending entry with `shift_id`/scheduled fields
   null, `created_by` = manager id, `created_at/updated_at`; returns
   `201 { entry }`.
@@ -589,11 +615,20 @@ with:
   `Resubmit` (resubmits and updates row to Pending without a dialog); approved
   rows expose neither.
 - `Edit` opens `role="dialog"` accessible name `Edit timesheet entry` prefilled
-  with labelled inputs `Date` (date), `Start time`, `End time`,
-  `Unpaid break (minutes)`, `Notes`; buttons `Save entry`, `Cancel`; server
-  validation errors in `role="alert"` inside the dialog keeping it open;
-  saving closes the dialog and refreshes the row; Escape/backdrop closes and
-  restores focus. Dialog fits inside 390px without horizontal overflow; mobile
+  with labelled inputs `Date` (date; the local start date), `Start time`,
+  `End date` (date; a distinct input from `Date`, initialized from the entry's
+  local end date, so an overnight entry is prefilled with the next local day),
+  `End time`, `Unpaid break (minutes)`, `Notes`; buttons `Save entry`,
+  `Cancel`. Tests locate the new control as `getByLabel(/^end date$/i)` on a
+  `type="date"` input; the `Date` label remains the start date. `startedAt` is
+  computed from `Date` + `Start time` and `endedAt` from `End date` + `End
+  time` in the business timezone. Saving an overnight edit (end local date
+  after start local date) succeeds, closes the dialog, refreshes the row and
+  recalculates payable/variance/audit metadata without a validation alert;
+  server validation errors (including same-date `End time <= Start time` or a
+  zero/sub-minute/break-covered span) show in `role="alert"` inside the dialog
+  keeping it open and changing nothing. Escape/backdrop closes and restores
+  focus. Dialog fits inside 390px and 1280px without horizontal overflow; mobile
   row `Edit`/`Resubmit` controls are at least 40px tall.
 
 **Manager `/timesheets` (desktop + mobile):** `h1` includes `Timesheets`;
@@ -623,14 +658,24 @@ refresh; `Reject` opens `role="dialog"` accessible name
 `Confirm rejection`, `Cancel`; blank/whitespace reason shows an error in
 `role="alert"` inside the dialog without closing/calling API; valid reason
 closes and updates the row to Rejected with reason visible. `Edit` opens the
-same `Edit timesheet entry` dialog. Button `Add manual entry` opens
-`role="dialog"` accessible name `Add manual entry` with labelled selects
-`Employee`, `Location`, `Area`, inputs `Date`, `Start time`, `End time`,
-`Unpaid break (minutes)`, `Notes`, and buttons `Save entry`, `Cancel`; server
-validation errors show in `role="alert"` inside the dialog (e.g. end <= start)
-and keep it open; valid save closes, refreshes, and creates a pending manual
-entry (createdBy = manager). Dialogs fit inside 390px, close on Escape/backdrop
-with focus restore, and mobile primary controls are `>= 40px` tall.
+same `Edit timesheet entry` dialog (same `Date`/`End date` prefill and overnight
+edit support). Button `Add manual entry` opens `role="dialog"` accessible name
+`Add manual entry` with labelled selects `Employee`, `Location`, `Area`,
+inputs `Date` (date; the local start date), `Start time`, `End date` (date; a
+distinct input from `Date`, located by `getByLabel(/^end date$/i)`, defaulting
+to the start `Date` for new entries and editable to the next local day for
+overnight entries), `End time`, `Unpaid break (minutes)`, `Notes`, and buttons
+`Save entry`, `Cancel`. `startedAt` is computed from `Date` + `Start time` and
+`endedAt` from `End date` + `End time` in the business timezone; an overnight
+entry with next-day `End date` saves and creates a pending manual entry with
+`workDate` = start local date, stored overnight timestamps and payable =
+duration - breaks. Server validation errors (including same-date `End time <=
+Start time` or a zero/sub-minute/break-covered span) show in `role="alert"`
+inside the dialog and keep it open writing nothing; valid save closes,
+refreshes, and creates a pending manual entry (createdBy = manager). Dialogs
+fit inside 390px and 1280px without horizontal overflow, close on
+Escape/backdrop with focus restore, and mobile primary controls are `>= 40px`
+tall.
 
 ### Manual validation (Phase 3 acceptance)
 
@@ -647,6 +692,10 @@ assertions:
 - Full fresh-`db:reset` employee + manager walkthrough: scheduled clock-in →
   breaks → notes → clock-out → manager review/edit/manual/approve/reject/bulk/
   reopen → employee edit/resubmit → notifications, on desktop and 390px handset.
+- Visual review of the new `End date` control in `Edit timesheet entry` and
+  `Add manual entry` at 1280px and 390px: start vs end date clarity, next-day
+  prefill for overnight entries, touch sizing, and an overnight create/edit
+  walkthrough on a handset.
 - Offline banner/online-only messaging and service-worker behavior with real
   network throttling; confirm no queued writes replay after reconnect.
 
