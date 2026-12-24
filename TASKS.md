@@ -2,16 +2,24 @@
 
 ## Current phase
 
-**Phase 1 — Foundation, authentication, staff/HR and design shell**
-(planned 2026-12-24; Board approved `SPEC.md` and this phase plan on 2026-12-24
-via interaction `52acfc60-b1bd-42b0-a1d2-892f861b61ef`; executing on phase branch
-`factory/phase-1-foundation` from planning base `af4d778` on `main`).
+**Phase 2 — Rostering, availability, leave, offers/swaps and schedule notifications**
+(planned 2026-12-24 after Phase 1 verified PASS; executing on phase branch
+`factory/phase-2-rostering` from Phase 1 branch HEAD on
+`factory/phase-1-foundation`).
 
-Execution chain (Paperclip sub-issues): RYA-29 Acceptance Engineer → RYA-30
-Implementer (blocked by RYA-29) → RYA-31 Independent Verifier (blocked by RYA-30).
-Local-only; no push, merge or PR without explicit Board approval.
+**Phase 1 status:** VERIFIED PASS at commit `cdf4251` on
+`factory/phase-1-foundation` (Independent Verifier report
+`.pipeline/verify-cdf4251.md`; RYA-29 → RYA-30 → RYA-31 complete). Phase 1
+covers AC-1..AC-8, AC-33, AC-34. Advisories were non-blocking; the generated
+`AGENTS.md` block advisory was cleaned up in follow-up docs commit `37a03e7`.
+Board approved `SPEC.md` and the roadmap/Phase 1 plan on 2026-12-24 via
+interaction `52acfc60-b1bd-42b0-a1d2-892f861b61ef`.
 
-Phase 1 is detailed below (P1-T1–P1-T9). Later phases are described only in
+Execution chain for Phase 2 (Paperclip sub-issues): Acceptance Engineer →
+Implementer (blocked by Acceptance) → Independent Verifier (blocked by
+Implementer). Local-only; no push, merge or PR without explicit Board approval.
+
+Phase 2 is detailed below (P2-T1–P2-T9). Later phases are described only in
 `ROADMAP.md` and will be detailed here after the previous phase receives an
 independent verified `PASS`. Tasks are marked complete only from verified PASS
 evidence, never from an implementer report alone.
@@ -51,7 +59,255 @@ and `Q-010` in `ANSWERS.md`):
   `maya@kestrel.test` and eight seeded employee accounts, all password
   `demo1234` documented in `README.md`.
 
-## Phase 1 tasks (planned 2026-12-24)
+## Phase 2 tasks (planned 2026-12-24)
+
+Phase 2 builds on the verified Phase 1 foundation (`src/lib/db.ts`,
+`src/lib/schema.ts` migrations, `src/lib/store.ts`, `src/lib/auth.ts` guards,
+`src/lib/validation.ts`, `src/lib/errors.ts`, `src/components/AppShell.tsx`,
+`src/app/globals.css` tokens and existing `/schedule` and `/calendar`
+placeholders). All Phase 2 work stays local on `factory/phase-2-rostering`.
+Dates/times are handled in the business timezone (`Australia/Sydney`, including
+DST boundaries); store UTC timestamps/ISO strings in SQLite and derive local
+day/time display consistently across schedule, availability, leave and tests.
+Domain rules belong in pure/testable modules plus transactional DB helpers.
+
+### P2-T1 Schema, migrations, domain time/conflict helpers and tests
+
+- **Scope:** add migration `002_phase2_rostering` (new tables only; keep
+  Phase 1 schema intact) for shifts (employee nullable for open shifts,
+  location, area, date, start/end times or UTC start/end, unpaid break minutes,
+  notes, status draft/published, timestamps), open-shift requests, recurring
+  weekly availability (per weekday available flag + optional start/end), date-
+  specific availability blocks, leave requests (type Annual/Sick-Personal/
+  Unpaid, inclusive start/end dates, reason, status pending/approved/declined/
+  cancelled, manager note, decision metadata), shift offers (+ eligible
+  location/named coworker, note, status, accepted-by metadata), shift swaps
+  (requesting shift, target shift, requester/target employee, note, status,
+  acceptance metadata, manager metadata), and notifications (per-user,
+  type, title/body, related entity, read_at, created_at). Add any columns
+  needed for a future linked-timesheet deletion guard without breaking Phase 1
+  tests (`timesheet_entries` groundwork or equivalent check hook for AC-10).
+- **Domain helpers:** `Australia/Sydney` local date/time ↔ UTC conversion using
+  built-in Intl (no new runtime dependency), Monday–Sunday week bounds, shift
+  duration/payable minutes (`end - start - break`), interval overlap, weekly
+  availability match with optional times, date-specific unavailability,
+  inclusive leave day counts, and conflict/warning evaluation:
+  - hard error: invalid shift timing (end after start, duration <= 24h,
+    `0 <= break < duration`), overlap with another non-deleted shift for the
+    same assigned employee, assignment on date covered by approved leave;
+  - soft warning: outside weekly availability or on date-specific unavailable
+    date, returned in API `warnings` array and rendered on shift/legend.
+  Seed data: no active Phase 1 seed breakage; optionally deterministic seeded
+  availability/leave/shift fixtures may be added only if Phase 1 seed tests
+  still pass (prefer tests creating their own data via APIs/reset).
+- **Acceptance criteria:** AC-9, AC-10, AC-11, AC-14, AC-15 (groundwork),
+  AC-33.
+- **Automated validation:** `npm test` (unit tests for timezone/DST conversion,
+  week bounds, duration/break rules, overlap, availability matching, leave day
+  counts, conflict vs warning classification, migration idempotence/seed
+  reset); `npm run db:reset`; `npm run gate`.
+- **Manual validation:** `npm run db:reset` runs cleanly on an existing Phase 1
+  DB and fresh DB; no DB files tracked.
+- **Dependencies or blockers:** verified Phase 1 foundation.
+- **Rollback:** revert P2-T1 commits; migrations are additive and `db:reset`
+  restores baseline.
+
+### P2-T2 Manager schedule API and Week-by-Area shell (desktop + mobile)
+
+- **Scope:** schedule/shift APIs (manager-authored) with consistent auth/RBAC
+  and JSON errors:
+  - list/get schedule for a week + location (+ optional employee/area/search
+    filters) returning shifts grouped/annotated for manager view, published
+    team view, and employee own view (see P2-T3); draft shifts only to
+    managers;
+  - create/edit/duplicate/delete shifts with all AC-10 fields and draft or
+    published status; `publish`/`unpublish` single shift and publish all drafts
+    in a week; server-side validation + hard conflicts (`409`/`400` per
+    contract) + soft `warnings` array; published shift delete blocked once a
+    linked timesheet entry exists;
+  - notification generation hook/records for shift publish/assignment/change/
+    cancellation (rendered by P2-T8).
+- **UI:** manager `/schedule` desktop Week by Area grid Mon–Sun with
+  previous/next/today navigation, location switcher, employee search/filter,
+  area bands with colour pills, shift blocks positioned by day and grouped by
+  area, Open shifts section, and status legend (empty, published, draft, open,
+  warnings, leave, unavailable). Shift dialog for create/edit/duplicate/delete
+  with employee or open/unassigned, location, area, date, start/end, unpaid
+  break, notes, draft/published, publish/unpublish controls. Mobile schedule
+  day list/week view with date navigation and create/edit via touch-friendly
+  controls; no horizontal overflow at 390px; manager placeholders replaced with
+  real data.
+- **Acceptance criteria:** AC-9, AC-10, AC-11, AC-18 (event hooks).
+- **Automated validation:** `npm test`; `npm run test:e2e` (manager builds,
+  saves drafts, publishes/unpublishes, edits/duplicates/deletes, reload
+  persistence, location switch, search/filter, legend; conflict overlap/leave
+  rejection; availability warning visible; mobile 390px no overflow);
+  `npm run gate`.
+- **Manual validation:** desktop Week-by-Area visual review against
+  `deputy_extract_taste` desktop taste; handset schedule check; verify draft
+  shifts invisible to employees.
+- **Dependencies or blockers:** P2-T1.
+- **Rollback:** revert P2-T2 commits; `/schedule` returns to placeholder.
+
+### P2-T3 Employee calendar, personal schedule and upcoming shifts
+
+- **Scope:** employee-facing published schedule APIs/views using the shared
+  schedule engine: personal `/calendar` week grid (desktop) and mobile weekly
+  schedule + day list showing only that employee's published shifts with date,
+  start–end time, area, location, break, duration and status (including
+  pending offer/swap state), weekly shift count and total hours; upcoming
+  shifts on `/home`; read-only published team Week-by-Area view for employees;
+  enforce that draft shifts are never exposed via any page or API response;
+  role/ownership hardening (employee cannot request another employee's private
+  calendar data beyond published team schedule).
+- **Acceptance criteria:** AC-12, AC-3, AC-33.
+- **Automated validation:** `npm test`; `npm run test:e2e` (employee calendar
+  desktop + mobile weekly/day list and totals, Home upcoming shifts, team
+  read-only view, draft invisibility server-side/UI, RBAC checks); `npm run
+  gate`.
+- **Manual validation:** desktop and 390px calendar/day-list visual review; no
+  horizontal overflow; verify draft shift created as manager never appears for
+  employee.
+- **Dependencies or blockers:** P2-T1, P2-T2.
+- **Rollback:** revert P2-T3 commits; `/calendar` and Home return to
+  placeholders.
+
+### P2-T4 Open shifts and requests
+
+- **Scope:** open shift creation/assignment lifecycle: manager can create an
+  unassigned published open shift; employees see open shifts for their
+  location(s) and submit a request to work one; manager can assign any active
+  employee directly or approve one requester; assignment fills the shift (now
+  published assigned), marks other pending requests not selected, re-validates
+  AC-11 conflicts (overlap/leave hard errors; availability warnings), and
+  creates notifications for affected employees. UI on manager schedule + mobile
+  day list, employee calendar/mobile open shifts; actions guarded and
+  transactional.
+- **Acceptance criteria:** AC-13, AC-11, AC-18.
+- **Automated validation:** `npm test` (state transitions, conflicts,
+  transaction rollback); `npm run test:e2e` (open shift visible to location
+  employees, request, direct assign, approve requester, other requests not
+  selected, conflict rejection, notifications created); `npm run gate`.
+- **Manual validation:** manager Open shifts section + mobile request flow
+  review; verify non-matching location employees do not see the open shift.
+- **Dependencies or blockers:** P2-T2, P2-T3.
+- **Rollback:** revert P2-T4 commits; open shifts revert to unassigned rows
+  with no request flow.
+
+### P2-T5 Availability management
+
+- **Scope:** employee weekly availability editor (per weekday: available or
+  unavailable, optional start/end time) and date-specific unavailable entries
+  with add/remove; persistence via authenticated APIs; manager visibility
+  while scheduling (availability info and unavailable markers on schedule/
+  calendar); feed AC-11 soft warnings; employee self only, manager read
+  visibility; compact responsive UI reachable from profile/schedule/calendar
+  and mobile Account menu. No half-day availability complexity.
+- **Acceptance criteria:** AC-14, AC-11.
+- **Automated validation:** `npm test` (validation, own-only authorization,
+  persistence); `npm run test:e2e` (employee edits weekly + date block, reload
+  persists, manager sees markers and warning on out-of-availability
+  assignment, no overflow mobile/desktop); `npm run gate`.
+- **Manual validation:** availability editor desktop + 390px check; verify
+  unavailable marker appears on manager schedule and employee calendar.
+- **Dependencies or blockers:** P2-T1, P2-T2, P2-T3.
+- **Rollback:** revert P2-T5 commits.
+
+### P2-T6 Leave/time-off requests and approvals
+
+- **Scope:** leave lifecycle: employee requests Annual, Sick/Personal or
+  Unpaid leave with start date, end date and reason; view own leave balances/
+  history; cancel a pending request; manager approves or declines with
+  optional note; approval rejects overlapping pending/approved requests and
+  insufficient Annual/Sick balance (whole days inclusive), deducts requested
+  days on approval; decline/cancel never deducts; approved leave appears on
+  calendars/schedule and blocks shift assignment per AC-11; cancelling approved
+  leave restores balance; each decision creates employee notification. All
+  multi-record balance/status changes atomic; RBAC/own-only enforced.
+- **Acceptance criteria:** AC-15, AC-11, AC-18, AC-3.
+- **Automated validation:** `npm test` (balance math, overlap rejection,
+  insufficient balance, cancel restore, transactions); `npm run test:e2e`
+  (employee request/history/cancel, manager approve/decline, balance update and
+  restore, calendar/schedule display, shift assignment blocked, notifications,
+  cross-user denial); `npm run gate`.
+- **Manual validation:** leave request/history mobile + desktop review;
+  manager approval UI.
+- **Dependencies or blockers:** P2-T1, P2-T2, P2-T5.
+- **Rollback:** revert P2-T6 commits; leave rows removed by `db:reset`.
+
+### P2-T7 Shift offers and shift swaps
+
+- **Scope:** coverage and swap workflows with strict transactional conflict
+  re-validation:
+  - **Offers (AC-16):** employee offers own published shift for coverage to
+    whole location or named active coworker with optional note; withdraw
+    pending offer; eligible coworkers accept; manager approves or declines
+    accepted offers; approval reassigns shift only after re-running AC-11
+    checks (blocks with clear error on conflict); shift remains with original
+    employee until approval; involved users notified.
+  - **Swaps (AC-17):** employee requests swap of one own published shift with
+    one published shift of another active employee (same business, optional
+    note); target employee accepts or declines; manager review dialog compares
+    both slots with optional note and Approve/Decline; approval atomically
+    swaps both assignments after conflict validation (conflicts block approval
+    with no partial change); declines/withdrawals leave both unchanged;
+    involved users notified.
+  - UI dialogs responsive on desktop and handset; APIs guarded by participant/
+    manager checks and reject inactive/other-user shifts.
+- **Acceptance criteria:** AC-16, AC-17, AC-11, AC-18, AC-3.
+- **Automated validation:** `npm test` (state machines, conflict rollback,
+  atomic swap, authorization); `npm run test:e2e` (offer create/accept/manager
+  approve + reassignment + conflict block + withdraw; swap request/accept/
+  manager compare-and-approve + slot swap + conflict block + decline/withdraw
+  unchanged; notifications; mobile dialog review no overflow); `npm run gate`.
+- **Manual validation:** handset swap dialog + offer flow review; verify both
+  shifts unchanged after decline/withdraw and after blocked approval.
+- **Dependencies or blockers:** P2-T2, P2-T3, P2-T5, P2-T6.
+- **Rollback:** revert P2-T7 commits; shifts remain as originally assigned.
+
+### P2-T8 Notification center (desktop bell + mobile list)
+
+- **Scope:** per-user notification APIs (list newest first, unread count, mark
+  read / mark all read) with strict user isolation; generate notifications for
+  all AC-18 actions (publish/assignment/change/cancellation, open-shift request
+  outcomes, leave decisions, offer/swap decisions); desktop shell bell with
+  unread badge/popover; mobile notifications list reachable from shell/Account
+  menu; opening marks read and unread count updates/persists across reload;
+  timestamps and empty states; accessible labels/keyboard/Escape behavior.
+- **Acceptance criteria:** AC-18, AC-3, AC-33.
+- **Automated validation:** `npm test` (unread/read persistence, user
+  isolation); `npm run test:e2e` (events create notifications, badge count,
+  popover/list newest-first, mark read persists after reload, another user
+  never sees notifications, mobile list layout); `npm run gate`.
+- **Manual validation:** desktop bell/popover + mobile list visual review; no
+  overflow; keyboard/Escape closes popover.
+- **Dependencies or blockers:** P2-T2, P2-T4, P2-T6, P2-T7 (hooks exist; can
+  implement shell UI in parallel once API contract is set).
+- **Rollback:** revert P2-T8 commits; bell placeholder removed, records remain
+  inert.
+
+### P2-T9 Phase 2 regression, documentation and gate hardening
+
+- **Scope:** consolidate/extend unit + E2E coverage for AC-9..AC-18 (desktop
+  and mobile viewports, deterministic isolated DB, creation of test fixtures
+  via APIs and cleanup); confirm all Phase 1 tests still pass without changes;
+  update `README.md` (schedule/availability/leave/offers/swaps/notifications
+  usage, seed/demo walkthrough) and `AGENTS.md` if commands/notes change;
+  `git diff --check`; no secrets/generated DBs/stray files or `.pipeline`/taste
+  files tracked; verify `npm run db:reset`, `npm run gate`, `npm run test:e2e`.
+- **Acceptance criteria:** AC-9, AC-10, AC-11, AC-12, AC-13, AC-14, AC-15,
+  AC-16, AC-17, AC-18, plus regression AC-1..AC-8, AC-33, AC-34.
+- **Automated validation:** `npm run db:reset`; `npm run gate`; `npm run
+  test:e2e`; `git diff --check`; `git status --short`.
+- **Manual validation:** end-to-end manager + employee walkthrough from fresh
+  `db:reset`: build/publish week, employee calendar, open shift request,
+  availability edit, leave request/approval, offer and swap approval, read
+  notifications; desktop + 390px visual/taste check; no horizontal overflow.
+- **Dependencies or blockers:** P2-T1–P2-T8.
+- **Rollback:** revert specific task commits; final Phase 2 rollback is
+  reverting all `factory/phase-2-rostering` commits locally.
+
+## Phase 1 tasks (completed — verified PASS at cdf4251)
 
 ### P1-T1 Project scaffold, local gate, test harness and docs
 
@@ -557,4 +813,21 @@ of brittle automated assertions:
 
 ## Completed
 
-<!-- Move tasks here only after their AC-N and independent verification pass. -->
+### Phase 1 — Foundation, authentication, staff/HR and design shell (VERIFIED PASS)
+
+- **Verified commit:** `cdf4251ca44dec8f1e5137eb99812a1276ef0351` on
+  `factory/phase-1-foundation` (implementation commits `c5c7c72` → `cdf4251`).
+- **Independent Verifier evidence:** `.pipeline/verify-cdf4251.md` — Verdict
+  `PASS`, 0 blocking gaps, 5 non-blocking advisories. Required commands all
+  passed: `npm run db:reset`, `npm run gate` (14/14 unit tests, 23 routes
+  build), `npm run test:e2e` (41/41 Chromium), `git diff --check`.
+- **ACs verified:** AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8, AC-33,
+  AC-34.
+- **Tasks complete:** P1-T1, P1-T2, P1-T3, P1-T4, P1-T5, P1-T6, P1-T7, P1-T8,
+  P1-T9 (all verified through the RYA-29 → RYA-30 → RYA-31 chain).
+- **Post-verification docs hygiene:** `37a03e7` committed the Next.js-generated
+  `AGENTS.md` block (advisory #1); behavior unchanged from `cdf4251`.
+- **Follow-up advisories tracked for later phases (non-blocking):** login
+  timing enumeration hardening, popover/tab ARIA polish, Phase 2 shell polish
+  (notification bell replaces placeholder in P2-T8; schedule rail/week grid in
+  P2-T2), manual taste/PWA installability checks.

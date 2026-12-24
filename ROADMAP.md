@@ -10,6 +10,10 @@ autonomous Zone 2 batch at most **5 phases** run (this roadmap has exactly 5).
 
 ## Phase 1: Foundation, authentication, staff/HR and design shell
 
+**Status:** COMPLETE — Independent Verifier PASS at `cdf4251` on
+`factory/phase-1-foundation` (`.pipeline/verify-cdf4251.md`; AC-1..AC-8, AC-33,
+AC-34 met; 0 blocking gaps). Docs hygiene follow-up: `37a03e7`.
+
 **Branch:** `factory/phase-1-foundation` (from planning base on `main`)
 
 ### Outcome
@@ -77,6 +81,10 @@ AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8, AC-33, AC-34.
   Chromium PWA manifest/installability check; confirm no horizontal overflow.
 
 ## Phase 2: Rostering, availability, leave, offers/swaps and schedule notifications
+
+**Status:** IN PROGRESS — Acceptance → Implement → Independent Verify chain
+launched on `factory/phase-2-rostering` (detailed tasks P2-T1–P2-T9 in
+`TASKS.md`).
 
 **Branch:** `factory/phase-2-rostering` (from verified Phase 1 HEAD)
 
