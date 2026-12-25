@@ -192,6 +192,29 @@ test("AC-37: Worker config/scripts pin digipark Worker, D1 binding DB, vinext bu
   }
 });
 
+test("AC-37/AC-39: approved @vinext/cloudflare deploy preflight passes without Cloudflare credentials and without an ISR cache adapter", () => {
+  const env = cleanCloudflareEnv();
+  assert.equal(env.CLOUDFLARE_API_TOKEN, undefined, "preflight test must run without Cloudflare credentials");
+  assert.equal(env.CLOUDFLARE_ACCOUNT_ID, undefined, "preflight test must run without Cloudflare credentials");
+  const result = runNpm(
+    ["exec", "--", "@vinext/cloudflare", "deploy", "--skip-build", "--dry-run"],
+    { env, timeout: 120_000 },
+  );
+  const output = `${result.stdout}\n${result.stderr}`;
+  assert.equal(
+    result.status,
+    0,
+    `npx @vinext/cloudflare deploy --skip-build --dry-run must exit 0 without Cloudflare credentials\noutput:\n${output}`,
+  );
+  assert.match(output, /ISR:\s+none/i, "the app must not be detected as ISR/cached");
+  assert.doesNotMatch(
+    output,
+    /uses ISR\s*\/\s*caching|no cache adapter|Missing Cloudflare deployment setup|Missing deployment dependencies/i,
+    `deploy preflight must not fail on ISR/cache adapter detection\noutput:\n${output}`,
+  );
+  assert.match(output, /Dry run complete\. No build or deploy performed\./);
+});
+
 test("AC-37: npm run build:worker succeeds locally without Cloudflare credentials and emits deployable Worker output under dist/", () => {
   const result = ensureWorkerBuild();
   assert.equal(
