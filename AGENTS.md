@@ -2,8 +2,13 @@
 
 This repository builds **harbourline**, a single-business workforce app for
 **Kestrel Pavilion** (Next.js App Router, TypeScript strict, Tailwind CSS 4,
-SQLite via Node's built-in `node:sqlite`). All work is local: never push, open
-a PR, or merge without explicit Board approval.
+SQLite via Node's built-in `node:sqlite` locally; Cloudflare D1 on the
+production Worker via vinext). Implementation work and tests run locally.
+Per Board approval (2026-12-25, RYA-52), the previous local-only rule is
+amended for the approved hosting path: **push to `main` and deploy only after
+an Independent Verifier PASS through the approved GitHub Actions pipeline**, or
+with explicit Board approval for any other release action. Never commit
+secrets, tokens, `.env*` files, Cloudflare credentials or D1 data dumps.
 
 ## Required local checks
 
@@ -32,8 +37,14 @@ npm run test:e2e
   and starts the app.
 - `npm run db:reset` — deletes and recreates the SQLite database at
   `process.env.DATABASE_PATH || data/harbourline.db` and seeds the deterministic
-  Kestrel Pavilion baseline.
+  Kestrel Pavilion baseline (local/test only; never run in production).
 - `npm run dev` — local development server.
+- Phase 7 Cloudflare commands (added by the Phase 7 implementation and pinned
+  in the `TASKS.md` Phase 7 acceptance contract): `npm run build:worker` builds
+  the vinext Cloudflare Worker; local Worker preview and D1 migration/bootstrap
+  commands are documented in `README.md` / the deployment runbook. Never put
+  Cloudflare tokens, account secrets or bootstrap passwords in the repo; local
+  tests must not require Cloudflare credentials.
 
 ## Repository layout
 
@@ -77,7 +88,13 @@ npm run test:e2e
   `400/401/403/404/409`; never return stacks, password hashes, session tokens or
   plaintext passwords.
 - Seed/reset is deterministic and idempotent; demo credentials in `README.md`
-  are local test data, not production secrets.
+  are local test data, not production secrets. Production D1 is initialized
+  only by migrations plus a one-time private manager bootstrap from secrets
+  (never the demo seed); production must never contain `demo1234` accounts.
+- Cloudflare deployment: Worker name `digipark`, D1 binding `DB`, Workers Free
+  plan, no secrets in `cloudflare.config.ts`/`wrangler` config; CI/CD secrets
+  live only in GitHub Actions (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`)
+  and Paperclip secure storage, never in comments or commits.
 
 ## UI and PWA conventions
 

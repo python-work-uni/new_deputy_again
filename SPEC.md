@@ -18,7 +18,12 @@ The stopping point is a locally runnable, seeded, self-contained application
 (SQLite persistence, no external accounts, API keys or services) whose
 acceptance criteria **AC-1 through AC-35** pass through the local automated
 gate (`npm run gate` and `npm run test:e2e`) or an explicit manual verification
-procedure. This file is canonical for `ROADMAP.md` and `TASKS.md`.
+procedure, plus a Cloudflare deployment path (**AC-36 through AC-39**,
+Board-approved 2026-12-25): the same app builds and runs on Cloudflare Workers
+(Next.js via vinext) with Cloudflare D1 persistence, a clean production
+bootstrap with no demo accounts, and automated GitHub Actions deployment to
+the `digipark` Worker on `*.workers.dev` after independent verification PASS.
+This file is canonical for `ROADMAP.md` and `TASKS.md`.
 
 ## Acceptance criteria
 
@@ -278,6 +283,49 @@ procedure. This file is canonical for `ROADMAP.md` and `TASKS.md`.
     tall/wide for primary controls; automated checks (Playwright/keyboard
     tests and accessible-name assertions) cover the main login, schedule,
     clock, timesheet, payroll and messaging flows.
+36. **AC-36:** Portable async data layer and D1 persistence: all server-side
+    persistence goes through one async SQL interface (`prepare`/`bind`/
+    `first`/`all`/`run` plus atomic `batch`); the Cloudflare Worker runtime
+    uses the bound D1 database (`DB`) and imports/uses neither `node:sqlite`
+    nor `node:fs` on the Worker path, while local Node dev/tests keep
+    `DATABASE_PATH` + `npm run db:reset` via an equivalent `node:sqlite`
+    adapter; schema migration SQL is D1-compatible and applied to a fresh D1
+    gives all tables/indexes/constraints; multi-record operations (clock,
+    swap/offer/leave approvals, pay-run finalisation, seed/bootstrap, etc.)
+    remain atomic with no partial writes on validation/constraint failure; all
+    existing AC-1..AC-35 behaviour, auth/RBAC and tests remain intact.
+37. **AC-37:** Cloudflare Workers build and runtime: the repo defines a vinext
+    Cloudflare build (`vite.config.ts` + `cloudflare.config.ts` or equivalent)
+    targeting Worker name `digipark` with a D1 binding `DB` and no secrets in
+    config; `npm run build:worker` (documented script) produces a deployable
+    Workers build locally without Cloudflare credentials, and the built Worker
+    serves the existing app routes, APIs and PWA assets (`/login`,
+    `/manifest.webmanifest`, `/sw.js`, `/api/health`, authenticated flows)
+    against local D1 in a local Worker preview, with local Next.js
+    dev/build/gate scripts still working.
+38. **AC-38:** Production data bootstrap and health: production never runs the
+    demo seed (no `demo1234` or seeded demo staff in production); D1 is
+    initialized only by applying migrations plus a one-time, idempotent
+    bootstrap of one private manager account from secrets/env
+    (`BOOTSTRAP_MANAGER_EMAIL` + `BOOTSTRAP_MANAGER_PASSWORD` or precomputed
+    hash, never committed/printed; scrypt-hashed like local accounts) that
+    refuses to create a second manager or run with missing inputs; an
+    unauthenticated `/api/health` endpoint verifies D1 connectivity
+    (`{ "status": "ok", "database": "ok" }`, `503` when unavailable) and
+    exposes no secrets; docs explain how to bootstrap production.
+39. **AC-39:** Automated CI/CD and deployment runbook: a GitHub Actions
+    workflow builds/tests (`npm run gate`), applies D1 migrations, builds the
+    vinext Worker and deploys `digipark` on pushes to `main` (plus manual
+    `workflow_dispatch`) using GitHub Actions secrets
+    `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` (never committed), failing
+    closed if gate/migration/deploy fails; post-deploy smoke checks `/` or
+    `/login` and `/api/health` on the workers.dev URL and the deployment fails
+    visibly on non-200; deployment/rollback/secret-setup/bootstrap runbook is
+    documented (including how the Board's auto-deploy-after-verifier-PASS
+    policy maps to push-to-main and how to roll back to a previous deployment
+    or commit), and automated tests validate the workflow/config/scripts and
+    the local Worker smoke path while live deploy smoke verification is
+    executed by the Factory Lead after Cloudflare provisioning.
 
 ## In scope
 
@@ -307,6 +355,11 @@ procedure. This file is canonical for `ROADMAP.md` and `TASKS.md`.
   timesheets, online-only writes.
 - Local SQLite persistence, seeded demo data, reset script, automated unit/
   integration and Playwright E2E tests, local gate and docs.
+- Cloudflare hosting (Board-approved 2026-12-25): Cloudflare Workers runtime
+  via vinext with Cloudflare D1 persistence, clean production bootstrap with a
+  private manager account, GitHub Actions gate → migrate → build → deploy plus
+  smoke-check automation, and deployment/rollback/secret runbook targeting the
+  `digipark` Worker on Cloudflare's free `*.workers.dev` URL.
 
 ## Out of scope
 
@@ -322,8 +375,13 @@ procedure. This file is canonical for `ROADMAP.md` and `TASKS.md`.
   assistance, payroll provider integrations (Xero/MYOB/QuickBooks), SMS/email
   delivery, file/photo uploads, maps/GPS geofencing, biometrics/2FA, audit log
   UI beyond stored metadata.
-- Cloud deployment, remote CI, or pushing/merging without explicit Board
-  approval.
+- Cloudflare Paid-plan features, custom domains/DNS, multi-region failover,
+  database migration of any pre-existing local `data/harbourline.db` into
+  production, other cloud providers, or unapproved release actions. The
+  original local-only rule was amended by the Board on 2026-12-25 for
+  Cloudflare Workers + D1 Free: push-to-main and auto-deploy are permitted
+  **only** after an independent verifier PASS through the approved CI/CD
+  pipeline (or explicit Board approval); secrets remain out of the repo.
 
 ## Requirements
 
@@ -440,10 +498,12 @@ Timesheets plus access to profile/leave/availability/payroll as role allows.
 ## Constraints
 
 - Stack: Next.js (App Router) + TypeScript (strict) + Tailwind CSS + SQLite
-  (`node:sqlite` built into Node 24 or better-sqlite3 if needed) with
-  server-side session auth and server actions/route handlers; Node 24/npm
-  only; self-contained local operation; no external services, keys or cloud
-  dependencies.
+  with server-side session auth and server actions/route handlers; Node 24/npm
+  local development/tests use `node:sqlite` with a local file; Cloudflare
+  deployment uses vinext (Next.js on Vite/Workers) with Cloudflare D1 bound as
+  `DB` and no local-filesystem persistence. Local mode remains self-contained
+  with no external services/keys; production Cloudflare resources and
+  credentials are provisioned/scoped outside the repo.
 - Test/gate commands (must exist by end of Phase 1, documented in `AGENTS.md`):
   `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`,
   `npm run gate`, `npm run test:e2e`, `npm run db:reset`.
@@ -454,5 +514,8 @@ Timesheets plus access to profile/leave/availability/payroll as role allows.
   already excluded by nested `.gitignore` files).
 - Plan/branch discipline: Zone 1 documents are canonical; Zone 2 runs on one
   explicit phase branch per phase with Acceptance → Implement → Independent
-  Verify and at most 3 fix rounds; no push/PR/merge without explicit Board
-  approval.
+  Verify and at most 3 fix rounds. Release actions remain gated by explicit
+  Board approval except the Board-approved Phase 7 auto-deploy path: after an
+  Independent Verifier PASS, the Factory Lead may push/merge the verified phase
+  branch and let the approved GitHub Actions workflow deploy to Cloudflare;
+  rollback and credential handling follow the deployment runbook.

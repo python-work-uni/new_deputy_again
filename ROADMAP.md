@@ -1,12 +1,16 @@
 # Project roadmap
 
-Canonical acceptance criteria live in [SPEC.md](SPEC.md) (`AC-1`–`AC-35`).
+Canonical acceptance criteria live in [SPEC.md](SPEC.md) (`AC-1`–`AC-39`).
 Phases are ordered so each has a demonstrable outcome and its own single phase
 branch (`factory/phase-N-<slug>`). Each phase is executed only after the
 previous phase reaches a verified `PASS`, with the per-phase Acceptance →
-Implement → Independent Verify chain and the max-3 fix-round cap. All execution
-is local-only; push, PR and merge require explicit Board approval. Within one
-autonomous Zone 2 batch at most **5 phases** run (this roadmap has exactly 5).
+Implement → Independent Verify chain and the max-3 fix-round cap. Phases 1–5
+are complete and were local-only; Phase 7 (Board-approved 2026-12-25) adds
+Cloudflare Workers + D1 hosting with push-to-main and auto-deploy after an
+independent verifier PASS via the approved CI/CD pipeline (other release
+actions still require explicit Board approval). RYA-51 added the Deputy
+employee UI/UX enhancement on `factory/phase-6-deputy-uiux` and merged as PR
+#2 (`ba9c801`) before Phase 7 started.
 
 ## Phase 1: Foundation, authentication, staff/HR and design shell
 
@@ -367,3 +371,99 @@ verified in earlier phases.
 - Manual: install PWA in Chromium/phone browser, load schedule/timesheets
   online, go offline and verify read-only caching + online-only writes; visual
   review of Team/Home on desktop and handset; confirm no secrets/untracked junk.
+
+## Phase 7: Cloudflare Workers + D1 hosting, clean production bootstrap and automated deployment
+
+**Status:** IN PROGRESS — Board hosting decisions answered 2026-12-25;
+planning docs updated, phase branch `factory/phase-7-cloudflare-hosting`
+created from `origin/main` (`ba9c801`) and Acceptance → Implement → Independent
+Verify sub-issues launched under RYA-52. Cloudflare account connection card is
+still pending; live provisioning/deploy happens after verifier PASS once
+access is available.
+
+**Branch:** `factory/phase-7-cloudflare-hosting` (from merged `origin/main`
+`ba9c801`)
+
+### Outcome
+
+The same harbourline app (all AC-1..AC-35 behaviour preserved) persists to
+Cloudflare D1 through an async portable data layer, builds/runs on Cloudflare
+Workers via vinext, starts with a clean production database and a private
+manager account (no demo seed/passwords), and deploys automatically through
+GitHub Actions (gate → D1 migrations → Worker build/deploy → smoke check) to
+the `digipark` Worker on Cloudflare Workers Free (`*.workers.dev`) after an
+independent verifier PASS, with a documented rollback/secret/bootstrap
+runbook.
+
+### Included work
+
+- Portable async SQL data layer: `SqlDatabase`-style interface + Node
+  `node:sqlite` local adapter preserving `DATABASE_PATH`/`db:reset`/existing
+  tests, and Cloudflare D1 adapter (`env.DB`) with `batch`-based atomic writes;
+  migrate all stores/session/auth/seed and route/page call sites to await it;
+  D1-compatible schema migration files; transaction/batch integrity for
+  existing multi-record operations.
+- vinext Cloudflare build/config (`vite.config.ts`,
+  `cloudflare.config.ts`, D1 binding `DB`, Worker name `digipark`, generated
+  types gitignored, no secrets), dual scripts (`build` for local Next.js plus
+  `build:worker`/local Worker preview) and Worker runtime wiring that excludes
+  `node:sqlite`/`node:fs` from the Worker path.
+- Production bootstrap + health: `db:reset`/demo seed stays local-only;
+  production applies migrations and creates exactly one private manager account
+  from secrets/env via idempotent one-time bootstrap (no `demo1234` in
+  production); unauthenticated `/api/health` verifies D1.
+- CI/CD: `.github/workflows/deploy.yml` on push to `main` and
+  `workflow_dispatch` running gate, D1 migrations, vinext build/deploy to
+  Workers Free using `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` secrets
+  (provided by Factory Lead after connection/token setup) and smoke-checking
+  `/api/health`/`/login`; deploy fails closed; rollback/redeploy instructions.
+- Docs/tests: README + AGENTS.md updated (local vs production modes, commands,
+  secrets, bootstrap, deploy/rollback runbook); Phase 7 acceptance contract +
+  automated tests (data-layer parity/atomicity, Worker build/local preview
+  smoke, bootstrap/health, workflow/config validation, full regression).
+
+### Acceptance criteria covered
+
+AC-36, AC-37, AC-38, AC-39; regression of AC-1..AC-35 on the local Next.js
+path and Worker smoke coverage of core routes/auth/PWA/API.
+
+### Dependencies and risks
+
+- Requires verified AC-1..AC-35 baseline at merged `main` `ba9c801`.
+- `node:sqlite` is a non-functional stub on Workers and `node:fs` is
+  per-request memory; no persistence path may rely on them under Workers.
+- Migrating synchronous stores/routes to async touches ~200 call sites and
+  every route/page; regressions are likely unless existing tests remain green
+  and new data-layer tests cover transaction/rollback semantics.
+- D1 has no interactive transactions; multi-record writes must use atomic
+  `batch` or equivalent and detect conflicts without partial writes.
+- Cloudflare account connection/API token is not yet available; local phase
+  work/build tests must not require Cloudflare credentials. Live provisioning
+  and deployment are blocked until the connection/secret is supplied by the
+  Board, and hostname is the Worker `digipark` under the account's
+  `*.workers.dev` subdomain (exact URL confirmed after connection).
+- Workers Free plan limits: D1 500 MB, 7-day backups, no paid observability;
+  production starts fresh (no local `data/harbourline.db` migration).
+
+### Exit criteria
+
+- All server persistence uses the async interface; local `db:reset`, `gate`
+  and `test:e2e` pass with AC-1..AC-35 intact; Worker build and local Worker
+  preview pass against local D1 without `node:sqlite` on the Worker path.
+- Production D1 migration + private manager bootstrap + `/api/health` work
+  without demo credentials; secrets never appear in repo/comments/logs.
+- GitHub Actions deploy workflow is valid, gated, secret-driven and documented
+  with rollback/bootstrap instructions.
+- Independent Verifier PASS on the phase HEAD; then Factory Lead provisions
+  Cloudflare D1/Workers (once connected), configures GitHub secrets, pushes,
+  watches the first live deploy and smoke-tests the workers.dev URL.
+
+### Validation
+
+- Automated: `npm run db:reset`; `npm run gate`; `npm run test:e2e`;
+  `npm run build:worker`; local Worker preview smoke (health, login, key APIs,
+  PWA assets, D1 persistence/restart); `git diff --check`; `git status --short`.
+- Manual/post-provisioning: apply D1 migrations, bootstrap private manager,
+  configure GitHub Actions secrets, verify push-to-main deploy, smoke-test
+  `/api/health` + `/login` + authenticated manager login on the live
+  `workers.dev` URL, confirm no demo accounts, record rollback command.

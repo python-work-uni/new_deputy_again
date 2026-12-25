@@ -2,6 +2,20 @@
 
 ## Current phase
 
+**Phase 7 — Cloudflare Workers + D1 hosting, clean production bootstrap and automated deployment**
+(started 2026-12-25 after Board hosting decisions; phase branch
+`factory/phase-7-cloudflare-hosting` from merged `origin/main` `ba9c801`
+including RYA-51 / PR #2). Acceptance → Implement → Independent Verify chain
+launched under RYA-52 as RYA-53/RYA-54/RYA-55 (see phase tasks below). Live
+Cloudflare provisioning/deploy waits on the pending Connect Cloudflare card;
+local phase work and Worker build/preview tests do not require Cloudflare
+credentials.
+
+**Phase 6 note (out-of-band enhancement):** RYA-51 "Implement Deputy employee
+mobile UI/UX findings" ran on `factory/phase-6-deputy-uiux` from verified
+Phase 5 `f78f9a8`, passed independent verification, and merged as PR #2
+(`ba9c801`). It did not change the Phase 1–5 roadmap phases or AC-1..AC-35.
+
 **Phase 5 — Team messaging, news feed, offline PWA, dashboard and accessibility polish**
 (completed 2026-12-25 after Phase 4 verified PASS; executed on phase branch
 `factory/phase-5-team-offline-polish` from Phase 4 branch HEAD on
@@ -65,12 +79,40 @@ Implementer); RYA-47 → RYA-48 → RYA-49 all done (PASS). Local-only; no push,
 merge or PR without explicit Board approval; assessment-only PR-readiness review
 follows the verified PASS on the final HEAD.
 
-Phase 5 is detailed below (P5-T1–P5-T5). This is the final phase of the
-roadmap (5 of 5 in this autonomous Zone 2 batch); after the independent verified
-`PASS`, the Factory Lead launched assessment-only PR-readiness and presents the
-result to the Board for explicit approval before any push, PR or merge. Tasks
-are marked complete from verified PASS evidence, never from an implementer
-report alone.
+**Phase 7 status:** IN PROGRESS — Board hosting decisions answered 2026-12-25
+(see "Cloudflare hosting decisions" below). Phase branch
+`factory/phase-7-cloudflare-hosting` created from `origin/main` `ba9c801`;
+planning docs amended for AC-36..AC-39; Acceptance Engineer → Implementer →
+Independent Verifier sub-issues created under RYA-52 with dependencies.
+Cloudflare Connect card `f5a01e3a-5d25-4aa0-9c1c-f2a0fc38a336` remains pending;
+live provisioning, GitHub secret setup and live deploy smoke are executed by
+the Factory Lead only after verifier PASS and connection/token availability.
+Tasks are marked complete from verified PASS evidence, never from an
+implementer report alone.
+
+Phase 5 is detailed below (P5-T1–P5-T5) and completed (5 of 5 in the original
+autonomous Zone 2 batch); after its independent verified `PASS`, the Factory
+Lead launched assessment-only PR-readiness, the Board accepted merge, and PR #1
+merged to `main` (`375bf30`). Phase 7 is the current phase and follows the
+merged PR #2 baseline `ba9c801`.
+
+## Cloudflare hosting decisions (Board answers, 2026-12-25)
+
+Board answers from Paperclip interaction `4f40ac53-84d4-407f-8617-7bfdd6578d99`
+on RYA-52 (recorded in `ANSWERS.md` Q-011):
+
+1. **Hosting approach:** Cloudflare **Workers + Cloudflare D1** (Next.js via
+   vinext).
+2. **Plan/billing:** **Workers Free only** — no monthly charge.
+3. **Hostname:** `digipark.workers.dev` — Worker named `digipark` on the free
+   `*.workers.dev` URL (exact account subdomain confirmed after connection).
+4. **Production data:** **Fresh production DB with a private manager account**
+   — no demo seed/`demo1234` accounts; no migration of existing local
+   `data/harbourline.db` requested.
+5. **Deployment authority:** **Push + auto-deploy after independent verifier
+   PASS** — also approves amending the local-only repo/SPEC policy to permit
+   the verified push/merge + GitHub Actions deploy path; other release actions
+   and secret handling keep their explicit gates.
 
 ## Approved Zone 1 decisions (Board answers, 2026-12-24)
 
@@ -106,6 +148,144 @@ and `Q-010` in `ANSWERS.md`):
   Desk (`#1f77bc`), Reception (`#108f6e`), Kitchen (`#ba4993`); manager
   `maya@kestrel.test` and eight seeded employee accounts, all password
   `demo1234` documented in `README.md`.
+
+## Phase 7 tasks (in progress)
+
+Phase 7 adds Cloudflare Workers + D1 hosting on top of the merged Phase 1–6
+baseline (`origin/main` `ba9c801`). Keep the local Next.js + `node:sqlite`
+development path and all AC-1..AC-35 behaviour/tests green; production
+Cloudflare path uses vinext + D1 (`DB` binding) and must not rely on
+`node:sqlite`/`node:fs` persistence. Board decisions: Workers + D1, Workers
+Free, Worker name `digipark` on `*.workers.dev`, fresh production DB with one
+private manager account (no demo seed), push + auto-deploy after independent
+verifier PASS. Never commit secrets/tokens/bootstrap passwords or D1 dump files.
+
+### P7-T1 Portable async SQL data layer, Node adapter and D1 migrations
+
+- **Scope:** introduce an async SQL interface (e.g. `SqlDatabase` with
+  `prepare(sql).bind(...args)`, `first<T>()`, `all<T>()`, `run()`, and atomic
+  `batch(statements)`) in `src/lib/db.ts` or a dedicated module. Implement:
+  - local Node adapter backed by `node:sqlite` preserving `DATABASE_PATH`,
+    `npm run db:reset`, deterministic demo seed and existing test/E2E behavior;
+  - Cloudflare D1 adapter backed by the Worker's bound `DB` (accessed without
+    statically breaking the local Next.js build/typecheck), with no
+    `node:sqlite`/`node:fs` imports on the Worker path;
+  - async conversion of every store/session/auth/seed/helper call site and
+    every route handler/page/action that consumes them; keep SQL
+    parameterised and preserve all validation, RBAC, error shapes and exact
+    AC-1..AC-35 semantics;
+  - D1-compatible migration SQL files for migrations `001`–`005` (and any
+    additive migration needed) plus the local migration runner; applying them
+    to a fresh D1 creates all tables, indexes, constraints and triggers;
+  - atomic multi-record writes on D1 via `batch` (no interactive
+    transactions): clock in/out, breaks, timesheet bulk/review, leave/offer/
+    swap approvals, shift publish/duplicate/assignment, pay-run finalise,
+    team message creation/reads, etc. must not leave partial writes on
+    validation or constraint failure; define and test conflict/rollback
+    behavior;
+  - keep local demo seed clearly separated from production bootstrap;
+    production runtime must never auto-seed demo accounts.
+- **Acceptance criteria:** AC-36; regression AC-1..AC-35 (esp. AC-2, AC-3,
+  AC-13, AC-19..AC-28, AC-33, AC-34).
+- **Automated validation:** `npm run db:reset`; `npm run gate`;
+  `npm run test:e2e`; data-layer parity/atomicity tests; `git diff --check`.
+- **Dependencies or blockers:** none beyond merged main; coordinate with
+  P7-T2 runtime wiring.
+
+### P7-T2 vinext Cloudflare Worker build, config and local preview
+
+- **Scope:** add vinext + Cloudflare build/deploy dependencies and configs on a
+  branch that also keeps Next.js local scripts working:
+  - `vite.config.ts` with `vinext()` and `@cloudflare/vite-plugin` (RSC
+    environment), `cloudflare.config.ts` (or equivalent) targeting Worker
+    name `digipark`, D1 binding `DB`, Workers Free-compatible settings, no
+    secrets; gitignore generated Cloudflare build/type directories;
+  - scripts pinned in the Phase 7 acceptance contract (e.g.
+    `npm run build:worker`, local Worker preview/dev command using local D1,
+    D1 migration apply local/remote helpers); `npm run build` / `next build`
+    remains the local Next.js build for `gate`;
+  - Worker runtime access to `env.DB` through `cloudflare:workers` (or
+    vinext-supported equivalent) with graceful local Node fallback; ensure
+    `node:sqlite`, `node:fs` and other Node-only platform APIs are not used on
+    the Worker request path; verify PWA static assets/public files work;
+  - local Worker preview against a fresh local D1 smoke-tests `/`, `/login`,
+    `/api/health`, login/session, a representative read/write API (persistence
+    across restart/request), `/manifest.webmanifest`, `/sw.js`.
+- **Acceptance criteria:** AC-37; regression AC-8, AC-34.
+- **Automated validation:** `npm run build:worker`; local Worker preview smoke
+  against local D1; `npm run gate`; `npm run test:e2e`; `git diff --check`.
+- **Dependencies or blockers:** P7-T1 data layer interface; Node 24/npm;
+  Cloudflare credentials not required for local build/preview.
+
+### P7-T3 Production bootstrap, secrets handling and health endpoint
+
+- **Scope:**
+  - production initialization flow: apply D1 migrations then run an idempotent
+    one-time bootstrap creating one manager account (Kestrel Pavilion
+    business/settings baseline as required for login) from
+    `BOOTSTRAP_MANAGER_EMAIL` + `BOOTSTRAP_MANAGER_PASSWORD` (or hashed
+    variant) and profile details via secrets/env; scrypt hash only; refuses
+    missing inputs or existing manager; never runs demo seed or creates
+    `demo1234` accounts;
+  - local/runtime guard ensures demo seed/`db:reset` cannot execute in the
+    production Worker path (or is documented/blocked by config/no binding);
+  - add unauthenticated `/api/health` returning `{ "status": "ok",
+    "database": "ok" }` after a D1 probe with `503` JSON on failure, no
+    sensitive data/stack traces;
+  - document secret rotation/bootstrap rerun/emergency lockout handling.
+- **Acceptance criteria:** AC-38, AC-33, AC-2, AC-3; regression AC-1/AC-4.
+- **Automated validation:** bootstrap/idempotency/refusal/health tests on
+  isolated DB/D1; `npm run gate`; `npm run test:e2e`; `git diff --check`.
+- **Dependencies or blockers:** P7-T1 migrations/data layer; P7-T2 Worker
+  binding access.
+
+### P7-T4 GitHub Actions CI/CD, deploy verification and runbook
+
+- **Scope:**
+  - add `.github/workflows/deploy.yml` (and any shared workflow steps) on
+    `push` to `main` + `workflow_dispatch`: install with `npm ci`, run
+    `npm run gate` (fail closed), apply remote D1 migrations
+    (`wrangler`/`@vinext/cloudflare` command as pinned), build Worker and
+    deploy `digipark` using GitHub Actions secrets
+    `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` (least-privilege token:
+    Workers Scripts:Edit, D1:Edit, Account Settings:Read; token never logged),
+    then smoke-check live `https://digipark.<account>.workers.dev` (health +
+    login/PWA) and fail on non-success; document how preview/rollback works;
+  - rollback runbook: revert to previous Worker deployment/version via
+    wrangler or redeploy previous main commit; D1 migration rollback policy
+    (forward-only migrations; restore instructions limited to Workers Free
+    recovery window);
+  - deployment runbook (`docs/CLOUDFLARE_DEPLOYMENT.md` or README section):
+    prerequisites/secrets, initial D1 creation/migration, bootstrap manager,
+    first deploy, subsequent auto-deploys after verifier PASS, rollback,
+    troubleshooting, free-plan limits and exact live URL confirmation after
+    account connection;
+  - no secrets committed; `.gitignore` excludes `.dev.vars`, `.env*`, build
+    output and local Worker state; tests validate workflow YAML, job order,
+    required commands/secrets references and absence of literal credentials.
+- **Acceptance criteria:** AC-39, AC-33, AC-34.
+- **Automated validation:** workflow/config validation tests; shell/YAML
+  syntax checks; `npm run gate`; `npm run test:e2e`; `git diff --check`.
+- **Dependencies or blockers:** P7-T2 build command; P7-T3 bootstrap/health;
+  live provisioning/execution waits on Cloudflare connection/API token and is
+  performed by Factory Lead post-verifier-PASS.
+
+### P7-T5 Docs, full regression and evidence
+
+- **Scope:** update `README.md` (local vs Cloudflare modes, new commands,
+  bootstrap/health, deployment/rollback overview, demo-vs-production data),
+  `AGENTS.md` (commands, policy/guards), `MAP.md` if layout changes; add
+  focused unit/integration/E2E coverage for AC-36..AC-39 and Worker preview
+  smoke; run full clean-state validation; verify no secrets/generated DBs/
+  `.pipeline`/taste/Cloudflare state tracked; record worker build/preview
+  evidence in `.pipeline/implement-phase-7.md` and leave live provisioning/
+  deploy to Factory Lead.
+- **Acceptance criteria:** AC-36, AC-37, AC-38, AC-39 + regression
+  AC-1..AC-35.
+- **Automated validation:** `npm run db:reset`; `npm run gate`;
+  `npm run test:e2e`; `npm run build:worker`; local Worker preview smoke;
+  `git diff --check`; `git status --short`.
+- **Dependencies or blockers:** P7-T1–P7-T4.
 
 ## Phase 5 tasks (completed — verified PASS at f78f9a8)
 

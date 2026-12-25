@@ -201,3 +201,29 @@ provided taste reference.
 **Consequences:** Seed/reset must reproduce this baseline idempotently; no
 public signup; README documents credentials; demo credentials are local test
 data, not production secrets.
+
+## Q-011: Cloudflare hosting and deployment decisions
+
+**Answer (Board, 2026-12-25, RYA-52 interaction
+`4f40ac53-84d4-407f-8617-7bfdd6578d99`):**
+
+- **Hosting approach:** Cloudflare **Workers + Cloudflare D1** (Next.js via
+  vinext).
+- **Plan/billing:** **Workers Free only** — no monthly charge.
+- **Hostname:** `digipark.workers.dev` (Worker named `digipark` on Cloudflare's
+  free `*.workers.dev`; exact URL uses the account's workers.dev subdomain and
+  is confirmed after the account connection).
+- **Production data:** **Fresh production DB with a private manager account**
+  — no demo seed/`demo1234` accounts; migrations + one-time private manager
+  bootstrap. No existing local `data/harbourline.db` migration was requested.
+- **Deployment authority:** **Push + auto-deploy after independent verifier
+  PASS**; this also approves amending the earlier local-only repo/SPEC policy
+  for that pipeline. Other releases/secrets handling still follow explicit
+  Board/security gates.
+
+**Consequences:** Phase 7 migrates the data layer to an async portable
+SQL/D1 interface, adds vinext Workers build/config, clean production bootstrap
+and `/api/health`, and a gated GitHub Actions deploy workflow with smoke check
+and rollback runbook. Live provisioning/deploy waits on the pending Connect
+Cloudflare card (or a scoped API token supplied via secure entry). Local
+development/tests remain on Node `node:sqlite`.
