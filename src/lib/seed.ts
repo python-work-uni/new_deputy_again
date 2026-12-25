@@ -169,8 +169,13 @@ const SEED_AREAS = [
   { id: 4, name: "Kitchen", colour: "#ba4993" },
 ] as const;
 
-/** Seed the single-business baseline if the database has not been seeded yet. Idempotent. */
+/** Seed the single-business baseline and Phase 5 team rows if not yet present. Idempotent. */
 export function seedDatabaseIfEmpty(db: DatabaseSync): void {
+  seedBaselineIfEmpty(db);
+  seedPhase5TeamIfEmpty(db);
+}
+
+function seedBaselineIfEmpty(db: DatabaseSync): void {
   const existing = db.prepare("SELECT COUNT(*) AS count FROM business").get() as { count: number } | undefined;
   if (existing && Number(existing.count) > 0) return;
 
@@ -229,6 +234,94 @@ export function seedDatabaseIfEmpty(db: DatabaseSync): void {
         person.sickLeaveDays,
       );
     }
+
+    db.exec("COMMIT");
+  } catch (error) {
+    db.exec("ROLLBACK");
+    throw error;
+  }
+}
+
+/** Deterministic Phase 5 team/news seed; runs once when the Phase 5 tables are empty. */
+function seedPhase5TeamIfEmpty(db: DatabaseSync): void {
+  const existing = db
+    .prepare(
+      `SELECT
+         (SELECT COUNT(*) FROM news_posts) +
+         (SELECT COUNT(*) FROM channels) +
+         (SELECT COUNT(*) FROM conversations) +
+         (SELECT COUNT(*) FROM messages) AS count`,
+    )
+    .get() as { count: number } | undefined;
+  if (existing && Number(existing.count) > 0) return;
+
+  const seedTs = "2026-12-24T00:00:00.000Z";
+  db.exec("BEGIN IMMEDIATE");
+  try {
+    db.prepare(
+      `INSERT INTO news_posts (id, title, body, author_id, created_at, updated_at)
+       VALUES (1, ?, ?, 1, ?, ?)`,
+    ).run(
+      "Welcome to the Kestrel Pavilion team hub",
+      "Share updates, announcements and team news here. Say hello in the Team channel.",
+      seedTs,
+      seedTs,
+    );
+
+    db.prepare(
+      `INSERT INTO channels (id, name, created_by, created_at, updated_at)
+       VALUES (1, 'Team', 1, ?, ?)`,
+    ).run(seedTs, seedTs);
+
+    db.prepare(
+      `INSERT INTO conversations (id, type, user_low_id, user_high_id, created_at, updated_at)
+       VALUES (1, 'direct', 1, 2, ?, ?)`,
+    ).run(seedTs, seedTs);
+
+    db.prepare(
+      `INSERT INTO conversation_participants (conversation_id, user_id) VALUES (1, 1), (1, 2)`,
+    ).run();
+
+    const insertMessage = db.prepare(
+      `INSERT INTO messages (id, channel_id, conversation_id, author_id, body, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    );
+    insertMessage.run(
+      1,
+      1,
+      null,
+      1,
+      "Welcome to the Team channel — share shift notes and updates here.",
+      "2026-12-24T00:00:01.000Z",
+      "2026-12-24T00:00:01.000Z",
+    );
+    insertMessage.run(
+      2,
+      1,
+      null,
+      2,
+      "Thanks Maya — ready for the weekend roster.",
+      "2026-12-24T00:00:02.000Z",
+      "2026-12-24T00:00:02.000Z",
+    );
+    insertMessage.run(
+      3,
+      null,
+      1,
+      2,
+      "Hi Maya, can you confirm my Friday shift?",
+      "2026-12-24T00:00:03.000Z",
+      "2026-12-24T00:00:03.000Z",
+    );
+    insertMessage.run(
+      4,
+      null,
+      1,
+      1,
+      "Confirmed — see you Friday at 9:00 am.",
+      "2026-12-24T00:00:04.000Z",
+      "2026-12-24T00:00:04.000Z",
+    );
 
     db.exec("COMMIT");
   } catch (error) {
