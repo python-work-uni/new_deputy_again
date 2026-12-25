@@ -2,6 +2,17 @@
 
 ## Current phase
 
+**Phase 8 — Employee Home clock card refinement (RYA-62)** — IN PROGRESS.
+Board answered all five clarification questions on 2026-12-26 via interaction
+`0acebcf9-3a81-402f-a59a-049ceebae820` (recorded in `ANSWERS.md` Q-012):
+role+time only keeping `Clock in`, auto-use earliest shift, unscheduled flow
+only when no shift with button revealing the form, remove all clock-notes UI
+from the employee card, scope employee Home mobile+desktop with manager Home
+unchanged. Planning docs updated; phase branch
+`factory/phase-8-home-clock-card` from `main` `c952be1`. Pending Acceptance
+(red tests/contract) → Implementer → Independent Verifier; after PASS, merge/
+push to `main` and deploy to Cloudflare production via GitHub Actions.
+
 **Phase 7 — Cloudflare Workers + D1 hosting, clean production bootstrap and automated deployment**
 (implementation verified PASS 2026-12-26 at `0d8b002`; phase branch
 `factory/phase-7-cloudflare-hosting` from merged `origin/main` `ba9c801`
@@ -99,8 +110,87 @@ green (run `51800729538`). See the Phase 7 completion record below.
 Phase 5 is detailed below (P5-T1–P5-T5) and completed (5 of 5 in the original
 autonomous Zone 2 batch); after its independent verified `PASS`, the Factory
 Lead launched assessment-only PR-readiness, the Board accepted merge, and PR #1
-merged to `main` (`375bf30`). Phase 7 is the current phase and follows the
-merged PR #2 baseline `ba9c801`.
+merged to `main` (`375bf30`). Phase 7 follows the merged PR #2 baseline
+`ba9c801` and is complete; Phase 8 is the current phase from `main` `c952be1`.
+
+## Employee Home clock card decisions (Board answers, 2026-12-26)
+
+Board answers from Paperclip interaction `0acebcf9-3a81-402f-a59a-049ceebae820`
+on RYA-62 (recorded in `ANSWERS.md` Q-012):
+
+1. **Scheduled-today display:** Role + time interval only
+   (`{areaName}, {start} – {end}`, e.g. `7D, 11:00 am – 7:00 pm`), keep the
+   existing `Clock in` button; no "Starting in…" line, chevron/ellipsis menu
+   or `Start shift` rename.
+2. **Multiple shifts today:** Auto-use the earliest-starting published shift.
+3. **Unscheduled flow:** Only when no shift is scheduled today; show
+   `No scheduled shifts` above `Start unscheduled shift`, and the button
+   reveals the Clock location/area form on tap.
+4. **Clock notes:** Remove all clock-notes UI (pre-clock-in field and
+   active-session field + `Save notes`); backend notes storage/API and
+   timesheet notes stay.
+5. **Scope:** Employee Home on mobile + desktop; manager Home unchanged.
+
+## Phase 8 tasks (in progress — RYA-62)
+
+Phase 8 refines the employee Home clock card (AC-40, AC-41) on top of the
+merged Phase 7 `main` baseline `c952be1`. Work on phase branch
+`factory/phase-8-home-clock-card`. Keep all AC-1..AC-39 behaviour/tests green;
+update existing E2E assertions that depended on the superseded employee clock
+UI without weakening API-level clock/notes coverage. Never change manager
+Home clock card behavior or remove backend clock-notes APIs. Acceptance
+Engineer adds the Phase 8 acceptance contract (pinned selectors/testids and
+exact test inventory) before implementation.
+
+### P8-T1 Employee Home scheduled and unscheduled clock modes
+
+- In employee Home only (mobile + desktop), remove the Scheduled shift /
+  Unscheduled shift mode radios/toggle and the `Today's shift` select.
+- When no active session and `scheduledShifts` has ≥1 entry, render the
+  earliest-starting shift (earliest `startTime`, tie-break lowest `id`) as a
+  single line `{areaName}, {formatTime12h(startTime)} – {formatTime12h(endTime)}`
+  (e.g. `7D, 11:00 am – 7:00 pm`) plus the existing `Clock in` button; hide
+  `Start unscheduled shift`; no countdown/chevron/menu/`Start shift`.
+- Clicking `Clock in` auto-clocks into that earliest shift (no shift picker,
+  no notes payload).
+- When no active session and no published assigned shift today, render
+  `No scheduled shifts` above an enabled `Start unscheduled shift` button with
+  no Clock location/Clock area selects and no `Clock in` button visible until
+  the button is tapped; tapping reveals the Clock location/Clock area selects
+  and `Clock in` form; clocking in requires both selects and sends no notes.
+- Preserve loading/error/offline `role="alert"` states, mobile ≥40px touch
+  targets and no horizontal overflow at 390px/1280px.
+
+### P8-T2 Remove employee clock-notes UI; preserve active and manager cards
+
+- Remove the pre-clock-in `Clock notes` textarea, the active-session
+  `Clock notes` textarea and the `Save notes` button from the employee Home
+  clock card; clock-in/clock-out requests from the employee UI send no notes.
+- Keep active-session elapsed/status/breaks/`Clock out` controls, break
+  start/end, and backend `PATCH /api/clock/notes`, clock-in/out notes handling
+  and timesheet notes unchanged.
+- Keep the existing manager Home clock card unchanged (mode radios,
+  `Today's shift` select, `Start unscheduled shift`, clock-notes fields,
+  `Save notes`), e.g. via an employee-only variant/prop or separate component.
+
+### P8-T3 Acceptance tests, verification, release
+
+- Acceptance Engineer: add the Phase 8 acceptance contract + red E2E tests
+  (new spec plus targeted updates to existing `e2e/15-clock.spec.ts`,
+  `18-phase3-rbac.spec.ts`, `27-offline.spec.ts`, `28-accessibility.spec.ts`,
+  `29-deputy-ui-ux.spec.ts` where they asserted the superseded employee UI),
+  commit `test(acceptance): red tests for phase 8 home clock card` on the
+  phase branch.
+- Implementer: implement P8-T1/P8-T2 to green on the same phase branch, run
+  `npm run db:reset`, `npm run gate`, `npm run test:e2e`, `git diff --check`,
+  and commit locally (no push/deploy).
+- Independent Verifier: grade the exact committed phase HEAD read-only against
+  AC-40/AC-41/regression, write `.pipeline/verify-<short-sha>.md`, post the
+  verdict on its own issue and mark it `done`.
+- Factory Lead: on PASS, update completion docs from verified evidence, merge
+  and push the verified HEAD to `main`, watch the GitHub Actions deploy run
+  (gate → migrations → Worker build/deploy → smoke), and verify the live
+  `https://digipark.digipark.workers.dev` smoke check.
 
 ## Cloudflare hosting decisions (Board answers, 2026-12-25)
 

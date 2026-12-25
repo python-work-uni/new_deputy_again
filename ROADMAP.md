@@ -1,6 +1,6 @@
 # Project roadmap
 
-Canonical acceptance criteria live in [SPEC.md](SPEC.md) (`AC-1`–`AC-39`).
+Canonical acceptance criteria live in [SPEC.md](SPEC.md) (`AC-1`–`AC-41`).
 Phases are ordered so each has a demonstrable outcome and its own single phase
 branch (`factory/phase-N-<slug>`). Each phase is executed only after the
 previous phase reaches a verified `PASS`, with the per-phase Acceptance →
@@ -462,3 +462,85 @@ path and Worker smoke coverage of core routes/auth/PWA/API.
   configure GitHub Actions secrets, verify push-to-main deploy, smoke-test
   `/api/health` + `/login` + authenticated manager login on the live
   `workers.dev` URL, confirm no demo accounts, record rollback command.
+
+## Phase 8: Employee Home clock card refinement (RYA-62)
+
+**Status:** IN PROGRESS — Board clarification answers received 2026-12-26 via
+Paperclip interaction `0acebcf9-3a81-402f-a59a-049ceebae820` (recorded in
+`ANSWERS.md` Q-012). Planning docs updated; Acceptance → Implement →
+Independent Verify pipeline pending.
+
+**Branch:** `factory/phase-8-home-clock-card` (from `main` `c952be1`)
+
+### Outcome
+
+The employee Home tab clock card is simplified on both mobile and desktop:
+with a published shift scheduled today it shows only the earliest-starting
+shift's assigned role/position and time interval (`{areaName}, {start} – {end}`)
+plus the existing `Clock in` button and clocks into that shift automatically;
+with no scheduled shift today it shows `No scheduled shifts` above the existing
+`Start unscheduled shift` button, which reveals the Clock location/area form on
+tap. The scheduled/unscheduled toggle, the `Today's shift` dropdown and all
+clock-notes UI are removed from the employee clock card, while manager Home
+keeps its existing clock card and backend clock-notes storage/APIs remain
+intact. After independent verification PASS the change is merged/pushed to
+`main` and deployed to Cloudflare production through the approved GitHub
+Actions pipeline.
+
+### Included work
+
+- Employee-only clock card variant/wiring in `src/app/(app)/home/page.tsx` and
+  `src/components/ClockCard.tsx` (or equivalent) so manager Home stays
+  unchanged.
+- Scheduled-today UI: earliest-starting published assigned shift rendered as
+  `{areaName}, {start} – {end}` using `formatTime12h`, `Clock in` auto-uses
+  that shift, no mode radios/toggle, no `Today's shift` select, no
+  `Start unscheduled shift` CTA, no countdown/chevron/menu/`Start shift`
+  rename.
+- Unscheduled flow: `No scheduled shifts` above `Start unscheduled shift`;
+  location/area selects and `Clock in` hidden until the CTA is activated;
+  activated form requires both selects and clocks in unscheduled with no
+  notes payload.
+- Remove pre-clock-in and active-session clock-notes UI (`Clock notes` fields
+  and `Save notes`) from the employee card while keeping active elapsed/break/
+  `Clock out` controls and all backend notes APIs/timesheet notes unchanged.
+- Styling for both breakpoints with accessible labels, ≥40px mobile touch
+  targets, no horizontal overflow; keep offline `role="alert"` no-queue write
+  behavior.
+- Tests/docs: Phase 8 acceptance contract, updated existing E2E specs that
+  asserted the superseded employee UI, new Phase 8 E2E coverage for mobile +
+  desktop + manager preservation + multiple-shift earliest selection +
+  unscheduled reveal + note-free active session; planning/answer docs.
+
+### Acceptance criteria covered
+
+AC-40, AC-41; regression of AC-1..AC-39 (existing API-level clock/notes tests
+retained).
+
+### Dependencies and risks
+
+- `ClockCard` is shared by employee and manager Home; the change must be
+  scoped to employee Home only so manager Home remains unchanged.
+- Existing E2E tests `e2e/15-clock.spec.ts`, `18-phase3-rbac.spec.ts`,
+  `27-offline.spec.ts`, `28-accessibility.spec.ts` and
+  `29-deputy-ui-ux.spec.ts` include assertions on the superseded employee
+  clock UI and must be updated to the AC-40 contract without weakening
+  API-level coverage.
+- Release is gated on Independent Verifier PASS through the approved
+  push-to-`main` → GitHub Actions gate/migrate/build/deploy/smoke pipeline.
+
+### Exit criteria
+
+- Employee Home mobile and desktop satisfy AC-40/AC-41; manager Home clock
+  card unchanged; backend notes API/tests unchanged; `npm run gate` and
+  `npm run test:e2e` pass; Independent Verifier PASS at the phase HEAD.
+- Merge/push the verified phase HEAD to `main`; GitHub Actions deploy run
+  succeeds; live production `/api/health` and `/login` smoke checks pass.
+
+### Validation
+
+- Automated: `npm run db:reset`; `npm run gate`; `npm run test:e2e`; targeted
+  Phase 8 Playwright spec; `git diff --check`; `git status --short`.
+- Release: GitHub Actions run on `main` (gate → remote D1 migrations → Worker
+  build/deploy `digipark` → `smoke:live`) green, plus live smoke check against
+  `https://digipark.digipark.workers.dev`.

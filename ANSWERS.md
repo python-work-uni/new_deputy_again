@@ -227,3 +227,31 @@ and `/api/health`, and a gated GitHub Actions deploy workflow with smoke check
 and rollback runbook. Live provisioning/deploy waits on the pending Connect
 Cloudflare card (or a scoped API token supplied via secure entry). Local
 development/tests remain on Node `node:sqlite`.
+
+## Q-012: Employee Home clock card refinement (RYA-62)
+
+**Answer (Board, 2026-12-26, RYA-62 interaction
+`0acebcf9-3a81-402f-a59a-049ceebae820`):**
+
+- **Scheduled-today display:** Show **role/position + time interval only**
+  (e.g. `7D, 11:00 am – 7:00 pm`), keeping the existing `Clock in` button;
+  do not add the reference image's "Starting in…" line, chevron/ellipsis
+  menu, or green `Start shift` button.
+- **Multiple shifts today:** Automatically use the **earliest-starting**
+  published shift scheduled today.
+- **Unscheduled flow:** Show `Start unscheduled shift` **only when no shift is
+  scheduled today** (above it: `No scheduled shifts`); activating the button
+  reveals the Clock location/area form on tap.
+- **Clock notes:** Remove **all clock-notes UI** from the employee Home clock
+  card — both the pre-clock-in `Clock notes` field and the active-session
+  `Clock notes` + `Save notes` controls. Backend notes storage/API and
+  timesheet notes remain.
+- **Scope:** Apply to **employee Home on both mobile and desktop**; leave
+  manager Home unchanged.
+
+**Rationale:** Direct Board answers to the five RYA-62 clarification questions.
+
+**Consequences:** Implement AC-40/AC-41 on `factory/phase-8-home-clock-card`;
+update E2E tests that asserted the superseded employee clock UI while keeping
+API-level clock/notes coverage; after Independent Verifier PASS, merge/push to
+`main` and deploy to Cloudflare production as the Board requested.

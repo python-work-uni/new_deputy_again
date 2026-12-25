@@ -23,7 +23,10 @@ Board-approved 2026-12-25): the same app builds and runs on Cloudflare Workers
 (Next.js via vinext) with Cloudflare D1 persistence, a clean production
 bootstrap with no demo accounts, and automated GitHub Actions deployment to
 the `digipark` Worker on `*.workers.dev` after independent verification PASS.
-This file is canonical for `ROADMAP.md` and `TASKS.md`.
+A subsequent UI refinement (AC-40–AC-41, RYA-62, Board-clarified 2026-12-26)
+simplifies the employee Home clock card on mobile and desktop while leaving
+manager Home unchanged. This file is canonical for `ROADMAP.md` and
+`TASKS.md`.
 
 ## Acceptance criteria
 
@@ -326,6 +329,47 @@ This file is canonical for `ROADMAP.md` and `TASKS.md`.
     or commit), and automated tests validate the workflow/config/scripts and
     the local Worker smoke path while live deploy smoke verification is
     executed by the Factory Lead after Cloudflare provisioning.
+40. **AC-40:** Employee Home clock card modes (scheduled, unscheduled and
+    note-free), mobile and desktop:
+    - The employee Home clock card removes the Scheduled shift / Unscheduled
+      shift mode toggle, the `Today's shift` select, and all clock-notes UI:
+      the pre-clock-in `Clock notes` field, the active-session `Clock notes`
+      field and the `Save notes` button. Backend clock-notes storage and APIs
+      (`PATCH /api/clock/notes`, optional notes on `POST /api/clock-in` and
+      `POST /api/clock-out`, and timesheet entry notes) remain unchanged.
+    - When an employee has no active clock session and at least one published
+      assigned shift today (the `scheduledShifts` returned by `GET /api/clock`),
+      the card displays only the earliest-starting shift (earliest `startTime`,
+      tie-break lowest `id`) as a single line `{areaName}, {start} – {end}`
+      using the existing 12-hour `formatTime12h` format (for example
+      `7D, 11:00 am – 7:00 pm`) together with the existing `Clock in` button.
+      It shows no `Start unscheduled shift` action, no "Starting in…"
+      countdown, no chevron or ellipsis menu, and does not rename the button
+      to `Start shift`. Clicking `Clock in` automatically clocks into that
+      earliest shift without a notes payload.
+    - When an employee has no active clock session and no published assigned
+      shift today, the card displays the text `No scheduled shifts` above an
+      enabled `Start unscheduled shift` button, with no Clock location/Clock
+      area selects and no `Clock in` button visible until the button is
+      activated. Activating `Start unscheduled shift` reveals a form with the
+      `Clock location` and `Clock area` selects and the `Clock in` button;
+      clocking in requires both selections and sends no notes payload.
+    - In both modes and at both mobile (≤767px) and desktop (1280px) employee
+      Home keeps accessible labels/names, ≥40px mobile touch targets for
+      primary controls, no horizontal overflow, active-session elapsed, break
+      and `Clock out` controls, and offline/network errors shown as a visible
+      `role="alert"` with no queued write.
+41. **AC-41:** Scope and regression for the employee Home clock-card change:
+    the simplified note-free clock card (AC-40) applies to employee Home on
+    both mobile and desktop viewports. Manager Home keeps the existing clock
+    card unchanged (Scheduled/Unscheduled mode radios, `Today's shift` select,
+    pre-clock-in and active-session `Clock notes` fields with `Save notes`,
+    and the existing `Start unscheduled shift` behavior). Existing API-level
+    clock/timesheet behavior, clock-notes storage/API, RBAC, validation,
+    offline write protection and all prior AC-1..AC-39 behaviour remain
+    intact; existing E2E assertions that depended on the superseded employee
+    toggle/dropdown/notes UI are updated to the AC-40 contract without
+    weakening API coverage, and `npm run gate` plus `npm run test:e2e` pass.
 
 ## In scope
 
