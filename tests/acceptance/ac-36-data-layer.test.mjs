@@ -87,7 +87,7 @@ test("AC-36: async SQL interface module exports SqlDatabase contract and D1/Node
     await assert.rejects(
       node.batch([
         node.prepare("INSERT INTO items (name) VALUES (?)").bind("gamma"),
-        node.prepare("INSERT INTO items (name) VALUES (?)").bind("alpha"),
+        node.prepare("INSERT INTO items (name) VALUES (?)").bind("beta"),
       ]),
       /UNIQUE|constraint/i,
       "batch must reject when a statement violates a constraint",
