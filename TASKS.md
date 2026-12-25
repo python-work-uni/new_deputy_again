@@ -3,13 +3,13 @@
 ## Current phase
 
 **Phase 7 — Cloudflare Workers + D1 hosting, clean production bootstrap and automated deployment**
-(started 2026-12-25 after Board hosting decisions; phase branch
+(implementation verified PASS 2026-12-26 at `0d8b002`; phase branch
 `factory/phase-7-cloudflare-hosting` from merged `origin/main` `ba9c801`
 including RYA-51 / PR #2). Acceptance → Implement → Independent Verify chain
-launched under RYA-52 as RYA-53/RYA-54/RYA-55 (see phase tasks below). Live
-Cloudflare provisioning/deploy waits on the pending Connect Cloudflare card;
-local phase work and Worker build/preview tests do not require Cloudflare
-credentials.
+completed under RYA-52 (RYA-53/56 → RYA-54/57 → RYA-55/58; PASS round 2).
+Live Cloudflare provisioning, GitHub Actions secrets, push/auto-deploy and
+live smoke remain Factory Lead post-verifier release steps pending
+PR-readiness/Board release gate and account access; not yet performed.
 
 **Phase 6 note (out-of-band enhancement):** RYA-51 "Implement Deputy employee
 mobile UI/UX findings" ran on `factory/phase-6-deputy-uiux` from verified
@@ -79,16 +79,20 @@ Implementer); RYA-47 → RYA-48 → RYA-49 all done (PASS). Local-only; no push,
 merge or PR without explicit Board approval; assessment-only PR-readiness review
 follows the verified PASS on the final HEAD.
 
-**Phase 7 status:** IN PROGRESS — Board hosting decisions answered 2026-12-25
-(see "Cloudflare hosting decisions" below). Phase branch
-`factory/phase-7-cloudflare-hosting` created from `origin/main` `ba9c801`;
-planning docs amended for AC-36..AC-39; Acceptance Engineer → Implementer →
-Independent Verifier sub-issues created under RYA-52 with dependencies.
-Cloudflare Connect card `f5a01e3a-5d25-4aa0-9c1c-f2a0fc38a336` remains pending;
-live provisioning, GitHub secret setup and live deploy smoke are executed by
-the Factory Lead only after verifier PASS and connection/token availability.
-Tasks are marked complete from verified PASS evidence, never from an
-implementer report alone.
+**Phase 7 status:** VERIFIED PASS — round-2 Independent Verifier PASS at
+`0d8b0020f3cdab2bebe52462ec8d1acc3ab2418a` on
+`factory/phase-7-cloudflare-hosting` (`.pipeline/verify-0d8b002.md`; 0 gaps,
+0 open findings, AC-36..AC-39 + regression AC-1..AC-35 met). Execution chain:
+RYA-53 acceptance red tests/contract (`5141e0d`) → RYA-54 implementation
+(`f751292`) with RYA-56 AC-36 fixture correction (`d61fdd8`) → RYA-55 round-1
+Independent Verify FAIL at `d61fdd8` (`.pipeline/verify-d61fdd8.md`, 2 gaps) →
+RYA-57 fix round 1 (`137a451`, `0d8b002`) → RYA-58 round-2 PASS. 1 verify ⇄
+fix round used of the 3-round cap. Tasks P7-T1–P7-T5 are complete from this
+verified evidence. Cloudflare hosting decisions (2026-12-25) are recorded
+below; live provisioning, GitHub Actions secrets, verified push/auto-deploy
+and live smoke remain Factory Lead post-verifier release steps pending
+PR-readiness/Board release gate and account access, and have not been
+performed yet.
 
 Phase 5 is detailed below (P5-T1–P5-T5) and completed (5 of 5 in the original
 autonomous Zone 2 batch); after its independent verified `PASS`, the Factory
@@ -149,7 +153,7 @@ and `Q-010` in `ANSWERS.md`):
   `maya@kestrel.test` and eight seeded employee accounts, all password
   `demo1234` documented in `README.md`.
 
-## Phase 7 tasks (in progress)
+## Phase 7 tasks (completed — verified PASS at 0d8b002)
 
 Phase 7 adds Cloudflare Workers + D1 hosting on top of the merged Phase 1–6
 baseline (`origin/main` `ba9c801`). Keep the local Next.js + `node:sqlite`
@@ -3804,3 +3808,48 @@ of brittle automated assertions:
   create race could surface a generic 500 rather than 409; service-worker
   cacheable responses arriving before the user-set hook are held in memory and
   flushed when it arrives (no mutation queue exists).
+
+### Phase 7 — Cloudflare Workers + D1 hosting, clean production bootstrap and automated deployment (VERIFIED PASS)
+
+- **Verified commit:** `0d8b0020f3cdab2bebe52462ec8d1acc3ab2418a` on
+  `factory/phase-7-cloudflare-hosting` (planning `9e60778`, acceptance
+  `5141e0d`, implementation `f751292`, AC-36 fixture correction `d61fdd8`,
+  fix round 1 `137a451` → `0d8b002`).
+- **Independent Verifier evidence:** `.pipeline/verify-0d8b002.md` (round 2) —
+  Verdict `PASS`, 0 blocking gaps, 0 open findings, 5 advisories. Round 1 at
+  `d61fdd8` was `FAIL` with 2 gaps (`.pipeline/verify-d61fdd8.md`): deploy
+  preflight rejected the app as ISR without a cache adapter (blocking,
+  AC-37/AC-39) and remote D1 `batch` was sequential/non-atomic (material,
+  AC-36). Both were fixed in `137a451`/`0d8b002` and independently confirmed
+  resolved with fresh probes. Commands passed: `npm run db:reset`,
+  `npm run gate` (60/60 Node tests, 60-test suite incl. 21 Phase 7 tests,
+  lint/typecheck/Next build), `npm run test:e2e` (126/126 Chromium incl.
+  `e2e/30-phase7-health.spec.ts`), `npm run build:worker`, `npm run
+  test:worker` (5/5 incl. local Worker preview + D1 restart persistence),
+  credential-free `npx @vinext/cloudflare deploy --skip-build --dry-run`
+  (`ISR: none`, exit 0), `git diff --check`.
+- **ACs verified:** AC-36, AC-37, AC-38, AC-39 + regression AC-1..AC-35.
+- **Tasks complete:** P7-T1, P7-T2, P7-T3, P7-T4, P7-T5 (verified through
+  RYA-53/56 → RYA-54/57 → RYA-55/58; round-2 PASS).
+- **Verify ⇄ fix rounds used:** 1 of max 3 (round 1 failed; round 2 passed).
+- **Non-blocking advisories carried forward:** `js-yaml` is present
+  transitively but not declared directly in `package.json` devDependencies;
+  migration-application logic duplicated between `scripts/d1-migrate.ts` and
+  `src/lib/schema.ts`; `worker.config.json` copy-order race in `vite.config.ts`
+  (deploy/preview use `.cloudflare/output/v1`, unaffected); single-query remote
+  D1 paths rely on HTTP/envelope success checks while batch checks per-entry
+  `success:false`; `vite.config.ts` strips `node:fs` imports post-build rather
+  than failing on unexpected Node-only imports.
+- **Post-verifier release steps (not yet performed):** PR-readiness
+  assessment on the final docs HEAD, then Factory Lead live Cloudflare
+  provisioning (Workers Free, fresh D1 `harbourline`, binding `DB`, Worker
+  `digipark` → exact `https://digipark.<account-subdomain>.workers.dev`),
+  GitHub Actions secrets `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` +
+  variable `CLOUDFLARE_WORKERS_SUBDOMAIN`, remote `db:migrate:remote` and
+  one-time private manager bootstrap (no demo seed/`demo1234`), verified
+  push/auto-deploy, live `smoke:live`, rollback/rotation check, live URL
+  confirmation and manual handset/desktop smoke. Board deploy authority
+  (2026-12-25, `ANSWERS.md` Q-011): push + auto-deploy after independent
+  verifier PASS via GitHub Actions; other release actions keep explicit gates.
+  No push, PR, merge, deploy, remote migration/bootstrap or Cloudflare
+  provisioning occurred during Phase 7 implementation/verification.

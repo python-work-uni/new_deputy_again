@@ -374,12 +374,7 @@ verified in earlier phases.
 
 ## Phase 7: Cloudflare Workers + D1 hosting, clean production bootstrap and automated deployment
 
-**Status:** IN PROGRESS — Board hosting decisions answered 2026-12-25;
-planning docs updated, phase branch `factory/phase-7-cloudflare-hosting`
-created from `origin/main` (`ba9c801`) and Acceptance → Implement → Independent
-Verify sub-issues launched under RYA-52. Cloudflare account connection card is
-still pending; live provisioning/deploy happens after verifier PASS once
-access is available.
+**Status:** COMPLETE (implementation independently verified) — Independent Verifier round-2 PASS at `0d8b002` on `factory/phase-7-cloudflare-hosting` (`.pipeline/verify-0d8b002.md`; AC-36..AC-39 + regression AC-1..AC-35 met; 0 gaps; 1 verify ⇄ fix round used of 3). Board hosting decisions answered 2026-12-25; planning docs updated, phase branch created from merged `origin/main` (`ba9c801`). Round-1 findings at `d61fdd8` (deploy ISR preflight false positive; non-atomic remote D1 `batch`) were fixed at `137a451`/`0d8b002` and confirmed resolved. Live Cloudflare provisioning, GitHub Actions secrets, push/auto-deploy and live smoke remain Factory Lead post-verifier release steps pending PR-readiness/Board release gate and account access; not yet performed.
 
 **Branch:** `factory/phase-7-cloudflare-hosting` (from merged `origin/main`
 `ba9c801`)
