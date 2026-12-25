@@ -465,10 +465,14 @@ path and Worker smoke coverage of core routes/auth/PWA/API.
 
 ## Phase 8: Employee Home clock card refinement (RYA-62)
 
-**Status:** IN PROGRESS — Board clarification answers received 2026-12-26 via
-Paperclip interaction `0acebcf9-3a81-402f-a59a-049ceebae820` (recorded in
-`ANSWERS.md` Q-012). Planning docs updated; Acceptance → Implement →
-Independent Verify pipeline pending.
+**Status:** COMPLETE (implementation independently verified) — Independent
+Verifier PASS at `8a99565` (`.pipeline/verify-8a99565.md`; AC-40, AC-41 +
+regression AC-1..AC-39 met; 0 open findings; 0 verify ⇄ fix rounds used of 3).
+Board clarification answers received 2026-12-26 via Paperclip interaction
+`0acebcf9-3a81-402f-a59a-049ceebae820` (recorded in `ANSWERS.md` Q-012).
+Planning `bd4d9c4`, acceptance `e1c6a91`, implementation `8a99565`; RYA-63 →
+RYA-64 → RYA-65 done. Merge/push to `main` and Cloudflare production deploy
+pending completion record.
 
 **Branch:** `factory/phase-8-home-clock-card` (from `main` `c952be1`)
 

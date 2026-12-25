@@ -2,16 +2,17 @@
 
 ## Current phase
 
-**Phase 8 — Employee Home clock card refinement (RYA-62)** — IN PROGRESS.
+**Phase 8 — Employee Home clock card refinement (RYA-62)** — implementation
+verified PASS at `8a99565`; awaiting merge/push + production deploy.
 Board answered all five clarification questions on 2026-12-26 via interaction
 `0acebcf9-3a81-402f-a59a-049ceebae820` (recorded in `ANSWERS.md` Q-012):
 role+time only keeping `Clock in`, auto-use earliest shift, unscheduled flow
 only when no shift with button revealing the form, remove all clock-notes UI
 from the employee card, scope employee Home mobile+desktop with manager Home
-unchanged. Planning docs updated; phase branch
-`factory/phase-8-home-clock-card` from `main` `c952be1`. Pending Acceptance
-(red tests/contract) → Implementer → Independent Verifier; after PASS, merge/
-push to `main` and deploy to Cloudflare production via GitHub Actions.
+unchanged. Planning `bd4d9c4`, acceptance `e1c6a91`, implementation `8a99565`;
+RYA-65 Independent Verifier PASS (`.pipeline/verify-8a99565.md`, 0 open
+findings). Merging/pushing `main` for Cloudflare production deploy via GitHub
+Actions.
 
 **Phase 7 — Cloudflare Workers + D1 hosting, clean production bootstrap and automated deployment**
 (implementation verified PASS 2026-12-26 at `0d8b002`; phase branch
@@ -131,7 +132,7 @@ on RYA-62 (recorded in `ANSWERS.md` Q-012):
    timesheet notes stay.
 5. **Scope:** Employee Home on mobile + desktop; manager Home unchanged.
 
-## Phase 8 tasks (in progress — RYA-62)
+## Phase 8 tasks (completed — verified PASS at 8a99565)
 
 Phase 8 refines the employee Home clock card (AC-40, AC-41) on top of the
 merged Phase 7 `main` baseline `c952be1`. Work on phase branch
@@ -4149,3 +4150,34 @@ of brittle automated assertions:
   - Board deploy authority (2026-12-25, `ANSWERS.md` Q-011): push + auto-deploy
     after independent verifier PASS via GitHub Actions; other release actions
     keep explicit gates. No secrets were recorded in comments or repo files.
+
+### Phase 8 — Employee Home clock card refinement (VERIFIED PASS)
+
+- **Verified commit:** `8a99565598c918c7d4a9a28a33994ce8406e6687` on
+  `factory/phase-8-home-clock-card` (planning `bd4d9c4`, acceptance `e1c6a91`,
+  implementation `8a99565`).
+- **Independent Verifier evidence:** `.pipeline/verify-8a99565.md` (round 1) —
+  Verdict `PASS`, 0 blocking gaps, 0 open findings, 3 advisories. Commands
+  passed: `npm run db:reset`, `npm run gate` (lint/typecheck, 60/60 Node tests,
+  Next build), `npm run test:e2e` (133/133 Chromium incl. all 6 new Phase 8
+  AC-40/AC-41 tests and updated specs), targeted Phase 8 Playwright run
+  (23/23), `git diff --check`, hygiene/skip-only scans.
+- **ACs verified:** AC-40, AC-41 + regression AC-1..AC-39.
+- **Tasks complete:** P8-T1, P8-T2, P8-T3 (verified through RYA-63 → RYA-64 →
+  RYA-65).
+- **Verify ⇄ fix rounds used:** 0 of max 3 (round 1 passed).
+- **Non-blocking advisories carried forward:** employee mobile heading remains
+  hidden by pre-existing Phase 6 CSS rule (accessible names retained); manual
+  subjective visual review and real-handset screen-reader checks remain manual;
+  pre-existing `next build` Turbopack dynamic-filesystem tracing warnings in
+  `src/lib/schema.ts` unchanged.
+- **Board decisions applied (`ANSWERS.md` Q-012):** scheduled-today shows only
+  role/position + time interval with existing `Clock in`; multiple shifts use
+  earliest-starting published shift; `No scheduled shifts` above
+  `Start unscheduled shift`, form revealed on tap only when no shift today;
+  all clock-notes UI removed from employee card with backend notes APIs and
+  manager legacy card unchanged; scope employee Home mobile + desktop.
+- **Release:** merging/pushing verified HEAD to `main` and watching the GitHub
+  Actions gate → migrate → build/deploy `digipark` → `smoke:live` pipeline per
+  the Board's RYA-62 push/deploy direction; live deployment evidence to be
+  recorded after the run completes.
