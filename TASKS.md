@@ -318,6 +318,490 @@ fail cleanly with an online-only message. Do not push, open a PR or merge.
 - **Rollback:** revert specific task commits; final Phase 5 rollback is
   reverting all `factory/phase-5-team-offline-polish` commits locally.
 
+## Phase 5 acceptance contract (adopted at /acceptance, 2026-12-25)
+
+These are the exact test-harness interfaces addressed by the Phase 5 red
+acceptance tests in `tests/acceptance/ac-29-to-32-schema.test.mjs`,
+`tests/acceptance/ac-29-to-32-domain.test.mjs` and `e2e/24`–`e2e/28` (plus
+shared `e2e/support/phase5.ts`). They derive from `SPEC.md` AC-29..AC-32 and
+AC-35 (plus AC-3/AC-18/AC-33 and Phase 1–4 regression) and P5-T1..P5-T5; the
+Implementer must wire the app to them without changing product scope. Dates
+are local `Australia/Sydney` calendar dates `YYYY-MM-DD`; timestamps stored
+and returned as UTC ISO-8601 strings (`...Z`); money is integer AUD cents and
+durations integer minutes. All API errors use the Phase 1 consistent
+`{ "error": string }` JSON shape with `400/401/403/404/409` and never leak
+stacks/hashes/tokens/passwords. Unknown keys in mutation bodies are rejected
+`400`; malformed JSON `400`; malformed path ids `400`; unknown numeric ids
+`404`. Phase 1–4 schema, seed, pages, APIs, testids and acceptance contracts
+remain intact; changes are additive.
+
+### Schema (migration `005_phase5_team`)
+
+`npm run db:reset` on a fresh DB or an existing Phase 4 DB must apply
+`005_phase5_team` additively (row in `migrations`) without changing existing
+Phase 1–4 tables/seed/counts (`business` 1, `locations` 2, `areas` 4, `users`
+9, `employee_profiles` 9, `payroll_settings` 1, `public_holidays` 11,
+`tax_brackets` 5). Opening a Phase 4 DB via `getDb()`/`db:reset` must upgrade
+and seed Phase 5 rows idempotently (no duplicate users or seeded rows on
+repeat open/reset). New tables/columns/constraints/indexes (extra columns/
+indexes allowed; required elements pinned):
+
+- `news_posts`: `id INTEGER PRIMARY KEY AUTOINCREMENT`, `title TEXT NOT NULL`
+  (CHECK `length(trim(title)) > 0`), `body TEXT NOT NULL` (CHECK
+  `length(trim(body)) > 0`), `author_id INTEGER NOT NULL REFERENCES users(id)`,
+  `created_at TEXT NOT NULL`, `updated_at TEXT NOT NULL`.
+- `channels`: `id INTEGER PRIMARY KEY AUTOINCREMENT`, `name TEXT NOT NULL`
+  (non-empty trimmed CHECK; unique case-insensitively via `COLLATE NOCASE`
+  unique constraint/index), `created_by INTEGER REFERENCES users(id)`,
+  `created_at TEXT NOT NULL`, `updated_at TEXT NOT NULL`. Company-channel
+  access is implicit for all active users; no membership table is required.
+- `conversations`: `id INTEGER PRIMARY KEY AUTOINCREMENT`, `type TEXT NOT NULL
+  DEFAULT 'direct' CHECK (type IN ('direct'))`, `user_low_id INTEGER NOT NULL
+  REFERENCES users(id)`, `user_high_id INTEGER NOT NULL REFERENCES users(id)`,
+  `created_at TEXT NOT NULL`, `updated_at TEXT NOT NULL`, CHECK
+  `user_low_id < user_high_id`, and a unique index/constraint on
+  `(user_low_id, user_high_id)` (canonical 1:1 DM pair).
+- `conversation_participants`: `conversation_id INTEGER NOT NULL REFERENCES
+  conversations(id) ON DELETE CASCADE`, `user_id INTEGER NOT NULL REFERENCES
+  users(id)`, unique `(conversation_id, user_id)` (PK or unique index).
+- `messages`: `id INTEGER PRIMARY KEY AUTOINCREMENT`, `channel_id INTEGER
+  REFERENCES channels(id) ON DELETE CASCADE`, `conversation_id INTEGER
+  REFERENCES conversations(id) ON DELETE CASCADE`, `author_id INTEGER NOT NULL
+  REFERENCES users(id)`, `body TEXT NOT NULL` (CHECK `length(trim(body)) > 0`),
+  `created_at TEXT NOT NULL`, `updated_at TEXT NOT NULL`, CHECK exactly one of
+  `channel_id`/`conversation_id` is non-null. Indexes on
+  `(channel_id, created_at)` and `(conversation_id, created_at)`.
+- `read_markers`: `id INTEGER PRIMARY KEY AUTOINCREMENT`, `user_id INTEGER NOT
+  NULL REFERENCES users(id) ON DELETE CASCADE`, `channel_id INTEGER REFERENCES
+  channels(id) ON DELETE CASCADE`, `conversation_id INTEGER REFERENCES
+  conversations(id) ON DELETE CASCADE`, `last_read_message_id INTEGER`,
+  `last_read_at TEXT NOT NULL`, `updated_at TEXT NOT NULL`, CHECK exactly one
+  of `channel_id`/`conversation_id` is non-null, unique `(user_id, channel_id)`
+  and unique `(user_id, conversation_id)`.
+- Cascade behavior: deleting a channel/conversation cascades its
+  messages/participants/read markers (tests open SQLite with
+  `PRAGMA foreign_keys = ON`).
+- **Deterministic seed** (fresh reset and Phase 4 upgrade alike; timestamps
+  exact, no random IDs):
+  - `news_posts` id `1`: title `"Welcome to the Kestrel Pavilion team hub"`,
+    body `"Share updates, announcements and team news here. Say hello in the
+    Team channel."`, `author_id = 1` (seeded manager Maya), `created_at =
+    updated_at = "2026-12-24T00:00:00.000Z"`.
+  - `channels` id `1`: name `"Team"`, `created_by = 1`, `created_at =
+    updated_at = "2026-12-24T00:00:00.000Z"`.
+  - Channel messages (channel id `1`):
+    - id `1`, `author_id = 1`, body `"Welcome to the Team channel — share
+      shift notes and updates here."`, created/updated
+      `"2026-12-24T00:00:01.000Z"`;
+    - id `2`, `author_id = 2` (Owen), body `"Thanks Maya — ready for the
+      weekend roster."`, created/updated `"2026-12-24T00:00:02.000Z"`.
+  - Seeded DM conversation (conversation id `1`, `type = 'direct'`,
+    `user_low_id = 1`, `user_high_id = 2`, created/updated
+    `"2026-12-24T00:00:00.000Z"`) with participants `(1, 1)` and `(1, 2)`
+    and DM messages:
+    - id `3`, `author_id = 2`, body `"Hi Maya, can you confirm my Friday
+      shift?"`, created/updated `"2026-12-24T00:00:03.000Z"`;
+    - id `4`, `author_id = 1`, body `"Confirmed — see you Friday at 9:00 am."`,
+      created/updated `"2026-12-24T00:00:04.000Z"`.
+  - `read_markers` is empty after seed (unread counts derive deterministically
+    from seeded messages).
+
+### Pure helpers
+
+**`src/lib/team.ts`** (no DB/React imports) exports:
+
+- Constants `NEWS_TITLE_MAX_LENGTH = 120`, `NEWS_BODY_MAX_LENGTH = 5000`,
+  `CHANNEL_NAME_MAX_LENGTH = 80`, `MESSAGE_BODY_MAX_LENGTH = 2000`,
+  `CONVERSATION_FILTERS = ["all", "unread", "direct", "channels"]`.
+- `canonicalDmPair(userA: number, userB: number): { lowUserId: number;
+  highUserId: number }` — validates both are positive safe integers and
+  distinct (throws `Error` otherwise); returns min/max in `lowUserId`/
+  `highUserId`.
+- `countUnreadMessages(messages: Array<{ id: number; authorId: number }>,
+  options: { userId: number; lastReadMessageId?: number | null }): number` —
+  counts messages with `authorId !== userId` and `id > (lastReadMessageId ??
+  0)`; own messages never unread.
+- `filterConversations<T extends { kind: "channel" | "direct"; unreadCount:
+  number }>(conversations: T[], filter: "all" | "unread" | "direct" |
+  "channels"): T[]` — returns a new array, never mutates input; `all` returns
+  all, `unread` keeps `unreadCount > 0`, `direct` keeps `kind === "direct"`,
+  `channels` keeps `kind === "channel"`; unknown filter throws `Error`.
+- `sortConversations<T extends { lastMessageAt: string; id: number }>(items:
+  T[]): T[]` — new array sorted `lastMessageAt DESC, id DESC`.
+- `sortNewsPosts<T extends { createdAt: string; id: number }>(posts: T[]): T[]`
+  — new array sorted `createdAt DESC, id DESC` (newest-first).
+- `sortMessages<T extends { createdAt: string; id: number }>(messages: T[]):
+  T[]` — new array sorted `createdAt ASC, id ASC` (oldest-first).
+- `normalizeNewsPostInput(input: { title: unknown; body: unknown }): { title:
+  string; body: string }` — trims, requires non-empty strings within max
+  lengths, throws `Error` otherwise.
+- `normalizeChannelName(value: unknown): string` — trims, non-empty, max 80,
+  throws `Error` otherwise.
+- `normalizeMessageBody(value: unknown): string` — trims, non-empty, max 2000,
+  throws `Error` otherwise.
+
+**`src/lib/dashboard.ts`** (pure; no DB/React imports; may import pure
+`./rostering`) exports:
+
+- `getDashboardDateBounds(today: string, weekStart?: string): { today,
+  weekStart, weekEnd }` — returns `today` plus inclusive Mon–Sun (or configured
+  week-start weekday) week bounds using local calendar dates; e.g.
+  `("2026-12-25")` → `{ today: "2026-12-25", weekStart: "2026-12-21", weekEnd:
+  "2026-12-27" }`; optional `"sunday"` → `2026-12-20`..`2026-12-26`.
+- `calculateManagerShiftMetrics({ shifts, today, nowTime, weekStart })` where
+  `shifts` is `Array<{ id?: number; employeeId: number | null; status:
+  "draft" | "published"; workDate: string; startTime: string; endTime:
+  string; breakMinutes: number; hourlyRateCents: number | null }>` and
+  `nowTime` is local `HH:MM` (default may be current local time). Returns
+  `{ onShiftToday, scheduledToday, openShifts, week: { scheduledMinutes,
+  labourCostCents, publishedShiftCount } }`; never mutates input:
+  - `scheduledToday` = count of published, assigned (`employeeId !== null`)
+    shifts with `workDate === today`.
+  - `onShiftToday` = count of those same today shifts whose local time window
+    contains `nowTime`: for `endTime > startTime`, `start <= now < end`; for
+    overnight (`endTime < startTime`) on its work date, `now >= start`
+    (end-exclusive normal window; `nowTime === endTime` is not on shift).
+  - `openShifts` = published shifts with `employeeId === null` and `workDate
+    >= today`.
+  - `week` covers `weekStart .. weekStart + 6` inclusive; includes only
+    published, assigned shifts: `publishedShiftCount` = count;
+    `scheduledMinutes` = sum of payable minutes (`shiftSpanMinutes(start,
+    end) - breakMinutes`, clamped non-negative, overnight spans wrap past
+    midnight); `labourCostCents` = sum over shifts of half-up
+    `payableMinutes × (hourlyRateCents ?? 0) / 60` using
+    `floor((2 * numerator + denominator) / (2 * denominator))` per shift.
+- `calculateEmployeeWeekSummary({ employeeId, weekStart, shifts, entries })`
+  where `entries` are `{ id?: number; employeeId: number; workDate: string;
+  payableMinutes: number; status: "pending" | "approved" | "rejected" }`;
+  returns `{ scheduledMinutes, workedMinutes }` — scheduled = payable minutes
+  of the employee's published assigned shifts in the week; worked = sum of
+  `payableMinutes` of the employee's `pending`/`approved` entries in the week
+  (`rejected`/out-of-week/other-employee excluded).
+
+**`src/lib/offline.ts`** (pure, no DB/React imports) exports:
+
+- `SHELL_CACHE_NAME = "harbourline-shell-v2"`, `USER_CACHE_PREFIX =
+  "harbourline-user-"`, `USER_CACHE_VERSION = "v2"`,
+  `CACHEABLE_API_PATHS = ["/api/schedule", "/api/calendar", "/api/timesheets"]`,
+  `ONLINE_ONLY_MESSAGE` matching `/offline/i` and `/online/i` (pinned:
+  `"You are offline. This action requires an online connection."`).
+- `userCacheName(userId: number): string` → `"harbourline-user-<id>-v2"`;
+  validates positive integer, throws `Error` otherwise.
+- `isUserCacheName(name: string): boolean` — true only for
+  `harbourline-user-<digits>-v2` (case-sensitive).
+- `isCacheableApiRequest(method: string, pathname: string): boolean` — true
+  only when `method.toUpperCase() === "GET"` and `pathname` is exactly one of
+  `CACHEABLE_API_PATHS`; all other API paths/mutations false.
+
+### HTTP/API contract
+
+All endpoints require the Phase 1 session cookie (`harbourline_session`);
+unauthenticated calls return `401` JSON. Inactive users cannot authenticate
+(session invalid `401`). Manager-only mutations return `403` to employees
+without changing data. All errors use `{ error: string }`; invalid payloads
+make no partial writes. Every message/news/channel/conversation endpoint rejects
+unknown body keys `400`, malformed JSON `400`, malformed numeric ids `400`.
+
+**News JSON**: `{ id, title, body, authorId, authorName, createdAt, updatedAt }`
+where `authorName` = profile preferredName if non-empty else `firstName
+lastName`.
+
+- `GET /api/news` (auth) → `200 { posts: NewsPost[] }` sorted
+  `createdAt DESC, id DESC` (newest-first); seeded welcome post visible.
+- `POST /api/news` (manager only) body `{ title, body }` — trimmed non-empty
+  title max 120, body max 5000 → `201 { post }` (author = session user,
+  `createdAt`/`updatedAt` UTC ISO).
+- `PATCH /api/news/[id]` (manager only) body non-empty subset of `{ title?,
+  body? }`; same validation; unknown id `404` → `200 { post }` with updated
+  fields persisted immediately.
+- `DELETE /api/news/[id]` (manager only) → `200 { deleted: true, id }`;
+  unknown id `404`; next `GET /api/news` omits it.
+
+**Conversation summary JSON** (returned by list and DM create):
+`{ id, kind: "channel" | "direct", name, otherUserId: number | null,
+otherUserName: string | null, lastMessage: { id, body, authorId, authorName,
+createdAt } | null, lastMessageAt, unreadCount }`.
+- `kind = "channel"` uses channel `id` as `id`, channel name as `name`,
+  `otherUserId = null`, `otherUserName = null`; all active users see every
+  company channel.
+- `kind = "direct"` uses conversation `id` as `id`, the other participant's
+  display name (`preferredName || "First Last"`) as `name`, that user's id as
+  `otherUserId`/name as `otherUserName`.
+- `lastMessage` is the newest message in the scope (or null if none);
+  `lastMessageAt` is `lastMessage.createdAt` or the channel/conversation
+  `createdAt`; `unreadCount` uses `countUnreadMessages` with the caller's
+  `read_markers.last_read_message_id` for that scope (own messages never
+  unread).
+
+- `GET /api/team/conversations` (auth) optional query `filter=all|unread|direct|channels`
+  (default `all`; invalid `400`) → `200 { conversations: ConversationSummary[]
+  }` containing all company channels plus only the caller's own DMs, filtered
+  and sorted `lastMessageAt DESC, id DESC` (`sortConversations` +
+  `filterConversations`).
+- `POST /api/team/channels` (manager only) body `{ name }` (trimmed non-empty
+  max 80; duplicate case-insensitive incl. `Team` → `409`; employee `403`) →
+  `201 { channel: { id, name, createdBy, createdAt, updatedAt } }`. New
+  channel immediately appears for all active users in conversation lists with
+  `lastMessage: null`, `unreadCount: 0`, `lastMessageAt: createdAt`.
+- `GET /api/team/channels/[id]/messages` (auth) → `200 { channel: { id, name
+  }, messages: Message[] }` ordered `createdAt ASC, id ASC`; unknown/malformed
+  channel id → `404`/`400`.
+- `POST /api/team/channels/[id]/messages` (auth) body `{ body }` trimmed
+  non-empty max 2000 → `201 { message }` (author = session user); unknown
+  channel `404`; invalid `400` no write.
+- `POST /api/team/channels/[id]/read` (auth) body `{}` → `200 { read: true,
+  channelId, lastReadMessageId, lastReadAt }`; upserts the caller's
+  `read_markers` row for that channel to the maximum message id currently in
+  the channel (null when empty) and server time; unknown channel `404`.
+- `POST /api/team/conversations` (auth) body `{ userId }` (target positive
+  integer): self, unknown user, or inactive user → `400`;
+  canonical pair `canonicalDmPair`; if an existing direct conversation for the
+  pair exists return `200 { conversation: ConversationSummary, created: false
+  }` reusing the same id with no new rows; otherwise create conversation +
+  both `conversation_participants` rows atomically and return `201 {
+  conversation, created: true }`.
+- `GET /api/team/conversations/[id]/messages` (auth, participant only) →
+  `200 { conversation: { id, kind: "direct", name, otherUserId,
+  otherUserName }, messages: Message[] }` ordered `createdAt ASC, id ASC`;
+  existing DM for non-participant → `403` or `404` with no message content
+  leaked; unknown conversation `404`; malformed id `400`.
+- `POST /api/team/conversations/[id]/messages` (auth, participant only) body
+  `{ body }` trimmed non-empty max 2000; inactive other participant rejected
+  `400`; → `201 { message }`; non-participant `403`/`404`; unknown `404`;
+  invalid `400` no write.
+- `POST /api/team/conversations/[id]/read` (auth, participant only) body `{}`
+  → `200 { read: true, conversationId, lastReadMessageId, lastReadAt }`;
+  non-participant `403`/`404`; unknown `404`.
+
+**Message JSON**: `{ id, channelId: number | null, conversationId: number |
+null, authorId, authorName, body, createdAt, updatedAt }`. Sending updates the
+conversation list last message/time and increments unread for other
+participants (not the author); opening/marking read resets caller unread to 0
+and persists across reloads. Messaging is not real-time (no websockets/push;
+refresh on navigation/action).
+
+**Dashboard API** — `GET /api/dashboard` (auth) → `200` role-scoped payload for
+the signed-in user (server derives `role/today/weekBounds` in business
+timezone, default `Australia/Sydney` Monday week start):
+- Manager: `{ role: "manager", today, weekStart, weekEnd, manager: {
+  onShiftToday, scheduledToday, openShifts, pendingApprovals: { leave, offers,
+  swaps, timesheets, total }, week: { scheduledMinutes, labourCostCents,
+  publishedShiftCount } } }` (no `employee` property).
+- Employee: `{ role: "employee", today, weekStart, weekEnd, employee: { week: {
+  scheduledMinutes, workedMinutes }, pendingActions: { timesheets, leave,
+  offers, swaps, notifications, total } } }` (no `manager` property).
+- Manager aggregation definitions: `onShiftToday`/`scheduledToday`/
+  `openShifts`/`week` exactly as `calculateManagerShiftMetrics` over the
+  `shifts` table with employee base rate from `employee_profiles.hourly_rate_cents`
+  (manager profile rate used when a manager is assigned; missing profile rate
+  contributes 0 cents); `pendingApprovals.leave` = `leave_requests` status
+  `pending`; `.offers` = `shift_offers` status `accepted`; `.swaps` =
+  `shift_swaps` status `accepted`; `.timesheets` = `timesheet_entries` status
+  `pending`; `.total` = sum of the four categories.
+- Employee aggregation definitions: `week.scheduledMinutes`/`workedMinutes`
+  as `calculateEmployeeWeekSummary` for only the signed-in employee;
+  `pendingActions.timesheets` = own `timesheet_entries` status `pending`;
+  `.leave` = own `leave_requests` status `pending`; `.offers` = `shift_offers`
+  where (`original_employee_id = user` OR `target_employee_id = user`) AND
+  status IN (`pending`, `accepted`); `.swaps` = `shift_swaps` where
+  (`requester_id = user` OR `target_employee_id = user`) AND status IN
+  (`pending`, `accepted`); `.notifications` = own `notifications` with
+  `read_at IS NULL`; `.total` = sum of the five categories. Values are live on
+  each request/navigation (no cached mutation responses) and update after
+  clock in/out, approvals, shift publish and leave/swap decisions.
+
+### UI, responsive and accessibility contract (AC-29..AC-32, AC-35)
+
+All authenticated pages retain the Phase 1–4 shell (`h1`, role nav,
+focus-visible, accessible dialogs/popovers, `role="alert"` errors, no
+horizontal overflow at 1280px/390px, mobile primary touch targets >= 40px).
+Existing `/home` testids `[data-testid="clock-card"]` (including
+`clock-now`), radios `Scheduled shift`/`Unscheduled shift`, `Clock in` button,
+`[data-testid="upcoming-shifts"]`/`[data-testid="upcoming-shift"]` must remain
+on both roles (Phase 2/3 regression).
+
+**`/team` (desktop 1280px + mobile 390px):** root `[data-testid="team-page"]`
+with `h1` including `Team`.
+- **News** `[data-testid="news-feed"]`: posts `[data-testid="news-post"]
+  [data-news-id]` rendered newest-first with `[data-testid="news-title"]`,
+  `[data-testid="news-body"]`, `[data-testid="news-author"]` (author name),
+  `[data-testid="news-timestamp"]` (`<time dateTime>` with readable text).
+  Empty state `[data-testid="news-empty"]` matching `/no news|no
+  announcements/i`. Manager only: button `[data-testid="news-new-button"]`
+  accessible name `New announcement`, and per-post buttons `Edit` / `Delete`;
+  employees must not see these controls. `New announcement` / `Edit` open a
+  `role="dialog"` `aria-modal="true"` accessible name `New announcement` /
+  `Edit announcement` with labelled `Title` input and `Body` textarea, buttons
+  `Save announcement` and `Cancel`, error element `[data-testid="news-error"]`
+  `role="alert"` inside the dialog (blank/too-long input keeps dialog open,
+  shows visible alert, writes nothing). Valid save closes dialog and updates
+  the feed immediately; reload persists. `Delete` deletes directly (no
+  confirmation dialog) and removes the post; API failure shows
+  `[data-testid="news-error"]` role="alert" without optimistic deletion.
+- **Messaging** `[data-testid="messaging"]`: filter chips in a group
+  (`aria-label` including `filter`) with buttons `[data-testid="filter-chip"]
+  [data-filter="all|unread|direct|channels"]` accessible names `All`,
+  `Unread`, `Direct`, `Channels` and `aria-pressed` reflecting selection;
+  clicking refetches/filters the list. Conversation list
+  `[data-testid="conversation-list"]` rows `[data-testid="conversation-item"]
+  [data-conversation-kind="channel|direct"][data-conversation-id]` (ordered as
+  API) showing `[data-testid="conversation-name"]`,
+  `[data-testid="conversation-preview"]` (last message body or
+  `No messages yet`), `[data-testid="conversation-time"]` (`<time dateTime>`)
+  and `[data-testid="conversation-unread"]` with visible numeric badge text
+  when `unreadCount > 0` (absent when 0); active row has `data-active="true"`.
+  Empty filtered list `[data-testid="conversation-empty"]` matching `/no
+  conversations/i`. Thread `[data-testid="thread"]` with
+  `[data-testid="thread-title"]` (conversation name), messages
+  `[data-testid="thread-messages"]` items `[data-testid="message"]
+  [data-message-id][data-author-id]` ordered oldest-first with
+  `[data-testid="message-author"]`, `[data-testid="message-avatar"]` (visible
+  non-empty initials), `[data-testid="message-timestamp"]` (`<time
+  dateTime>`), `[data-testid="message-body"]`. Composer: labelled textarea
+  `[data-testid="message-input"]` accessible name `Message`, button
+  `[data-testid="message-send"]` accessible name `Send` (desktop + mobile;
+  >= 40px on mobile). Sending empty/whitespace shows
+  `[data-testid="messaging-error"]` role="alert" with no write; valid send
+  clears input, appends to thread, updates list preview/time/order, persists
+  reload. Opening a thread calls the read endpoint and resets its unread badge
+  to 0 (persists reload). Button `New direct message` (all roles) opens
+  dialog accessible name `New direct message` with labelled select `Teammate`
+  (option values = active user ids, excluding self) and buttons `Start
+  conversation` / `Cancel`; valid selection creates/reuses DM, closes dialog,
+  opens/shows conversation; validation error `role="alert"` inside dialog.
+  Manager only button `New channel` opens dialog accessible name `New
+  channel` with labelled input `Channel name` and buttons `Create channel` /
+  `Cancel`; duplicate/blank name shows `role="alert"` inside dialog and writes
+  nothing; success adds/selects channel. Employees never see `New channel`.
+  Messaging errors use `[data-testid="messaging-error"]` `role="alert"`.
+  Desktop uses a two-pane list/thread layout; mobile 390px stacks without
+  horizontal overflow. Non-participant DMs never appear in another user's
+  list and direct URL/API access is denied without content.
+
+**`/home` (desktop 1280px + mobile 390px):**
+- Manager root `[data-testid="manager-dashboard"]` (no
+  `[data-testid="employee-dashboard"]`) with labelled stats: today's
+  `[data-testid="dashboard-onshift-count"]`,
+  `[data-testid="dashboard-scheduled-count"]`,
+  `[data-testid="dashboard-open-shifts-count"]`; pending approvals
+  `[data-testid="dashboard-pending-leave"]`,
+  `[data-testid="dashboard-pending-offers"]`,
+  `[data-testid="dashboard-pending-swaps"]`,
+  `[data-testid="dashboard-pending-timesheets"]`,
+  `[data-testid="dashboard-pending-total"]`; current-week
+  `[data-testid="dashboard-week-hours"][data-minutes="<int>"]` showing hours
+  text and `[data-testid="dashboard-labour-cost"][data-cents="<int>"]`
+  showing `$X.XX`; quick links `[data-testid="dashboard-quick-links"]`
+  containing links Schedule (`/schedule`), Timesheets (`/timesheets`),
+  Payroll (`/payroll`), Leave (`/leave`), Team (`/team`). Values match
+  `GET /api/dashboard` and update on next load/action.
+- Employee root `[data-testid="employee-dashboard"]` (no
+  `[data-testid="manager-dashboard"]`) retaining `[data-testid="clock-card"]`
+  and `[data-testid="upcoming-shifts"]`, plus
+  `[data-testid="dashboard-employee-week-scheduled"][data-minutes]`,
+  `[data-testid="dashboard-employee-week-worked"][data-minutes]`, pending
+  actions `[data-testid="dashboard-employee-pending-timesheets"]`,
+  `...-leave`, `...-offers`, `...-swaps`, `...-notifications`,
+  `...-pending-total` with visible numeric text; upcoming published shifts
+  only (drafts excluded) matching underlying data and updated after actions.
+- Role isolation: manager Home exposes only manager dashboard data; employee
+  Home exposes only own employee dashboard data and never other employees'
+  counts/timesheets/leave.
+
+**Accessibility and interaction (AC-35):** all new inputs have visible/
+associated labels or accessible names; filter chips use `aria-pressed`;
+dialogs/popovers (`New announcement`, `Edit announcement`, `New channel`,
+`New direct message`) move focus inside, trap Tab, close on Escape and backdrop
+click, and restore focus to the trigger; controls are keyboard reachable with
+visible `:focus-visible` outline (not removed); status/unread/error states
+carry text (not colour only); `prefers-reduced-motion: reduce` reduces
+transition/animation durations (<= 0.01ms) on interactive elements; mobile
+primary controls/chips/new/send/dialog buttons are at least 40px tall/wide;
+no horizontal overflow at 1280px or 390px on `/team` and `/home`; existing
+Phase 1–4 pages keep their accessible names and behaviours.
+
+### Offline PWA contract (AC-32)
+
+- **Service worker + caches:** `public/sw.js` is served at scope `/`, bumps
+  the shell cache to `harbourline-shell-v2`, precaches the existing shell
+  assets (offline fallback, manifest, icons) and on `activate` deletes stale
+  `harbourline-*` caches (including old `harbourline-shell-v1`) while claiming
+  clients. Authenticated data caches are named per user
+  `harbourline-user-<userId>-v2` via `userCacheName`. Registration behavior
+  stays Phase 1-compatible: production keeps registering `/sw.js` at scope `/`
+  (`ServiceWorkerRegister` / `navigator.serviceWorker.ready` without console
+  errors), while local dev remains dev-safe and must not break `npm run dev`
+  or tests.
+- **Current-user hook:** authenticated pages sync the signed-in user id to the
+  service worker (postMessage `{ type: "harbourline:set-user", userId }` or
+  equivalent persisted mechanism) so cacheable responses are stored under that
+  user's cache; when the user changes, stale `harbourline-user-*` caches for
+  other users are deleted. On logout (`AppShell.handleLogout`), client code
+  deletes all `harbourline-user-*` caches (Cache API) and clears the SW's
+  current user, then calls `/api/auth/logout` and navigates to `/login`; the
+  shell cache remains.
+- **Network-first caching:** only authenticated `GET` requests whose pathname
+  is exactly `/api/schedule`, `/api/calendar` or `/api/timesheets` are cached
+  (`isCacheableApiRequest`). Strategy is network-first: successful online
+  responses (`response.ok`) refresh the cache entry keyed by request URL
+  (path+query); on offline/network failure the SW returns the cached response
+  if present, else `503` JSON `{ "error": "Offline and no cached data
+  available" }`. Mutation methods (`POST/PUT/PATCH/DELETE`), `/api/auth/*`,
+  login and all other API paths are never cached or queued. Navigations remain
+  network-first with cached/offline fallback (`/offline` as today).
+- **Offline indicator/banner:** authenticated app shell renders
+  `[data-testid="offline-banner"]` with `role="status"` visible only when
+  offline (`navigator.onLine === false`, reacting to `online`/`offline`
+  events), containing visible text matching `/offline/i` and
+  `/read-only|online-only|connection/i`; hidden when online. Cached
+  schedule/timesheet views remain visible read-only while offline (schedule
+  shift blocks / timesheet entries already loaded/cached; offline SW fetches
+  of cached endpoints return cached JSON).
+- **Online-only writes:** every write surface (clock in/out, breaks, notes;
+  employee/manager timesheet edits, resubmit, approve, reject, bulk approve,
+  reopen, manual entries; payroll settings, holidays, pay runs, adjustments,
+  finalise, deletes; news create/edit/delete; channel/DM creation and
+  message send) blocks when offline with a visible error matching
+  `/online|offline|network/i` in its existing error element with
+  `role="alert"` (`clock-error`, `timesheet-error`,
+  `payroll-settings-error`, `payroll-holiday-error`, `pay-run-error`,
+  `news-error`, `messaging-error`) OR an equivalent visible `role="alert"`
+  message; it makes no optimistic local mutation and no queued write. No
+  offline mutation queue/sync exists (no localStorage/IndexedDB queue, no
+  replay after reconnect/reload); DB rows remain unchanged.
+- **Tests simulate offline** in the production build via Playwright
+  `context.setOffline(true/false)` after `navigator.serviceWorker.ready` and
+  controller activation; cache state is inspected via `caches.keys()` and
+  `cache.keys()` in `page.evaluate`, and DB state via existing e2e DB helpers.
+  Online refresh of a cacheable endpoint after reconnect updates the cached
+  response; logout clears `harbourline-user-*` caches and a subsequent user
+  never receives another user's cached data (cache miss/503/offline error, no
+  prior user's content).
+
+### Manual validation (Phase 5 acceptance)
+
+Inherently subjective/manual checks recorded here instead of brittle
+automated assertions:
+
+- Visual taste review of `/team` (news feed + two-pane messaging desktop,
+  stacked mobile Team tab) and `/home` manager/employee dashboards against
+  `deputy_extract_taste/` desktop + mobile screens: typography, spacing,
+  colour tokens, cards, unread badge/avatar styling, quick-link layout,
+  clock card, no pure-black text/heavy shadows/pill primary CTAs.
+- Install/load the production PWA in Chromium/handset browser: online load
+  schedule + timesheets, go offline, verify cached read-only views +
+  indicator, attempt writes and confirm visible online-only messages, reconnect
+  and verify online refresh updates cache, log out/in and confirm no prior
+  user's cached schedule/timesheets appear; confirm no queued writes replay.
+- Full fresh `db:reset` manager + employee walkthrough: news CRUD read-only
+  employee view; seeded Team channel/DM unread/filter chips/read reset;
+  create DM and manager channel; non-participant denial; dashboard counts/cost
+  match underlying schedule/leave/timesheet data and update after actions;
+  desktop 1280px + 390px no horizontal overflow / touch sizing.
+- Keyboard-only accessibility pass through login, schedule, clock, timesheets,
+  payroll, messaging/news dialogs: labels, focus-visible outlines, focus
+  trap/Escape/backdrop/restore, reduced-motion, non-colour status cues.
+
 ## Phase 4 tasks (completed — verified PASS at d72d051)
 
 Phase 4 builds on verified Phase 3 (`timesheet_entries` approved/pending/
