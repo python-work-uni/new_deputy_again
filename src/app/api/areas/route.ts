@@ -13,7 +13,7 @@ export const runtime = "nodejs";
 export async function GET() {
   return withApi(async () => {
     await requireApiUser();
-    return NextResponse.json({ areas: listAreas() });
+    return NextResponse.json({ areas: await listAreas() });
   });
 }
 
@@ -24,7 +24,7 @@ export async function POST(request: Request) {
     rejectUnknownKeys(body, ["name", "colour"]);
     const name = expectString(body.name, "name", { maxLength: 120 });
     const colour = expectHexColour(body.colour, "colour");
-    const area = createArea({ name, colour });
+    const area = await createArea({ name, colour });
     return NextResponse.json({ area }, { status: 201 });
   });
 }

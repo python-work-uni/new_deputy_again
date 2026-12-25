@@ -19,12 +19,12 @@ export async function GET(request: Request) {
     let employeeId: number;
     if (user.role === "manager") {
       if (employeeIdParam !== undefined) {
-        if (!getStaffById(employeeIdParam)) {
+        if (!await getStaffById(employeeIdParam)) {
           throw new ApiError(400, "Employee does not exist");
         }
         employeeId = employeeIdParam;
       } else {
-        const payslips = listPayslipRecords();
+        const payslips = await listPayslipRecords();
         return NextResponse.json({ payslips });
       }
     } else {
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
       }
       employeeId = user.id;
     }
-    const payslips = listPayslipRecords({ employeeId });
+    const payslips = await listPayslipRecords({ employeeId });
     return NextResponse.json({ payslips });
   });
 }

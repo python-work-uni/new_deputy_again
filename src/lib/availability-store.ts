@@ -1,5 +1,4 @@
-import type { SQLOutputValue } from "node:sqlite";
-import { getDb, withTransaction } from "./db";
+import { getDb } from "./db";
 import { ApiError } from "./errors";
 import {
   WEEKDAY_NAMES,
@@ -8,19 +7,22 @@ import {
   weekdayNameOf,
 } from "./rostering";
 import type { AvailabilityWeeklyEntry, DateBlockRecord, ShiftWarning } from "./rostering-types";
+import type { SqlStatement } from "./sql";
 
-type Row = Record<string, SQLOutputValue>;
+type Row = Record<string, unknown>;
 
 function mapDateBlock(row: Row): DateBlockRecord {
   return { id: Number(row.id), date: String(row.date) };
 }
 
-export function getWeeklyAvailability(employeeId: number): AvailabilityWeeklyEntry[] {
-  const rows = getDb()
+export async function getWeeklyAvailability(employeeId: number): Promise<AvailabilityWeeklyEntry[]> {
+  const db = await getDb();
+  const rows = await db
     .prepare(
       "SELECT weekday, available, start_time, end_time FROM availability_weekly WHERE employee_id = ?",
     )
-    .all(employeeId) as Row[];
+    .bind(employeeId)
+    .all<Row>();
   const byDay = new Map<string, Row>();
   for (const row of rows) byDay.set(String(row.weekday), row);
   return WEEKDAY_NAMES.map((weekday) => {
@@ -38,102 +40,115 @@ export function getWeeklyAvailability(employeeId: number): AvailabilityWeeklyEnt
   });
 }
 
-export function getDateBlocks(employeeId: number): DateBlockRecord[] {
-  const rows = getDb()
+export async function getDateBlocks(employeeId: number): Promise<DateBlockRecord[]> {
+  const db = await getDb();
+  const rows = await db
     .prepare("SELECT id, date FROM availability_date_blocks WHERE employee_id = ? ORDER BY date ASC, id ASC")
-    .all(employeeId) as Row[];
+    .bind(employeeId)
+    .all<Row>();
   return rows.map(mapDateBlock);
 }
 
-export function getAvailability(employeeId: number): {
+export async function getAvailability(employeeId: number): Promise<{
   employeeId: number;
   weekly: AvailabilityWeeklyEntry[];
   dateBlocks: DateBlockRecord[];
-} {
+}> {
   return {
     employeeId,
-    weekly: getWeeklyAvailability(employeeId),
-    dateBlocks: getDateBlocks(employeeId),
+    weekly: await getWeeklyAvailability(employeeId),
+    dateBlocks: await getDateBlocks(employeeId),
   };
 }
 
-export function replaceWeeklyAvailability(
+export async function replaceWeeklyAvailability(
   employeeId: number,
   weekly: AvailabilityWeeklyEntry[],
-): ReturnType<typeof getAvailability> {
-  const db = getDb();
+): Promise<Awaited<ReturnType<typeof getAvailability>>> {
+  const db = await getDb();
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    db.prepare("DELETE FROM availability_weekly WHERE employee_id = ?").run(employeeId);
-    const insert = db.prepare(
-      `INSERT INTO availability_weekly (employee_id, weekday, available, start_time, end_time, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  const statements: SqlStatement[] = [
+    db.prepare("DELETE FROM availability_weekly WHERE employee_id = ?").bind(employeeId),
+  ];
+  for (const entry of weekly) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO availability_weekly (employee_id, weekday, available, start_time, end_time, created_at, updated_at)
+           VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          employeeId,
+          entry.weekday,
+          entry.available ? 1 : 0,
+          entry.startTime,
+          entry.endTime,
+          now,
+          now,
+        ),
     );
-    for (const entry of weekly) {
-      insert.run(
-        employeeId,
-        entry.weekday,
-        entry.available ? 1 : 0,
-        entry.startTime,
-        entry.endTime,
-        now,
-        now,
-      );
-    }
-  });
+  }
+  await db.batch(statements);
   return getAvailability(employeeId);
 }
 
-export function addDateBlock(employeeId: number, date: string): DateBlockRecord {
-  const db = getDb();
-  const existing = db
+export async function addDateBlock(employeeId: number, date: string): Promise<DateBlockRecord> {
+  const db = await getDb();
+  const existing = await db
     .prepare("SELECT id FROM availability_date_blocks WHERE employee_id = ? AND date = ?")
-    .get(employeeId, date) as Row | undefined;
+    .bind(employeeId, date)
+    .first<Row>();
   if (existing) {
     throw new ApiError(409, "This date is already marked unavailable");
   }
-  const result = db
+  const result = await db
     .prepare("INSERT INTO availability_date_blocks (employee_id, date, created_at) VALUES (?, ?, ?)")
-    .run(employeeId, date, new Date().toISOString());
+    .bind(employeeId, date, new Date().toISOString())
+    .run();
   return { id: Number(result.lastInsertRowid), date };
 }
 
-export function deleteDateBlock(blockId: number, requesterId: number): void {
-  const db = getDb();
-  const row = db
+export async function deleteDateBlock(blockId: number, requesterId: number): Promise<void> {
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT id, employee_id FROM availability_date_blocks WHERE id = ?")
-    .get(blockId) as Row | undefined;
+    .bind(blockId)
+    .first<Row>();
   if (!row) throw new ApiError(404, "Date block not found");
   if (Number(row.employee_id) !== requesterId) {
     throw new ApiError(403, "You can only remove your own unavailable dates");
   }
-  db.prepare("DELETE FROM availability_date_blocks WHERE id = ?").run(blockId);
+  await db.prepare("DELETE FROM availability_date_blocks WHERE id = ?").bind(blockId).run();
 }
 
 /** Fetch availability context for warning/marker computation. */
-export function getEmployeeWeeklyMap(employeeId: number): Map<string, AvailabilityWeeklyEntry> {
-  const entries = getWeeklyAvailability(employeeId);
+export async function getEmployeeWeeklyMap(
+  employeeId: number,
+): Promise<Map<string, AvailabilityWeeklyEntry>> {
+  const entries = await getWeeklyAvailability(employeeId);
   return new Map(entries.map((entry) => [entry.weekday, entry]));
 }
 
-export function hasDateBlock(employeeId: number, date: string): boolean {
+export async function hasDateBlock(employeeId: number, date: string): Promise<boolean> {
+  const db = await getDb();
   return Boolean(
-    getDb()
+    await db
       .prepare("SELECT id FROM availability_date_blocks WHERE employee_id = ? AND date = ?")
-      .get(employeeId, date),
+      .bind(employeeId, date)
+      .first(),
   );
 }
 
-export function computeShiftWarnings(input: {
+export async function computeShiftWarnings(input: {
   employeeId: number | null;
   date: string;
   startTime: string;
   endTime: string;
-}): ShiftWarning[] {
+}): Promise<ShiftWarning[]> {
   if (input.employeeId === null) return [];
   const warnings: ShiftWarning[] = [];
 
-  if (hasDateBlock(input.employeeId, input.date)) {
+  if (await hasDateBlock(input.employeeId, input.date)) {
     warnings.push({
       code: "unavailable_date",
       message: `Employee is marked unavailable on ${input.date}`,
@@ -141,7 +156,9 @@ export function computeShiftWarnings(input: {
   }
 
   const weekday = weekdayNameOf(input.date);
-  const rule = getWeeklyAvailability(input.employeeId).find((entry) => entry.weekday === weekday);
+  const rule = (await getWeeklyAvailability(input.employeeId)).find(
+    (entry) => entry.weekday === weekday,
+  );
   if (rule) {
     if (!rule.available) {
       warnings.push({
@@ -169,21 +186,23 @@ export function capitalize(value: string): string {
   return value.length > 0 ? `${value[0].toUpperCase()}${value.slice(1)}` : value;
 }
 
-export function getOwnUnavailableForWeek(
+export async function getOwnUnavailableForWeek(
   employeeId: number,
   weekStart: string,
   weekEnd: string,
-): Array<{ date: string; source: "date_block" | "weekly_unavailable" }> {
+): Promise<Array<{ date: string; source: "date_block" | "weekly_unavailable" }>> {
+  const db = await getDb();
   const blocks = new Set(
     (
-      getDb()
+      await db
         .prepare(
           "SELECT date FROM availability_date_blocks WHERE employee_id = ? AND date >= ? AND date <= ?",
         )
-        .all(employeeId, weekStart, weekEnd) as Row[]
+        .bind(employeeId, weekStart, weekEnd)
+        .all<Row>()
     ).map((row) => String(row.date)),
   );
-  const weekly = getEmployeeWeeklyMap(employeeId);
+  const weekly = await getEmployeeWeeklyMap(employeeId);
   const result: Array<{ date: string; source: "date_block" | "weekly_unavailable" }> = [];
   let date = weekStart;
   for (let i = 0; i < 7; i += 1) {
@@ -200,25 +219,26 @@ export function getOwnUnavailableForWeek(
   return result;
 }
 
-export function getUnavailableForEmployees(
+export async function getUnavailableForEmployees(
   employeeIds: number[],
   weekStart: string,
   weekEnd: string,
-): Array<{ employeeId: number; date: string; source: "date_block" | "weekly_unavailable" }> {
+): Promise<Array<{ employeeId: number; date: string; source: "date_block" | "weekly_unavailable" }>> {
   if (employeeIds.length === 0) return [];
-  const db = getDb();
+  const db = await getDb();
   const result: Array<{ employeeId: number; date: string; source: "date_block" | "weekly_unavailable" }> = [];
   for (const employeeId of employeeIds) {
     const blocks = new Set(
       (
-        db
+        await db
           .prepare(
             "SELECT date FROM availability_date_blocks WHERE employee_id = ? AND date >= ? AND date <= ?",
           )
-          .all(employeeId, weekStart, weekEnd) as Row[]
+          .bind(employeeId, weekStart, weekEnd)
+          .all<Row>()
       ).map((row) => String(row.date)),
     );
-    const weekly = getEmployeeWeeklyMap(employeeId);
+    const weekly = await getEmployeeWeeklyMap(employeeId);
     let date = weekStart;
     for (let i = 0; i < 7; i += 1) {
       if (blocks.has(date)) {
@@ -235,11 +255,13 @@ export function getUnavailableForEmployees(
   return result.sort((a, b) => a.date.localeCompare(b.date) || a.employeeId - b.employeeId);
 }
 
-export function assertEmployeeExists(employeeId: number): void {
-  const row = getDb()
+export async function assertEmployeeExists(employeeId: number): Promise<void> {
+  const db = await getDb();
+  const row = await db
     .prepare(
       "SELECT u.id FROM users u JOIN employee_profiles p ON p.user_id = u.id WHERE u.id = ?",
     )
-    .get(employeeId);
+    .bind(employeeId)
+    .first();
   if (!row) throw new ApiError(404, "Employee not found");
 }

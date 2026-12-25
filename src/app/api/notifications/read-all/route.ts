@@ -8,6 +8,6 @@ export const runtime = "nodejs";
 export async function POST() {
   return withApi(async () => {
     const user = await requireApiUser();
-    return NextResponse.json(markAllNotificationsRead(user.id));
+    return NextResponse.json(await markAllNotificationsRead(user.id));
   });
 }

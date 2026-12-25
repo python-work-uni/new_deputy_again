@@ -23,7 +23,7 @@ export async function PATCH(request: Request, context: IdContext) {
     const input: { date?: string; name?: string } = {};
     if (hasOwn(body, "date")) input.date = expectDateString(body.date, "date");
     if (hasOwn(body, "name")) input.name = expectString(body.name, "name", { maxLength: 120 });
-    const holiday = updatePublicHoliday(id, input);
+    const holiday = await updatePublicHoliday(id, input);
     return NextResponse.json({ holiday });
   });
 }
@@ -33,7 +33,7 @@ export async function DELETE(_request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const result = deletePublicHoliday(id);
+    const result = await deletePublicHoliday(id);
     return NextResponse.json(result);
   });
 }

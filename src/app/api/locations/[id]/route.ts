@@ -25,7 +25,7 @@ export async function PATCH(request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const existing = getLocationById(id);
+    const existing = await getLocationById(id);
     if (!existing) throw new ApiError(404, "Location not found");
 
     const body = await parseJsonBody(request);
@@ -40,7 +40,7 @@ export async function PATCH(request: Request, context: IdContext) {
       ? expectOptionalString(body.state, "state", { maxLength: 50, allowEmpty: true })
       : existing.state;
 
-    const location = updateLocationRecord(id, { name, address, state });
+    const location = await updateLocationRecord(id, { name, address, state });
     return NextResponse.json({ location });
   });
 }
@@ -50,7 +50,7 @@ export async function DELETE(_request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const result = deleteLocationRecord(id);
+    const result = await deleteLocationRecord(id);
     if (result === "not_found") throw new ApiError(404, "Location not found");
     if (result === "in_use") {
       throw new ApiError(409, "Location is in use by staff and cannot be deleted");

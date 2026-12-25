@@ -30,7 +30,7 @@ export async function PATCH(request: Request, context: AdjustmentContext) {
     const { id: rawId, adjustmentId: rawAdjustmentId } = await context.params;
     const id = parseIdParam(rawId);
     const adjustmentId = parseIdParam(rawAdjustmentId, "adjustmentId");
-    const status = getPayRunDraftStatus(id);
+    const status = await getPayRunDraftStatus(id);
     if (status === null) throw new ApiError(404, "Pay run not found");
     if (status === "finalised") throw new ApiError(409, "Finalised pay runs are immutable");
 
@@ -49,7 +49,7 @@ export async function PATCH(request: Request, context: AdjustmentContext) {
     if (hasOwn(body, "amountCents")) {
       input.amountCents = expectInteger(body.amountCents, "amountCents", { min: 1 });
     }
-    const adjustment = updatePayRunAdjustment(id, adjustmentId, input);
+    const adjustment = await updatePayRunAdjustment(id, adjustmentId, input);
     return NextResponse.json({ adjustment });
   });
 }
@@ -60,9 +60,9 @@ export async function DELETE(_request: Request, context: AdjustmentContext) {
     const { id: rawId, adjustmentId: rawAdjustmentId } = await context.params;
     const id = parseIdParam(rawId);
     const adjustmentId = parseIdParam(rawAdjustmentId, "adjustmentId");
-    const status = getPayRunDraftStatus(id);
+    const status = await getPayRunDraftStatus(id);
     if (status === null) throw new ApiError(404, "Pay run not found");
     if (status === "finalised") throw new ApiError(409, "Finalised pay runs are immutable");
-    return NextResponse.json(deletePayRunAdjustment(id, adjustmentId));
+    return NextResponse.json(await deletePayRunAdjustment(id, adjustmentId));
   });
 }

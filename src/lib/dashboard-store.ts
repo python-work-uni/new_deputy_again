@@ -1,4 +1,3 @@
-import type { SQLOutputValue } from "node:sqlite";
 import { getDb } from "./db";
 import { getBusinessSettings } from "./store";
 import {
@@ -9,7 +8,7 @@ import {
 } from "./dashboard";
 import { utcToLocal } from "./rostering";
 
-type Row = Record<string, SQLOutputValue>;
+type Row = Record<string, unknown>;
 
 export interface ManagerDashboardPayload {
   role: "manager";
@@ -58,13 +57,18 @@ export interface EmployeeDashboardPayload {
 
 export type DashboardPayload = ManagerDashboardPayload | EmployeeDashboardPayload;
 
-function count(sql: string, ...params: Array<string | number>): number {
-  const row = getDb().prepare(sql).get(...params) as Row | undefined;
+async function count(sql: string, ...params: Array<string | number>): Promise<number> {
+  const db = await getDb();
+  const row = await db
+    .prepare(sql)
+    .bind(...params)
+    .first<Row>();
   return Number(row?.count ?? 0);
 }
 
-function loadShiftRows(): ManagerShiftMetricRow[] {
-  const rows = getDb()
+async function loadShiftRows(): Promise<ManagerShiftMetricRow[]> {
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `SELECT s.id, s.employee_id, s.status, s.work_date, s.start_time, s.end_time,
               s.break_minutes, p.hourly_rate_cents
@@ -72,7 +76,7 @@ function loadShiftRows(): ManagerShiftMetricRow[] {
        LEFT JOIN employee_profiles p ON p.user_id = s.employee_id
        ORDER BY s.id ASC`,
     )
-    .all() as Row[];
+    .all<Row>();
   return rows.map((row) => ({
     id: Number(row.id),
     employeeId:
@@ -91,17 +95,17 @@ function loadShiftRows(): ManagerShiftMetricRow[] {
   }));
 }
 
-export function getDashboardForUser(user: {
+export async function getDashboardForUser(user: {
   id: number;
   role: "manager" | "employee";
-}): DashboardPayload {
-  const settings = getBusinessSettings();
+}): Promise<DashboardPayload> {
+  const settings = await getBusinessSettings();
   const timezone = settings.timezone || "Australia/Sydney";
   const now = new Date().toISOString();
   const today = utcToLocal(now, timezone).date;
   const bounds = getDashboardDateBounds(today, settings.weekStart || "monday");
   const nowTime = utcToLocal(now, timezone).time;
-  const shifts = loadShiftRows();
+  const shifts = await loadShiftRows();
 
   if (user.role === "manager") {
     const metrics = calculateManagerShiftMetrics({
@@ -110,10 +114,10 @@ export function getDashboardForUser(user: {
       nowTime,
       weekStart: bounds.weekStart,
     });
-    const leave = count("SELECT COUNT(*) AS count FROM leave_requests WHERE status = 'pending'");
-    const offers = count("SELECT COUNT(*) AS count FROM shift_offers WHERE status = 'accepted'");
-    const swaps = count("SELECT COUNT(*) AS count FROM shift_swaps WHERE status = 'accepted'");
-    const timesheets = count(
+    const leave = await count("SELECT COUNT(*) AS count FROM leave_requests WHERE status = 'pending'");
+    const offers = await count("SELECT COUNT(*) AS count FROM shift_offers WHERE status = 'accepted'");
+    const swaps = await count("SELECT COUNT(*) AS count FROM shift_swaps WHERE status = 'accepted'");
+    const timesheets = await count(
       "SELECT COUNT(*) AS count FROM timesheet_entries WHERE status = 'pending'",
     );
     return {
@@ -137,13 +141,15 @@ export function getDashboardForUser(user: {
     };
   }
 
-  const entryRows = getDb()
+  const db = await getDb();
+  const entryRows = await db
     .prepare(
       `SELECT id, employee_id, work_date, payable_minutes, status
        FROM timesheet_entries
        WHERE employee_id = ?`,
     )
-    .all(user.id) as Row[];
+    .bind(user.id)
+    .all<Row>();
   const entries = entryRows.map((row) => ({
     id: Number(row.id),
     employeeId: Number(row.employee_id),
@@ -157,29 +163,29 @@ export function getDashboardForUser(user: {
     shifts,
     entries,
   });
-  const timesheets = count(
+  const timesheets = await count(
     "SELECT COUNT(*) AS count FROM timesheet_entries WHERE employee_id = ? AND status = 'pending'",
     user.id,
   );
-  const leave = count(
+  const leave = await count(
     "SELECT COUNT(*) AS count FROM leave_requests WHERE employee_id = ? AND status = 'pending'",
     user.id,
   );
-  const offers = count(
+  const offers = await count(
     `SELECT COUNT(*) AS count FROM shift_offers
      WHERE (original_employee_id = ? OR target_employee_id = ?)
        AND status IN ('pending', 'accepted')`,
     user.id,
     user.id,
   );
-  const swaps = count(
+  const swaps = await count(
     `SELECT COUNT(*) AS count FROM shift_swaps
      WHERE (requester_id = ? OR target_employee_id = ?)
        AND status IN ('pending', 'accepted')`,
     user.id,
     user.id,
   );
-  const notifications = count(
+  const notifications = await count(
     "SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL",
     user.id,
   );

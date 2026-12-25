@@ -17,7 +17,7 @@ export async function POST(request: Request, context: IdContext) {
     const id = parseIdParam(rawId);
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, []);
-    const payRun = finalisePayRun(id, manager.id);
+    const payRun = await finalisePayRun(id, manager.id);
     return NextResponse.json({ payRun });
   });
 }

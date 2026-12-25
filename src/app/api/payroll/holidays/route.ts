@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export async function GET() {
   return withApi(async () => {
     await requireApiUser();
-    return NextResponse.json({ holidays: listPublicHolidays() });
+    return NextResponse.json({ holidays: await listPublicHolidays() });
   });
 }
 
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     rejectUnknownKeys(body, ["date", "name"]);
     const date = expectDateString(body.date, "date");
     const name = expectString(body.name, "name", { maxLength: 120 });
-    const holiday = createPublicHoliday({ date, name });
+    const holiday = await createPublicHoliday({ date, name });
     return NextResponse.json({ holiday }, { status: 201 });
   });
 }

@@ -15,7 +15,7 @@ export default async function PayslipPage({
   if (!/^[1-9]\d*$/.test(rawId)) notFound();
   const id = Number(rawId);
   if (!Number.isSafeInteger(id)) notFound();
-  const payslip = getPayslipDetail(id);
+  const payslip = await getPayslipDetail(id);
   if (!payslip) notFound();
   if (user.role !== "manager" && payslip.employeeId !== user.id) notFound();
 

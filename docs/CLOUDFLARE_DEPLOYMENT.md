@@ -1,0 +1,251 @@
+# Cloudflare Workers + D1 deployment runbook
+
+This runbook covers hosting **harbourline** on Cloudflare Workers (Workers Free
+plan) with D1, including first provisioning, clean production bootstrap,
+auto-deploy through GitHub Actions, rollback, secret rotation and
+troubleshooting. The local Next.js + `node:sqlite` development path remains
+unchanged.
+
+Production target values:
+
+- Worker name: `digipark`
+- D1 database: `harbourline`, bound to the Worker as `DB`
+- Live URL template: `https://digipark.<workers-subdomain>.workers.dev`
+  (replace `<workers-subdomain>` with the account's `workers.dev` subdomain;
+  confirm the exact URL after Cloudflare account connection)
+- CI/CD workflow: `.github/workflows/deploy.yml`
+
+## Prerequisites
+
+- Cloudflare account connected to the project (Workers Free plan is sufficient;
+  D1 Free includes up to 500 MB storage and a 7-day recovery/backups window).
+- A fresh D1 database named `harbourline` in that account.
+- GitHub repository access to configure Actions secrets and variables.
+- Local Node 24/npm for build, migration, bootstrap and verification commands.
+- Never commit Cloudflare API tokens, account IDs, bootstrap passwords, hashes
+  or `.dev.vars`/`.env*` files.
+
+## Initial Cloudflare provisioning (Factory Lead)
+
+1. Connect or provision the Cloudflare account. On the Workers Free plan the
+   account's workers.dev subdomain is assigned during connection; record it as
+   `CLOUDFLARE_WORKERS_SUBDOMAIN` after confirming the exact subdomain.
+2. Create the fresh production D1 database:
+
+   ```bash
+   npx cf d1 create harbourline
+   ```
+
+   Confirm it is bound to the Worker as `DB`. `cloudflare.config.ts` declares
+   `name: "digipark"`, binding `DB: bindings.d1({ name: "harbourline" })` and
+   does not commit a database UUID; Cloudflare/provisioning resolves the
+   database by name and the account ID from `CLOUDFLARE_ACCOUNT_ID`.
+3. Create a least-privilege Cloudflare API token with only:
+   - `Workers Scripts:Edit`
+   - `D1:Edit`
+   - `Account Settings:Read`
+
+   Store the token and account ID as GitHub Actions repository secrets named
+   `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. Store the workers.dev
+   subdomain (without `https://` or `.workers.dev`) as the repository variable
+   `CLOUDFLARE_WORKERS_SUBDOMAIN`. Never put these values in the repo, workflow
+   files, comments, logs or PR descriptions.
+4. Apply the production schema to remote D1 (idempotent, forward-only, never
+   seeds demo data):
+
+   ```bash
+   CLOUDFLARE_API_TOKEN=<token> CLOUDFLARE_ACCOUNT_ID=<account> \
+     npm run db:migrate:remote
+   ```
+
+   The same command can be exercised locally against local D1 state with
+   `npm run db:migrate:local`.
+
+## Production manager bootstrap
+
+Production has a fresh database with exactly one private manager account and
+no demo data. Production never runs `db:reset`, never runs the demo seed, and
+never contains `demo1234` demo accounts.
+
+Run the one-time bootstrap with `BOOTSTRAP_MANAGER_EMAIL` plus exactly one of
+`BOOTSTRAP_MANAGER_PASSWORD` (plaintext, at least 8 characters) or
+`BOOTSTRAP_MANAGER_PASSWORD_HASH` (precomputed scrypt hash matching
+`scrypt$<32 hex>$<128 hex>`), and optionally profile overrides
+`BOOTSTRAP_MANAGER_FIRST_NAME`, `BOOTSTRAP_MANAGER_LAST_NAME`,
+`BOOTSTRAP_MANAGER_PREFERRED_NAME`, `BOOTSTRAP_MANAGER_PHONE`. The password is
+stored only as a salted scrypt hash; the CLI never prints the password or hash.
+
+Local D1 dry-run against an isolated state directory:
+
+```bash
+HARBOURLINE_WORKER_STATE_DIR=.tmp/worker-state \
+BOOTSTRAP_MANAGER_EMAIL=<manager email> \
+BOOTSTRAP_MANAGER_PASSWORD='<strong password>' \
+  npm run bootstrap:manager -- --local
+```
+
+Remote production bootstrap:
+
+```bash
+CLOUDFLARE_API_TOKEN=<token> CLOUDFLARE_ACCOUNT_ID=<account> \
+BOOTSTRAP_MANAGER_EMAIL=<manager email> \
+BOOTSTRAP_MANAGER_PASSWORD='<strong password>' \
+  npm run bootstrap:manager -- --remote
+```
+
+Bootstrap behaviour and refusal rules:
+
+- Missing/blank/invalid email, missing or short password, both password and
+  hash supplied, or an invalid hash are rejected before any write.
+- The bootstrap refuses a second run and refuses an existing manager or an
+  existing user with the same email; it leaves existing rows untouched.
+- It creates only the single-business baseline (`Kestrel Pavilion`), two
+  locations, four areas, the one manager user/employee profile, and the
+  migration-provided payroll/leave baseline — never demo staff, messages,
+  channels or shifts.
+- After creation, verify the manager can sign in and that `/api/staff` shows
+  only that account.
+
+For remote bootstrap inputs prefer a precomputed scrypt hash generated in a
+secure environment rather than placing a plaintext password on a command line
+or in shell history. Supply secrets from a secure vault/CI secret or Paperclip
+secure storage; never write them into files in the repository.
+
+## First deploy and auto-deploy policy
+
+1. Run the local verification gates before releasing:
+
+   ```bash
+   npm run db:reset
+   npm run gate
+   npm run test:e2e
+   npm run build:worker
+   npm test
+   ```
+
+2. Initial deploy (or manual re-run) is performed through GitHub Actions:
+   - Push the verified commit to `main` after the Independent Verifier PASS
+     (the release policy is: auto-deploy only after verifier PASS).
+   - Or trigger the workflow manually with `workflow_dispatch` from the
+     Actions tab/CLI when approved.
+3. `.github/workflows/deploy.yml` runs:
+   - `gate`: `npm ci` then `npm run gate` (fail closed).
+   - `deploy` (needs `gate`): `npm ci`; `npm run db:migrate:remote`;
+     `npm run build:worker`; `npx @vinext/cloudflare deploy --skip-build`
+     (Worker `digipark`); `npm run smoke:live` against
+     `https://digipark.${{ vars.CLOUDFLARE_WORKERS_SUBDOMAIN }}.workers.dev`.
+4. The live smoke check (`npm run smoke:live`) fails closed if `/api/health`
+   is not HTTP 200 with exact JSON `{ "status": "ok", "database": "ok" }`, or
+   if `/login` is not HTTP 200 HTML containing `harbourline` (redirects are not
+   followed), or on network/parse errors. It never prints credentials.
+5. After deployment, record the exact live URL
+   (`https://digipark.<workers-subdomain>.workers.dev`) and confirm:
+   - `/api/health` returns exact health JSON with no secrets/stack traces.
+   - `/login`, `/manifest.webmanifest`, `/sw.js` and PWA icons load.
+   - Unauthenticated protected routes redirect/401; the private manager can
+     sign in; authenticated writes persist in D1 across requests.
+
+## Local Worker preview and verification
+
+No Cloudflare credentials are required for local Worker build/preview:
+
+```bash
+npm run build:worker
+npm run db:migrate:local   # idempotent; local D1 state under .tmp/worker-state
+# optional isolated state: HARBOURLINE_WORKER_STATE_DIR=/tmp/worker-state
+npm run preview:worker     # http://localhost:3109
+```
+
+`preview:worker` serves the built Worker on port 3109 against local D1 state
+(shared with `db:migrate:local` and `bootstrap:manager -- --local`). Stop it
+with SIGTERM/SIGINT. The E2E suite remains on port 3107 and its own SQLite
+database.
+
+Other useful commands:
+
+- `npm run db:migrate:local` — apply `migrations/*.sql` to local D1 state
+  (no credentials, idempotent, no demo seed).
+- `npm run db:migrate:remote` — apply the same migrations to remote D1
+  `harbourline`; fails closed if credentials are missing or a migration fails.
+- `npm run bootstrap:manager -- --local|--remote` — clean production manager
+  bootstrap.
+- `npm run gate` — lint, typecheck, Node tests and local Next.js build.
+- `npm run build:worker` — credential-free vinext Cloudflare Worker build.
+- `npm run smoke:live` — post-deploy live smoke check using `WORKER_URL`.
+
+## Migrations policy and rollback
+
+D1 migrations are **forward-only**: `migrations/001...` through `005...` are
+the canonical schema and all additive migration files must sort after existing
+ones. Never edit applied migrations in place or attempt destructive down
+migrations on production. To repair a schema issue, add a new higher-numbered
+migration, verify locally (`npm run db:migrate:local` twice must stay
+idempotent), review it, and redeploy.
+
+Rollback options:
+
+- **Worker code rollback:** redeploy the previous Worker deployment/version
+  from the Cloudflare dashboard/CLI (or revert the bad commit with
+  `git revert <sha>`, push to `main` or run the deploy workflow via
+  `workflow_dispatch`, and redeploy after gate passes). This restores the
+  previous Worker code; migrations already applied stay applied because they
+  are forward-only.
+- **Data recovery:** Workers Free includes a 7-day recovery/backups window for
+  D1. Use Cloudflare's D1 Time Travel/backup restore within that window if a
+  migration damaged data; outside the window restore from any operational export
+  you keep. Free plan D1 storage is limited to 500 MB, and workers.dev has no
+  custom-domain/paid observability guarantees. Take an explicit D1 export
+  before risky maintenance if the data matters.
+
+## Secret rotation, rerun and emergency lockout
+
+- **Rotate `CLOUDFLARE_API_TOKEN` / `CLOUDFLARE_ACCOUNT_ID`:** create a new
+  least-privilege token (`Workers Scripts:Edit`, `D1:Edit`, `Account
+  Settings:Read`), update the GitHub Actions secrets, verify a deploy, then
+  revoke the old token. Account IDs can be re-read from the Cloudflare
+  dashboard; never commit either value.
+- **Rotate the manager password:** the bootstrap CLI is one-time and refuses a
+  second/existing manager, so use the authenticated manager password-change
+  flow (`/api/profile/password`) or an explicitly approved secure reset.
+  Prefer a password manager; rotate immediately if a bootstrap password was
+  exposed and remove it from shell history/CI logs.
+- **Rotate `BOOTSTRAP_MANAGER_PASSWORD_HASH` or rerun bootstrap after
+  cleanup:** bootstrap refuses to run when any manager already exists. Only
+  after a verified, approved full data reset/restore of a fresh D1 database
+  should bootstrap be rerun to recreate the private manager. Never delete the
+  only manager in a running production database without an approved recovery
+  plan.
+- **Emergency lockout handling:** if the manager account is locked out, use a
+  secure out-of-band access procedure: inspect active/inactive sessions,
+  restore D1 to the last good backup within the 7-day Workers Free window, or
+  perform an approved full reset/re-bootstrap (migrations plus one-time
+  bootstrap) from a secure environment. Do not disable auth/RBAC or run the
+  demo seed in production. For suspected credential compromise, rotate the
+  Cloudflare token, rotate the manager password, and revoke sessions/revoke
+  the leaked credential in GitHub/Paperclip.
+
+## Troubleshooting
+
+- **`npm run build:worker` fails:** run `npm install`/`npm ci`, ensure Node 24,
+  and inspect Vite/vinext output. The build must work offline without
+  Cloudflare credentials; never add secrets to make it pass.
+- **`db:migrate:remote` fails closed:** confirm `CLOUDFLARE_API_TOKEN` has
+  `D1:Edit` and `CLOUDFLARE_ACCOUNT_ID` is present, and that the D1 database
+  `harbourline` exists in that account. Migration errors are printed without
+  secrets; fix forward with a new migration.
+- **`bootstrap:manager` refuses:** inspect the error; it refuses missing/invalid
+  env, an existing manager or an existing email by design. Check whether the
+  database is already bootstrapped.
+- **Worker preview cannot start:** ensure `npm run build:worker` ran first and
+  port 3109 is free (`WORKER_PREVIEW_PORT` overrides); clear or choose a fresh
+  `HARBOURLINE_WORKER_STATE_DIR`.
+- **`smoke:live` fails:** check the Worker is deployed, `WORKER_URL` uses the
+  correct `digipark.<workers-subdomain>.workers.dev` host and the D1 binding
+  `DB` is attached. A `503` health response means the Worker could not probe
+  D1; check migrations/binding, not secrets in logs.
+- **PWA assets missing:** confirm `public/` files are included by the Worker
+  build and `/manifest.webmanifest` + `/sw.js` return 200 from the preview or
+  live URL.
+- **Local tests need no credentials:** if a test starts prompting for
+  Cloudflare auth, unset `CLOUDFLARE_*`/`WRANGLER_*` env vars; local Worker
+  preview and migrations run against local D1 state only.

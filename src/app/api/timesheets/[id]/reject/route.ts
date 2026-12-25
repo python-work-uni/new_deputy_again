@@ -18,7 +18,7 @@ export async function POST(request: Request, context: IdContext) {
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, ["reason"]);
     const reason = expectString(body.reason, "reason", { maxLength: 1000 });
-    const entry = rejectTimesheetEntry(id, manager.id, reason);
+    const entry = await rejectTimesheetEntry(id, manager.id, reason);
     return NextResponse.json({ entry });
   });
 }

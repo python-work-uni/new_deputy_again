@@ -17,7 +17,7 @@ export async function GET(_request: Request, context: IdContext) {
     const user = await requireApiUser();
     const { id: rawId } = await context.params;
     const conversationId = parseIdParam(rawId);
-    return NextResponse.json(getConversationHistoryForUser(user.id, conversationId));
+    return NextResponse.json(await getConversationHistoryForUser(user.id, conversationId));
   });
 }
 
@@ -29,7 +29,7 @@ export async function POST(request: Request, context: IdContext) {
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, ["body"]);
     const messageBody = asTeamValidation(() => normalizeMessageBody(body.body));
-    const message = sendConversationMessage(conversationId, user.id, messageBody);
+    const message = await sendConversationMessage(conversationId, user.id, messageBody);
     return NextResponse.json({ message }, { status: 201 });
   });
 }

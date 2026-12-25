@@ -25,8 +25,8 @@ export async function GET() {
   return withApi(async () => {
     await requireApiUser();
     return NextResponse.json({
-      settings: getPayrollSettingsRecord(),
-      taxRules: getTaxRulesRecord(),
+      settings: await getPayrollSettingsRecord(),
+      taxRules: await getTaxRulesRecord(),
     });
   });
 }
@@ -90,7 +90,7 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const settings = updatePayrollSettingsRecord(updates);
+    const settings = await updatePayrollSettingsRecord(updates);
     return NextResponse.json({ settings });
   });
 }

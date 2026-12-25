@@ -15,6 +15,6 @@ export async function POST(_request: Request, context: IdContext) {
     const user = await requireApiUser();
     const { id: rawId } = await context.params;
     const leaveId = parseIdParam(rawId);
-    return NextResponse.json(cancelLeaveRequest(leaveId, user.id));
+    return NextResponse.json(await cancelLeaveRequest(leaveId, user.id));
   });
 }

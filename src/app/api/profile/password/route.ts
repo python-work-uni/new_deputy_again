@@ -25,13 +25,13 @@ export async function POST(request: Request) {
       throw new ApiError(400, "New password must be at least 8 characters");
     }
 
-    const authUser = getAuthUserById(user.id);
+    const authUser = await getAuthUserById(user.id);
     if (!authUser) throw new ApiError(404, "Profile not found");
     if (!verifyPassword(currentPassword, authUser.passwordHash)) {
       throw new ApiError(400, "Current password is incorrect");
     }
 
-    updatePasswordHash(user.id, hashPassword(newPassword));
+    await updatePasswordHash(user.id, hashPassword(newPassword));
     return NextResponse.json({ ok: true });
   });
 }

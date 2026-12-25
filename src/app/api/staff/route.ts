@@ -58,7 +58,7 @@ export async function GET(request: Request) {
       }
       status = statusRaw;
     }
-    return NextResponse.json({ staff: listStaff({ q, locationId, areaId, status }) });
+    return NextResponse.json({ staff: await listStaff({ q, locationId, areaId, status }) });
   });
 }
 
@@ -80,11 +80,11 @@ export async function POST(request: Request) {
     const employmentType = expectEnum(body.employmentType, "employmentType", EMPLOYMENT_TYPES);
     const startDate = expectDateString(body.startDate, "startDate");
     const primaryLocationId = expectInteger(body.primaryLocationId, "primaryLocationId", { min: 1 });
-    if (!locationExists(primaryLocationId)) {
+    if (!await locationExists(primaryLocationId)) {
       throw new ApiError(400, "Primary location does not exist");
     }
     const areaId = expectInteger(body.areaId, "areaId", { min: 1 });
-    if (!areaExists(areaId)) {
+    if (!await areaExists(areaId)) {
       throw new ApiError(400, "Area does not exist");
     }
     const hourlyRateCents = expectInteger(body.hourlyRateCents, "hourlyRateCents", { min: 0 });
@@ -93,7 +93,7 @@ export async function POST(request: Request) {
     const role = hasOwn(body, "role") ? expectEnum(body.role, "role", ROLES) : "employee";
     const active = hasOwn(body, "active") ? expectBoolean(body.active, "active") : true;
 
-    if (emailBelongsToOtherUser(email)) {
+    if (await emailBelongsToOtherUser(email)) {
       throw new ApiError(409, "A staff member with this email already exists");
     }
 
@@ -113,7 +113,7 @@ export async function POST(request: Request) {
       annualLeaveDays,
       sickLeaveDays,
     };
-    const staff = createStaffRecord(input);
+    const staff = await createStaffRecord(input);
     return NextResponse.json({ staff }, { status: 201 });
   });
 }

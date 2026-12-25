@@ -17,7 +17,7 @@ export async function GET(_request: Request, context: IdContext) {
     await requireApiUser();
     const { id: rawId } = await context.params;
     const channelId = parseIdParam(rawId);
-    return NextResponse.json(getChannelHistory(channelId));
+    return NextResponse.json(await getChannelHistory(channelId));
   });
 }
 
@@ -29,7 +29,7 @@ export async function POST(request: Request, context: IdContext) {
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, ["body"]);
     const messageBody = asTeamValidation(() => normalizeMessageBody(body.body));
-    const message = sendChannelMessage(channelId, user.id, messageBody);
+    const message = await sendChannelMessage(channelId, user.id, messageBody);
     return NextResponse.json({ message }, { status: 201 });
   });
 }

@@ -9,8 +9,8 @@ export const metadata = { title: "Availability" };
 
 export default async function AvailabilityPage() {
   const user = await requirePageUser();
-  const availability = getAvailability(user.id);
-  const settings = getBusinessSettings();
+  const availability = await getAvailability(user.id);
+  const settings = await getBusinessSettings();
 
   return (
     <div className="hl-page">

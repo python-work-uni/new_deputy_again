@@ -1,5 +1,4 @@
-import type { SQLOutputValue, DatabaseSync } from "node:sqlite";
-import { getDb, withTransaction } from "./db";
+import { getDb } from "./db";
 import { ApiError } from "./errors";
 import {
   calculatePayslip,
@@ -11,8 +10,9 @@ import {
   type TaxBracket,
 } from "./payroll";
 import { DEFAULT_TIMEZONE } from "./rostering";
+import type { SqlDatabase, SqlStatement } from "./sql";
 
-type Row = Record<string, SQLOutputValue>;
+type Row = Record<string, unknown>;
 
 export const PAYG_DISCLAIMER = "PAYG withholding estimate only — not ATO-certified.";
 
@@ -225,14 +225,14 @@ function fullName(first: unknown, last: unknown, email: unknown, fallback: strin
   return fallback;
 }
 
-function getBusinessTimezone(db: DatabaseSync): string {
-  const row = db.prepare("SELECT timezone FROM business WHERE id = 1").get() as Row | undefined;
+async function getBusinessTimezone(db: SqlDatabase): Promise<string> {
+  const row = await db.prepare("SELECT timezone FROM business WHERE id = 1").first<Row>();
   const timezone = row ? String(row.timezone ?? "").trim() : "";
   return timezone || DEFAULT_TIMEZONE;
 }
 
-function rawSettingsRow(db: DatabaseSync): Row {
-  const row = db.prepare("SELECT * FROM payroll_settings WHERE id = 1").get() as Row | undefined;
+async function rawSettingsRow(db: SqlDatabase): Promise<Row> {
+  const row = await db.prepare("SELECT * FROM payroll_settings WHERE id = 1").first<Row>();
   if (!row) {
     return {
       id: 1,
@@ -263,8 +263,9 @@ function mapSettingsRow(row: Row): PayrollSettingsRecord {
   };
 }
 
-export function getPayrollSettingsRecord(): PayrollSettingsRecord {
-  return mapSettingsRow(rawSettingsRow(getDb()));
+export async function getPayrollSettingsRecord(): Promise<PayrollSettingsRecord> {
+  const db = await getDb();
+  return mapSettingsRow(await rawSettingsRow(db));
 }
 
 function pureSettingsFromRow(row: Row): PayrollSettings {
@@ -280,11 +281,11 @@ function pureSettingsFromRow(row: Row): PayrollSettings {
   };
 }
 
-export function updatePayrollSettingsRecord(
+export async function updatePayrollSettingsRecord(
   input: Partial<Omit<PayrollSettingsRecord, "updatedAt">>,
-): PayrollSettingsRecord {
-  const db = getDb();
-  const current = mapSettingsRow(rawSettingsRow(db));
+): Promise<PayrollSettingsRecord> {
+  const db = await getDb();
+  const current = mapSettingsRow(await rawSettingsRow(db));
   const next: Omit<PayrollSettingsRecord, "updatedAt"> = {
     superRateBps: input.superRateBps ?? current.superRateBps,
     overtimeThresholdMinutes:
@@ -297,37 +298,41 @@ export function updatePayrollSettingsRecord(
       input.publicHolidayMultiplierBps ?? current.publicHolidayMultiplierBps,
   };
   const now = new Date().toISOString();
-  db.prepare(
-    `UPDATE payroll_settings SET
-       super_rate_bps = ?, overtime_threshold_minutes = ?, overtime_multiplier_bps = ?,
-       weekday_multiplier_bps = ?, saturday_multiplier_bps = ?, sunday_multiplier_bps = ?,
-       public_holiday_multiplier_bps = ?, updated_at = ?
-     WHERE id = 1`,
-  ).run(
-    next.superRateBps,
-    next.overtimeThresholdMinutes,
-    next.overtimeMultiplierBps,
-    next.weekdayMultiplierBps,
-    next.saturdayMultiplierBps,
-    next.sundayMultiplierBps,
-    next.publicHolidayMultiplierBps,
-    now,
-  );
+  await db
+    .prepare(
+      `UPDATE payroll_settings SET
+         super_rate_bps = ?, overtime_threshold_minutes = ?, overtime_multiplier_bps = ?,
+         weekday_multiplier_bps = ?, saturday_multiplier_bps = ?, sunday_multiplier_bps = ?,
+         public_holiday_multiplier_bps = ?, updated_at = ?
+       WHERE id = 1`,
+    )
+    .bind(
+      next.superRateBps,
+      next.overtimeThresholdMinutes,
+      next.overtimeMultiplierBps,
+      next.weekdayMultiplierBps,
+      next.saturdayMultiplierBps,
+      next.sundayMultiplierBps,
+      next.publicHolidayMultiplierBps,
+      now,
+    )
+    .run();
   return getPayrollSettingsRecord();
 }
 
-function readTaxRules(db: DatabaseSync): TaxRulesRecord {
-  const settings = rawSettingsRow(db);
-  const yearRow = db
+async function readTaxRules(db: SqlDatabase): Promise<TaxRulesRecord> {
+  const settings = await rawSettingsRow(db);
+  const yearRow = await db
     .prepare("SELECT tax_year FROM tax_brackets ORDER BY tax_year DESC LIMIT 1")
-    .get() as Row | undefined;
+    .first<Row>();
   const taxYear = yearRow ? String(yearRow.tax_year) : "2025-26";
-  const rows = db
+  const rows = await db
     .prepare(
       `SELECT lower_bound_cents, upper_bound_cents, base_tax_cents, rate_bps
        FROM tax_brackets WHERE tax_year = ? ORDER BY lower_bound_cents ASC`,
     )
-    .all(taxYear) as Row[];
+    .bind(taxYear)
+    .all<Row>();
   const brackets: TaxBracketRecord[] = rows.map((row) => ({
     lowerBoundCents: Number(row.lower_bound_cents),
     upperBoundCents: optionalNumber(row.upper_bound_cents),
@@ -342,8 +347,8 @@ function readTaxRules(db: DatabaseSync): TaxRulesRecord {
   };
 }
 
-export function getTaxRulesRecord(): TaxRulesRecord {
-  return readTaxRules(getDb());
+export async function getTaxRulesRecord(): Promise<TaxRulesRecord> {
+  return readTaxRules(await getDb());
 }
 
 function pureBrackets(rules: TaxRulesRecord): TaxBracket[] {
@@ -360,36 +365,42 @@ function mapHolidayRow(row: Row): HolidayRecord {
   };
 }
 
-export function listPublicHolidays(db: DatabaseSync = getDb()): HolidayRecord[] {
-  const rows = db
+export async function listPublicHolidays(dbArg?: SqlDatabase): Promise<HolidayRecord[]> {
+  const db = dbArg ?? (await getDb());
+  const rows = await db
     .prepare(
       "SELECT id, date, name, created_at, updated_at FROM public_holidays ORDER BY date ASC, id ASC",
     )
-    .all() as Row[];
+    .all<Row>();
   return rows.map(mapHolidayRow);
 }
 
-function listPublicHolidayDates(db: DatabaseSync): string[] {
-  const rows = db
+async function listPublicHolidayDates(db: SqlDatabase): Promise<string[]> {
+  const rows = await db
     .prepare("SELECT date FROM public_holidays ORDER BY date ASC, id ASC")
-    .all() as Row[];
+    .all<Row>();
   return rows.map((row) => String(row.date));
 }
 
-function getPublicHolidayRow(db: DatabaseSync, id: number): Row | undefined {
+async function getPublicHolidayRow(db: SqlDatabase, id: number): Promise<Row | null> {
   return db
     .prepare("SELECT id, date, name, created_at, updated_at FROM public_holidays WHERE id = ?")
-    .get(id) as Row | undefined;
+    .bind(id)
+    .first<Row>();
 }
 
-export function createPublicHoliday(input: { date: string; name: string }): HolidayRecord {
-  const db = getDb();
+export async function createPublicHoliday(input: {
+  date: string;
+  name: string;
+}): Promise<HolidayRecord> {
+  const db = await getDb();
   const now = new Date().toISOString();
   try {
-    const result = db
+    const result = await db
       .prepare("INSERT INTO public_holidays (date, name, created_at, updated_at) VALUES (?, ?, ?, ?)")
-      .run(input.date, input.name, now, now);
-    const row = getPublicHolidayRow(db, Number(result.lastInsertRowid));
+      .bind(input.date, input.name, now, now)
+      .run();
+    const row = await getPublicHolidayRow(db, Number(result.lastInsertRowid));
     if (!row) throw new ApiError(500, "Could not create public holiday");
     return mapHolidayRow(row);
   } catch (error) {
@@ -401,39 +412,37 @@ export function createPublicHoliday(input: { date: string; name: string }): Holi
   }
 }
 
-export function updatePublicHoliday(
+export async function updatePublicHoliday(
   id: number,
   input: { date?: string; name?: string },
-): HolidayRecord {
-  const db = getDb();
-  const existing = getPublicHolidayRow(db, id);
+): Promise<HolidayRecord> {
+  const db = await getDb();
+  const existing = await getPublicHolidayRow(db, id);
   if (!existing) throw new ApiError(404, "Public holiday not found");
   const date = input.date ?? String(existing.date);
   const name = input.name ?? String(existing.name);
   const now = new Date().toISOString();
   try {
-    db.prepare("UPDATE public_holidays SET date = ?, name = ?, updated_at = ? WHERE id = ?").run(
-      date,
-      name,
-      now,
-      id,
-    );
+    await db
+      .prepare("UPDATE public_holidays SET date = ?, name = ?, updated_at = ? WHERE id = ?")
+      .bind(date, name, now, id)
+      .run();
   } catch (error) {
     if (/unique|constraint/i.test(String((error as Error)?.message ?? ""))) {
       throw new ApiError(409, "A public holiday already exists for this date");
     }
     throw error;
   }
-  const row = getPublicHolidayRow(db, id);
+  const row = await getPublicHolidayRow(db, id);
   if (!row) throw new ApiError(404, "Public holiday not found");
   return mapHolidayRow(row);
 }
 
-export function deletePublicHoliday(id: number): { deleted: true; id: number } {
-  const db = getDb();
-  const existing = getPublicHolidayRow(db, id);
+export async function deletePublicHoliday(id: number): Promise<{ deleted: true; id: number }> {
+  const db = await getDb();
+  const existing = await getPublicHolidayRow(db, id);
   if (!existing) throw new ApiError(404, "Public holiday not found");
-  db.prepare("DELETE FROM public_holidays WHERE id = ?").run(id);
+  await db.prepare("DELETE FROM public_holidays WHERE id = ?").bind(id).run();
   return { deleted: true, id };
 }
 
@@ -450,19 +459,23 @@ function mapAdjustmentRow(row: Row): AdjustmentRecord {
   };
 }
 
-function getPayRunRow(db: DatabaseSync, id: number): Row | undefined {
-  return db.prepare("SELECT * FROM pay_runs WHERE id = ?").get(id) as Row | undefined;
+async function getPayRunRow(db: SqlDatabase, id: number): Promise<Row | null> {
+  return db.prepare("SELECT * FROM pay_runs WHERE id = ?").bind(id).first<Row>();
 }
 
-function getUserDisplayName(db: DatabaseSync, userId: number | null): string | null {
+async function getUserDisplayName(
+  db: SqlDatabase,
+  userId: number | null,
+): Promise<string | null> {
   if (userId === null) return null;
-  const row = db
+  const row = await db
     .prepare(
       `SELECT u.id, u.email, ep.first_name, ep.last_name
        FROM users u LEFT JOIN employee_profiles ep ON ep.user_id = u.id
        WHERE u.id = ?`,
     )
-    .get(userId) as Row | undefined;
+    .bind(userId)
+    .first<Row>();
   if (!row) return null;
   return fullName(row.first_name, row.last_name, row.email, `User ${userId}`);
 }
@@ -534,25 +547,26 @@ interface DraftPreview {
   employees: PayRunEmployee[];
 }
 
-function buildDraftPreview(db: DatabaseSync, runRow: Row): DraftPreview {
+async function buildDraftPreview(db: SqlDatabase, runRow: Row): Promise<DraftPreview> {
   const runId = Number(runRow.id);
   const periodStart = String(runRow.period_start);
   const periodEnd = String(runRow.period_end);
-  const timezone = getBusinessTimezone(db);
-  const settings = pureSettingsFromRow(rawSettingsRow(db));
-  const rules = readTaxRules(db);
+  const timezone = await getBusinessTimezone(db);
+  const settings = pureSettingsFromRow(await rawSettingsRow(db));
+  const rules = await readTaxRules(db);
   const taxBrackets = pureBrackets(rules);
-  const holidayDates = listPublicHolidayDates(db);
+  const holidayDates = await listPublicHolidayDates(db);
 
-  const adjustmentRows = db
+  const adjustmentRows = await db
     .prepare(
       `SELECT id, pay_run_id, employee_id, type, label, amount_cents, created_by,
               created_at, updated_at
        FROM pay_run_adjustments WHERE pay_run_id = ? ORDER BY id ASC`,
     )
-    .all(runId) as Row[];
+    .bind(runId)
+    .all<Row>();
 
-  const entryRows = db
+  const entryRows = await db
     .prepare(
       `SELECT te.id, te.employee_id, te.started_at, te.ended_at, te.break_minutes,
               u.email, ep.first_name, ep.last_name, ep.hourly_rate_cents
@@ -565,7 +579,8 @@ function buildDraftPreview(db: DatabaseSync, runRow: Row): DraftPreview {
          AND u.active = 1
        ORDER BY te.employee_id ASC, te.id ASC`,
     )
-    .all(periodStart, periodEnd) as Row[];
+    .bind(periodStart, periodEnd)
+    .all<Row>();
 
   interface EmployeeInfo {
     employeeId: number;
@@ -619,13 +634,14 @@ function buildDraftPreview(db: DatabaseSync, runRow: Row): DraftPreview {
   for (const employeeId of Array.from(employeeIds)) {
     if (infoById.has(employeeId)) continue;
     if (!entriesByEmployee.has(employeeId)) {
-      const row = db
+      const row = await db
         .prepare(
           `SELECT u.id AS employee_id, u.email, ep.first_name, ep.last_name, ep.hourly_rate_cents
            FROM users u JOIN employee_profiles ep ON ep.user_id = u.id
            WHERE u.id = ? AND u.active = 1`,
         )
-        .get(employeeId) as Row | undefined;
+        .bind(employeeId)
+        .first<Row>();
       if (!row) {
         // Inactive or profile-less adjustment recipients are excluded from drafts.
         adjustmentsByEmployee.delete(employeeId);
@@ -737,9 +753,9 @@ function parseTotalsSnapshot(row: Row): { totals: PayRunTotals; employees: PayRu
   }
 }
 
-export function getPayRunDetail(id: number): PayRunDetail | null {
-  const db = getDb();
-  const row = getPayRunRow(db, id);
+export async function getPayRunDetail(id: number): Promise<PayRunDetail | null> {
+  const db = await getDb();
+  const row = await getPayRunRow(db, id);
   if (!row) return null;
   const status = String(row.status) === "finalised" ? "finalised" : "draft";
   const createdBy = Number(row.created_by);
@@ -751,7 +767,7 @@ export function getPayRunDetail(id: number): PayRunDetail | null {
     totals = snapshot.totals;
     employees = snapshot.employees;
   } else {
-    const preview = buildDraftPreview(db, row);
+    const preview = await buildDraftPreview(db, row);
     totals = preview.totals;
     employees = preview.employees;
   }
@@ -763,29 +779,34 @@ export function getPayRunDetail(id: number): PayRunDetail | null {
     runNumber: optionalNumber(row.run_number),
     periodDays: Number(row.period_days),
     createdBy,
-    createdByName: getUserDisplayName(db, createdBy) ?? `User ${createdBy}`,
+    createdByName: (await getUserDisplayName(db, createdBy)) ?? `User ${createdBy}`,
     createdAt: String(row.created_at),
     updatedAt: String(row.updated_at),
     finalisedBy,
     finalisedByName:
-      finalisedBy === null ? null : getUserDisplayName(db, finalisedBy) ?? `User ${finalisedBy}`,
+      finalisedBy === null
+        ? null
+        : (await getUserDisplayName(db, finalisedBy)) ?? `User ${finalisedBy}`,
     finalisedAt: optionalText(row.finalised_at),
     totals,
     employees,
   };
 }
 
-export function listPayRuns(): PayRunSummary[] {
-  const db = getDb();
-  const rows = db
+export async function listPayRuns(): Promise<PayRunSummary[]> {
+  const db = await getDb();
+  const rows = await db
     .prepare("SELECT * FROM pay_runs ORDER BY created_at DESC, id DESC")
-    .all() as Row[];
-  return rows.map((row) => {
+    .all<Row>();
+  const summaries: PayRunSummary[] = [];
+  for (const row of rows) {
     const status = String(row.status) === "finalised" ? "finalised" : "draft";
     const totals =
-      status === "finalised" ? parseTotalsSnapshot(row).totals : buildDraftPreview(db, row).totals;
+      status === "finalised"
+        ? parseTotalsSnapshot(row).totals
+        : (await buildDraftPreview(db, row)).totals;
     const createdBy = Number(row.created_by);
-    return {
+    summaries.push({
       id: Number(row.id),
       periodStart: String(row.period_start),
       periodEnd: String(row.period_end),
@@ -793,38 +814,40 @@ export function listPayRuns(): PayRunSummary[] {
       runNumber: optionalNumber(row.run_number),
       periodDays: Number(row.period_days),
       createdBy,
-      createdByName: getUserDisplayName(db, createdBy) ?? `User ${createdBy}`,
+      createdByName: (await getUserDisplayName(db, createdBy)) ?? `User ${createdBy}`,
       createdAt: String(row.created_at),
       updatedAt: String(row.updated_at),
       finalisedAt: optionalText(row.finalised_at),
       totals,
-    };
-  });
+    });
+  }
+  return summaries;
 }
 
-export function createPayRunDraft(input: {
+export async function createPayRunDraft(input: {
   periodStart: string;
   periodEnd: string;
   createdBy: number;
-}): PayRunDetail {
+}): Promise<PayRunDetail> {
   const periodDays = getPeriodDays(input.periodStart, input.periodEnd);
   if (periodDays <= 0) throw new ApiError(400, "periodEnd must be on or after periodStart");
   if (periodDays > 366) throw new ApiError(400, "Pay run period must be 366 days or fewer");
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
-  const result = db
+  const result = await db
     .prepare(
       `INSERT INTO pay_runs (
          period_start, period_end, status, run_number, period_days,
          created_by, created_at, updated_at
        ) VALUES (?, ?, 'draft', NULL, ?, ?, ?, ?)`,
     )
-    .run(input.periodStart, input.periodEnd, periodDays, input.createdBy, now, now);
-  return getPayRunDetail(Number(result.lastInsertRowid))!;
+    .bind(input.periodStart, input.periodEnd, periodDays, input.createdBy, now, now)
+    .run();
+  return (await getPayRunDetail(Number(result.lastInsertRowid)))!;
 }
 
-function requireDraftRunRow(db: DatabaseSync, runId: number): Row {
-  const row = getPayRunRow(db, runId);
+async function requireDraftRunRow(db: SqlDatabase, runId: number): Promise<Row> {
+  const row = await getPayRunRow(db, runId);
   if (!row) throw new ApiError(404, "Pay run not found");
   if (String(row.status) !== "draft") {
     throw new ApiError(409, "Finalised pay runs are immutable");
@@ -832,38 +855,45 @@ function requireDraftRunRow(db: DatabaseSync, runId: number): Row {
   return row;
 }
 
-export function getPayRunDraftStatus(runId: number): "draft" | "finalised" | null {
-  const row = getPayRunRow(getDb(), runId);
+export async function getPayRunDraftStatus(
+  runId: number,
+): Promise<"draft" | "finalised" | null> {
+  const db = await getDb();
+  const row = await getPayRunRow(db, runId);
   if (!row) return null;
   return String(row.status) === "finalised" ? "finalised" : "draft";
 }
 
-export function deleteDraftPayRun(runId: number): { deleted: true; id: number } {
-  const db = getDb();
-  withTransaction(db, () => {
-    requireDraftRunRow(db, runId);
-    db.prepare("DELETE FROM pay_runs WHERE id = ?").run(runId);
-  });
+export async function deleteDraftPayRun(
+  runId: number,
+): Promise<{ deleted: true; id: number }> {
+  const db = await getDb();
+  await requireDraftRunRow(db, runId);
+  await db.batch([db.prepare("DELETE FROM pay_runs WHERE id = ?").bind(runId)]);
   return { deleted: true, id: runId };
 }
 
-export function recalculatePayRun(runId: number): PayRunDetail {
-  const db = getDb();
-  requireDraftRunRow(db, runId);
-  return getPayRunDetail(runId)!;
+export async function recalculatePayRun(runId: number): Promise<PayRunDetail> {
+  const db = await getDb();
+  await requireDraftRunRow(db, runId);
+  return (await getPayRunDetail(runId))!;
 }
 
-function requireActiveEmployeeProfile(db: DatabaseSync, employeeId: number): void {
-  const row = db
+async function requireActiveEmployeeProfile(
+  db: SqlDatabase,
+  employeeId: number,
+): Promise<void> {
+  const row = await db
     .prepare(
       `SELECT u.id FROM users u JOIN employee_profiles ep ON ep.user_id = u.id
        WHERE u.id = ? AND u.active = 1`,
     )
-    .get(employeeId) as Row | undefined;
+    .bind(employeeId)
+    .first<Row>();
   if (!row) throw new ApiError(400, "Employee is invalid or inactive");
 }
 
-export function addPayRunAdjustment(
+export async function addPayRunAdjustment(
   runId: number,
   createdBy: number,
   input: {
@@ -872,69 +902,72 @@ export function addPayRunAdjustment(
     label: string;
     amountCents: number;
   },
-): AdjustmentRecord {
-  const db = getDb();
-  return withTransaction(db, () => {
-    requireDraftRunRow(db, runId);
-    requireActiveEmployeeProfile(db, input.employeeId);
-    const now = new Date().toISOString();
-    const result = db
-      .prepare(
-        `INSERT INTO pay_run_adjustments (
-           pay_run_id, employee_id, type, label, amount_cents, created_by, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      )
-      .run(runId, input.employeeId, input.type, input.label, input.amountCents, createdBy, now, now);
-    return mapAdjustmentRow(
-      db
-        .prepare("SELECT * FROM pay_run_adjustments WHERE id = ?")
-        .get(Number(result.lastInsertRowid)) as Row,
-    );
-  });
+): Promise<AdjustmentRecord> {
+  const db = await getDb();
+  await requireDraftRunRow(db, runId);
+  await requireActiveEmployeeProfile(db, input.employeeId);
+  const now = new Date().toISOString();
+  const result = await db
+    .prepare(
+      `INSERT INTO pay_run_adjustments (
+         pay_run_id, employee_id, type, label, amount_cents, created_by, created_at, updated_at
+       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(runId, input.employeeId, input.type, input.label, input.amountCents, createdBy, now, now)
+    .run();
+  const row = await db
+    .prepare("SELECT * FROM pay_run_adjustments WHERE id = ?")
+    .bind(Number(result.lastInsertRowid))
+    .first<Row>();
+  return mapAdjustmentRow(row!);
 }
 
-export function updatePayRunAdjustment(
+export async function updatePayRunAdjustment(
   runId: number,
   adjustmentId: number,
   input: { type?: "allowance" | "deduction"; label?: string; amountCents?: number },
-): AdjustmentRecord {
-  const db = getDb();
-  return withTransaction(db, () => {
-    requireDraftRunRow(db, runId);
-    const existing = db
-      .prepare("SELECT * FROM pay_run_adjustments WHERE id = ? AND pay_run_id = ?")
-      .get(adjustmentId, runId) as Row | undefined;
-    if (!existing) throw new ApiError(404, "Adjustment not found");
-    const type = input.type ?? (String(existing.type) as "allowance" | "deduction");
-    const label = input.label ?? String(existing.label);
-    const amountCents = input.amountCents ?? Number(existing.amount_cents);
-    const now = new Date().toISOString();
-    db.prepare(
+): Promise<AdjustmentRecord> {
+  const db = await getDb();
+  await requireDraftRunRow(db, runId);
+  const existing = await db
+    .prepare("SELECT * FROM pay_run_adjustments WHERE id = ? AND pay_run_id = ?")
+    .bind(adjustmentId, runId)
+    .first<Row>();
+  if (!existing) throw new ApiError(404, "Adjustment not found");
+  const type = input.type ?? (String(existing.type) as "allowance" | "deduction");
+  const label = input.label ?? String(existing.label);
+  const amountCents = input.amountCents ?? Number(existing.amount_cents);
+  const now = new Date().toISOString();
+  await db
+    .prepare(
       `UPDATE pay_run_adjustments SET type = ?, label = ?, amount_cents = ?, updated_at = ?
        WHERE id = ? AND pay_run_id = ?`,
-    ).run(type, label, amountCents, now, adjustmentId, runId);
-    return mapAdjustmentRow(
-      db.prepare("SELECT * FROM pay_run_adjustments WHERE id = ?").get(adjustmentId) as Row,
-    );
-  });
+    )
+    .bind(type, label, amountCents, now, adjustmentId, runId)
+    .run();
+  const row = await db
+    .prepare("SELECT * FROM pay_run_adjustments WHERE id = ?")
+    .bind(adjustmentId)
+    .first<Row>();
+  return mapAdjustmentRow(row!);
 }
 
-export function deletePayRunAdjustment(
+export async function deletePayRunAdjustment(
   runId: number,
   adjustmentId: number,
-): { deleted: true; id: number } {
-  const db = getDb();
-  withTransaction(db, () => {
-    requireDraftRunRow(db, runId);
-    const existing = db
-      .prepare("SELECT id FROM pay_run_adjustments WHERE id = ? AND pay_run_id = ?")
-      .get(adjustmentId, runId) as Row | undefined;
-    if (!existing) throw new ApiError(404, "Adjustment not found");
-    db.prepare("DELETE FROM pay_run_adjustments WHERE id = ? AND pay_run_id = ?").run(
-      adjustmentId,
-      runId,
-    );
-  });
+): Promise<{ deleted: true; id: number }> {
+  const db = await getDb();
+  await requireDraftRunRow(db, runId);
+  const existing = await db
+    .prepare("SELECT id FROM pay_run_adjustments WHERE id = ? AND pay_run_id = ?")
+    .bind(adjustmentId, runId)
+    .first<Row>();
+  if (!existing) throw new ApiError(404, "Adjustment not found");
+  await db.batch([
+    db
+      .prepare("DELETE FROM pay_run_adjustments WHERE id = ? AND pay_run_id = ?")
+      .bind(adjustmentId, runId),
+  ]);
   return { deleted: true, id: adjustmentId };
 }
 
@@ -949,241 +982,267 @@ function notificationBody(
   return `Your payslip for ${periodStart} to ${periodEnd} (Run #${runNumber}) has been issued. Gross ${money(grossCents)}, net ${money(netCents)}.`;
 }
 
-export function finalisePayRun(runId: number, managerId: number): PayRunDetail {
-  const db = getDb();
+export async function finalisePayRun(runId: number, managerId: number): Promise<PayRunDetail> {
+  const db = await getDb();
   try {
-    withTransaction(db, () => {
-      const row = getPayRunRow(db, runId);
-      if (!row) throw new ApiError(404, "Pay run not found");
-      if (String(row.status) !== "draft") {
-        throw new ApiError(409, "Pay run is already finalised and immutable");
-      }
-      const periodStart = String(row.period_start);
-      const periodEnd = String(row.period_end);
-      const preview = buildDraftPreview(db, row);
-      if (preview.employees.length === 0) {
-        throw new ApiError(409, "No approved entries or employees to finalise in this pay run");
-      }
-      const maxRow = db
-        .prepare("SELECT COALESCE(MAX(run_number), 0) AS maxRun FROM pay_runs WHERE run_number IS NOT NULL")
-        .get() as Row;
-      const runNumber = Number(maxRow.maxRun) + 1;
-      const now = new Date().toISOString();
-      const rawSettings = rawSettingsRow(db);
-      const settings = pureSettingsFromRow(rawSettings);
-      const rules = readTaxRules(db);
-      const holidays = listPublicHolidayDates(db);
+    const row = await getPayRunRow(db, runId);
+    if (!row) throw new ApiError(404, "Pay run not found");
+    if (String(row.status) !== "draft") {
+      throw new ApiError(409, "Pay run is already finalised and immutable");
+    }
+    const periodStart = String(row.period_start);
+    const periodEnd = String(row.period_end);
+    const preview = await buildDraftPreview(db, row);
+    if (preview.employees.length === 0) {
+      throw new ApiError(409, "No approved entries or employees to finalise in this pay run");
+    }
+    const maxRow = await db
+      .prepare("SELECT COALESCE(MAX(run_number), 0) AS maxRun FROM pay_runs WHERE run_number IS NOT NULL")
+      .first<Row>();
+    const runNumber = Number(maxRow?.maxRun ?? 0) + 1;
+    const now = new Date().toISOString();
+    const rawSettings = await rawSettingsRow(db);
+    const settings = pureSettingsFromRow(rawSettings);
+    const rules = await readTaxRules(db);
+    const holidays = await listPublicHolidayDates(db);
+    const maxPayslipRow = await db
+      .prepare("SELECT COALESCE(MAX(id), 0) AS maxId FROM payslips")
+      .first<Row>();
+    let nextPayslipId = Number(maxPayslipRow?.maxId ?? 0) + 1;
 
-      const insertPayslip = db.prepare(
-        `INSERT INTO payslips (
-           pay_run_id, employee_id, pay_period_start, pay_period_end, run_number,
-           ordinary_minutes, overtime_minutes, hourly_rate_cents,
-           ordinary_pay_cents, overtime_pay_cents, allowances_cents, deductions_cents,
-           gross_cents, taxable_gross_cents, super_cents, payg_cents, net_cents, created_at
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      );
-      const insertLine = db.prepare(
-        `INSERT INTO payslip_lines (
-           payslip_id, line_order, line_type, work_date, day_type, minutes,
-           hourly_rate_cents, day_multiplier_bps, overtime_multiplier_bps,
-           amount_cents, description
-         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      );
-      const insertNotification = db.prepare(
-        `INSERT INTO notifications (user_id, type, title, body, entity_type, entity_id, read_at, created_at)
-         VALUES (?, 'payslip_issued', 'Payslip issued', ?, 'payslip', ?, NULL, ?)`,
-      );
+    const statements: SqlStatement[] = [];
+    const snapshotEmployees: PayRunEmployee[] = [];
+    const includedEntryIds: number[] = [];
 
-      const snapshotEmployees: PayRunEmployee[] = [];
-      const includedEntryIds: number[] = [];
-
-      for (const employee of preview.employees) {
-        const payslipResult = insertPayslip.run(
-          runId,
-          employee.employeeId,
-          periodStart,
-          periodEnd,
-          runNumber,
-          employee.ordinaryMinutes,
-          employee.overtimeMinutes,
-          employee.hourlyRateCents,
-          employee.ordinaryPayCents,
-          employee.overtimePayCents,
-          employee.allowancesCents,
-          employee.deductionsCents,
-          employee.grossCents,
-          employee.taxableGrossCents,
-          employee.superCents,
-          employee.paygCents,
-          employee.netCents,
-          now,
-        );
-        const payslipId = Number(payslipResult.lastInsertRowid);
-        let lineOrder = 0;
-
-        for (const day of employee.days) {
-          const multiplier = daysForDayType(day.dayType, settings);
-          if (day.ordinaryMinutes > 0) {
-            lineOrder += 1;
-            insertLine.run(
-              payslipId,
-              lineOrder,
-              "ordinary",
-              day.workDate,
-              day.dayType,
-              day.ordinaryMinutes,
-              employee.hourlyRateCents,
-              multiplier,
-              null,
-              day.ordinaryPayCents,
-              `Ordinary — ${dayTypeLabel(day.dayType)} (${day.workDate})`,
-            );
-          }
-          if (day.overtimeMinutes > 0) {
-            lineOrder += 1;
-            insertLine.run(
-              payslipId,
-              lineOrder,
-              "overtime",
-              day.workDate,
-              day.dayType,
-              day.overtimeMinutes,
-              employee.hourlyRateCents,
-              multiplier,
-              settings.overtimeMultiplierBps,
-              day.overtimePayCents,
-              `Overtime — ${dayTypeLabel(day.dayType)} (${day.workDate})`,
-            );
-          }
-        }
-        for (const adjustment of employee.adjustments) {
-          lineOrder += 1;
-          insertLine.run(
+    for (const employee of preview.employees) {
+      const payslipId = nextPayslipId;
+      nextPayslipId += 1;
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO payslips (
+               id, pay_run_id, employee_id, pay_period_start, pay_period_end, run_number,
+               ordinary_minutes, overtime_minutes, hourly_rate_cents,
+               ordinary_pay_cents, overtime_pay_cents, allowances_cents, deductions_cents,
+               gross_cents, taxable_gross_cents, super_cents, payg_cents, net_cents, created_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
             payslipId,
-            lineOrder,
-            adjustment.type,
-            null,
-            null,
-            null,
-            null,
-            null,
-            null,
-            adjustment.amountCents,
-            adjustment.label,
-          );
-        }
-        lineOrder += 1;
-        insertLine.run(
-          payslipId,
-          lineOrder,
-          "super",
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          employee.superCents,
-          "Superannuation (estimate)",
-        );
-        lineOrder += 1;
-        insertLine.run(
-          payslipId,
-          lineOrder,
-          "payg",
-          null,
-          null,
-          null,
-          null,
-          null,
-          null,
-          employee.paygCents,
-          "PAYG withholding (estimate)",
-        );
-
-        snapshotEmployees.push({ ...employee, payslipId });
-        includedEntryIds.push(...employee.timesheetEntryIds);
-        insertNotification.run(
-          employee.employeeId,
-          notificationBody(
+            runId,
+            employee.employeeId,
             periodStart,
             periodEnd,
             runNumber,
+            employee.ordinaryMinutes,
+            employee.overtimeMinutes,
+            employee.hourlyRateCents,
+            employee.ordinaryPayCents,
+            employee.overtimePayCents,
+            employee.allowancesCents,
+            employee.deductionsCents,
             employee.grossCents,
+            employee.taxableGrossCents,
+            employee.superCents,
+            employee.paygCents,
             employee.netCents,
+            now,
           ),
-          payslipId,
-          now,
+      );
+      let lineOrder = 0;
+      const addLine = (
+        lineType: "ordinary" | "overtime" | "allowance" | "deduction" | "super" | "payg",
+        workDate: string | null,
+        dayType: string | null,
+        minutes: number | null,
+        hourlyRateCents: number | null,
+        dayMultiplierBps: number | null,
+        overtimeMultiplierBps: number | null,
+        amountCents: number,
+        description: string,
+      ) => {
+        lineOrder += 1;
+        statements.push(
+          db
+            .prepare(
+              `INSERT INTO payslip_lines (
+                 payslip_id, line_order, line_type, work_date, day_type, minutes,
+                 hourly_rate_cents, day_multiplier_bps, overtime_multiplier_bps,
+                 amount_cents, description
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            )
+            .bind(
+              payslipId,
+              lineOrder,
+              lineType,
+              workDate,
+              dayType,
+              minutes,
+              hourlyRateCents,
+              dayMultiplierBps,
+              overtimeMultiplierBps,
+              amountCents,
+              description,
+            ),
+        );
+      };
+
+      for (const day of employee.days) {
+        const multiplier = daysForDayType(day.dayType, settings);
+        if (day.ordinaryMinutes > 0) {
+          addLine(
+            "ordinary",
+            day.workDate,
+            day.dayType,
+            day.ordinaryMinutes,
+            employee.hourlyRateCents,
+            multiplier,
+            null,
+            day.ordinaryPayCents,
+            `Ordinary — ${dayTypeLabel(day.dayType)} (${day.workDate})`,
+          );
+        }
+        if (day.overtimeMinutes > 0) {
+          addLine(
+            "overtime",
+            day.workDate,
+            day.dayType,
+            day.overtimeMinutes,
+            employee.hourlyRateCents,
+            multiplier,
+            settings.overtimeMultiplierBps,
+            day.overtimePayCents,
+            `Overtime — ${dayTypeLabel(day.dayType)} (${day.workDate})`,
+          );
+        }
+      }
+      for (const adjustment of employee.adjustments) {
+        addLine(
+          adjustment.type,
+          null,
+          null,
+          null,
+          null,
+          null,
+          null,
+          adjustment.amountCents,
+          adjustment.label,
         );
       }
+      addLine(
+        "super",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        employee.superCents,
+        "Superannuation (estimate)",
+      );
+      addLine(
+        "payg",
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        employee.paygCents,
+        "PAYG withholding (estimate)",
+      );
 
-      if (includedEntryIds.length > 0) {
-        const placeholders = includedEntryIds.map(() => "?").join(",");
-        const updateResult = db
+      snapshotEmployees.push({ ...employee, payslipId });
+      includedEntryIds.push(...employee.timesheetEntryIds);
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO notifications (user_id, type, title, body, entity_type, entity_id, read_at, created_at)
+             VALUES (?, 'payslip_issued', 'Payslip issued', ?, 'payslip', ?, NULL, ?)`,
+          )
+          .bind(
+            employee.employeeId,
+            notificationBody(
+              periodStart,
+              periodEnd,
+              runNumber,
+              employee.grossCents,
+              employee.netCents,
+            ),
+            payslipId,
+            now,
+          ),
+      );
+    }
+
+    if (includedEntryIds.length > 0) {
+      const placeholders = includedEntryIds.map(() => "?").join(",");
+      statements.push(
+        db
           .prepare(
             `UPDATE timesheet_entries SET pay_run_id = ?
              WHERE id IN (${placeholders}) AND status = 'approved' AND pay_run_id IS NULL`,
           )
-          .run(runId, ...includedEntryIds);
-        if (Number(updateResult.changes) !== includedEntryIds.length) {
-          throw new ApiError(
-            409,
-            "Timesheet entries changed during finalisation; pay run was not finalised",
-          );
-        }
-      }
+          .bind(runId, ...includedEntryIds),
+      );
+    }
 
-      const settingsSnapshot = JSON.stringify({
-        settings,
-        taxRules: {
-          taxYear: rules.taxYear,
-          medicareLevyBps: rules.medicareLevyBps,
-          brackets: rules.brackets,
-          disclaimer: rules.disclaimer,
-        },
-        publicHolidays: holidays,
-        capturedAt: now,
-      });
-      const totalsSnapshot = JSON.stringify({
-        ...preview.totals,
-        totals: preview.totals,
-        employees: snapshotEmployees,
-      });
-      const runResult = db
+    const settingsSnapshot = JSON.stringify({
+      settings,
+      taxRules: {
+        taxYear: rules.taxYear,
+        medicareLevyBps: rules.medicareLevyBps,
+        brackets: rules.brackets,
+        disclaimer: rules.disclaimer,
+      },
+      publicHolidays: holidays,
+      capturedAt: now,
+    });
+    const totalsSnapshot = JSON.stringify({
+      ...preview.totals,
+      totals: preview.totals,
+      employees: snapshotEmployees,
+    });
+    statements.push(
+      db
         .prepare(
           `UPDATE pay_runs SET
              status = 'finalised', run_number = ?, finalised_by = ?, finalised_at = ?,
              settings_snapshot = ?, totals_snapshot = ?, updated_at = ?
            WHERE id = ? AND status = 'draft' AND run_number IS NULL`,
         )
-        .run(runNumber, managerId, now, settingsSnapshot, totalsSnapshot, now, runId);
-      if (Number(runResult.changes) !== 1) {
-        throw new ApiError(409, "Pay run is already finalised and immutable");
-      }
-    });
+        .bind(runNumber, managerId, now, settingsSnapshot, totalsSnapshot, now, runId),
+    );
+
+    await db.batch(statements);
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (/unique|constraint/i.test(String((error as Error)?.message ?? ""))) {
-      throw new ApiError(409, "Pay run could not be finalised because it is locked or already finalised");
+      throw new ApiError(
+        409,
+        "Pay run could not be finalised because it is locked or already finalised",
+      );
     }
     throw error;
   }
-  return getPayRunDetail(runId)!;
+  return (await getPayRunDetail(runId))!;
 }
 
 // ---------------------------------------------------------------------------
 // Payslips and CSV
 // ---------------------------------------------------------------------------
 
-export function listPayslipRecords(opts: { employeeId?: number } = {}): PayslipSummaryRecord[] {
-  const db = getDb();
+export async function listPayslipRecords(
+  opts: { employeeId?: number } = {},
+): Promise<PayslipSummaryRecord[]> {
+  const db = await getDb();
   const params: number[] = [];
   let where = "WHERE pr.status = 'finalised'";
   if (opts.employeeId !== undefined) {
     where += " AND p.employee_id = ?";
     params.push(opts.employeeId);
   }
-  const rows = db
+  const rows = await db
     .prepare(
       `SELECT p.id, p.pay_run_id, p.run_number, p.employee_id, p.pay_period_start,
               p.pay_period_end, p.ordinary_minutes, p.overtime_minutes,
@@ -1196,7 +1255,8 @@ export function listPayslipRecords(opts: { employeeId?: number } = {}): PayslipS
        ${where}
        ORDER BY p.pay_period_start DESC, p.id DESC`,
     )
-    .all(...params) as Row[];
+    .bind(...params)
+    .all<Row>();
   return rows.map((row) => ({
     id: Number(row.id),
     payRunId: Number(row.pay_run_id),
@@ -1221,9 +1281,9 @@ export function listPayslipRecords(opts: { employeeId?: number } = {}): PayslipS
   }));
 }
 
-export function getPayslipDetail(id: number): PayslipDetailRecord | null {
-  const db = getDb();
-  const row = db
+export async function getPayslipDetail(id: number): Promise<PayslipDetailRecord | null> {
+  const db = await getDb();
+  const row = await db
     .prepare(
       `SELECT p.*, u.email, ep.first_name, ep.last_name
        FROM payslips p
@@ -1232,17 +1292,19 @@ export function getPayslipDetail(id: number): PayslipDetailRecord | null {
        LEFT JOIN employee_profiles ep ON ep.user_id = p.employee_id
        WHERE p.id = ? AND pr.status = 'finalised'`,
     )
-    .get(id) as Row | undefined;
+    .bind(id)
+    .first<Row>();
   if (!row) return null;
 
-  const lineRows = db
+  const lineRows = await db
     .prepare(
       `SELECT id, line_order, line_type, work_date, day_type, minutes,
               hourly_rate_cents, day_multiplier_bps, overtime_multiplier_bps,
               amount_cents, description
        FROM payslip_lines WHERE payslip_id = ? ORDER BY line_order ASC, id ASC`,
     )
-    .all(id) as Row[];
+    .bind(id)
+    .all<Row>();
   const lines: PayslipLineRecord[] = lineRows.map((line) => ({
     id: Number(line.id),
     lineOrder: Number(line.line_order),
@@ -1368,17 +1430,18 @@ function csvEscape(value: string): string {
   return value;
 }
 
-export function buildPayRunCsv(runId: number): { runNumber: number; csv: string } {
-  const db = getDb();
-  const runRow = db
+export async function buildPayRunCsv(runId: number): Promise<{ runNumber: number; csv: string }> {
+  const db = await getDb();
+  const runRow = await db
     .prepare("SELECT id, status, run_number FROM pay_runs WHERE id = ?")
-    .get(runId) as Row | undefined;
+    .bind(runId)
+    .first<Row>();
   if (!runRow) throw new ApiError(404, "Pay run not found");
   if (String(runRow.status) !== "finalised" || runRow.run_number === null || runRow.run_number === undefined) {
     throw new ApiError(409, "Pay run must be finalised before CSV export");
   }
   const runNumber = Number(runRow.run_number);
-  const rows = db
+  const rows = await db
     .prepare(
       `SELECT p.id, p.employee_id, p.pay_period_start, p.pay_period_end,
               p.ordinary_minutes, p.overtime_minutes, p.ordinary_pay_cents,
@@ -1391,7 +1454,8 @@ export function buildPayRunCsv(runId: number): { runNumber: number; csv: string 
        WHERE p.pay_run_id = ?
        ORDER BY p.employee_id ASC, p.id ASC`,
     )
-    .all(runId) as Row[];
+    .bind(runId)
+    .all<Row>();
   const header = [
     "employee",
     "email",

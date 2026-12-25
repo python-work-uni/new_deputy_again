@@ -6,7 +6,7 @@ export const metadata = { title: "Notifications" };
 
 export default async function NotificationsPage() {
   await requirePageUser();
-  const settings = getBusinessSettings();
+  const settings = await getBusinessSettings();
 
   return (
     <div className="hl-page">

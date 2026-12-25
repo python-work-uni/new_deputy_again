@@ -1,8 +1,7 @@
-import type { SQLOutputValue } from "node:sqlite";
-import { getDb, withTransaction } from "./db";
+import { getDb } from "./db";
 import { ApiError } from "./errors";
 import { getBusinessSettings, getStaffById } from "./store";
-import { createNotification } from "./notifications-store";
+import { notificationStatement } from "./notifications-store";
 import {
   getOwnUnavailableForWeek,
   getUnavailableForEmployees,
@@ -23,8 +22,9 @@ import type {
   UnavailableEntry,
   CoworkerOption,
 } from "./rostering-types";
+import type { SqlStatement } from "./sql";
 
-type Row = Record<string, SQLOutputValue>;
+type Row = Record<string, unknown>;
 
 const SHIFT_SELECT = `
   SELECT s.id, s.employee_id, s.location_id, s.area_id, s.work_date, s.start_time, s.end_time,
@@ -40,8 +40,8 @@ const SHIFT_SELECT = `
   LEFT JOIN employee_profiles p ON p.user_id = s.employee_id
 `;
 
-function timezone(): string {
-  return getBusinessSettings().timezone || "Australia/Sydney";
+async function timezone(): Promise<string> {
+  return (await getBusinessSettings()).timezone || "Australia/Sydney";
 }
 
 function employeeFullName(row: Row): string | null {
@@ -52,11 +52,11 @@ function employeeFullName(row: Row): string | null {
   return full || (row.employee_email ? String(row.employee_email) : `Employee ${row.employee_id}`);
 }
 
-export function mapShiftRow(
+export async function mapShiftRow(
   row: Row,
   opts: { offerPending?: boolean; swapPending?: boolean } = {},
-): ShiftRecord {
-  const tz = timezone();
+): Promise<ShiftRecord> {
+  const tz = await timezone();
   const date = String(row.work_date);
   const startTime = String(row.start_time);
   const endTime = String(row.end_time);
@@ -71,7 +71,7 @@ export function mapShiftRow(
   const warnings =
     employeeId === null
       ? []
-      : computeShiftWarnings({ employeeId, date, startTime, endTime });
+      : await computeShiftWarnings({ employeeId, date, startTime, endTime });
   const shift: ShiftRecord = {
     id: Number(row.id),
     employeeId,
@@ -98,36 +98,43 @@ export function mapShiftRow(
   return shift;
 }
 
-export function getShiftRowById(shiftId: number): Row | undefined {
-  return getDb().prepare(`${SHIFT_SELECT} WHERE s.id = ?`).get(shiftId) as Row | undefined;
+export async function getShiftRowById(shiftId: number): Promise<Row | null> {
+  const db = await getDb();
+  return db
+    .prepare(`${SHIFT_SELECT} WHERE s.id = ?`)
+    .bind(shiftId)
+    .first<Row>();
 }
 
-export function getShiftById(shiftId: number): ShiftRecord | null {
-  const row = getShiftRowById(shiftId);
+export async function getShiftById(shiftId: number): Promise<ShiftRecord | null> {
+  const row = await getShiftRowById(shiftId);
   return row ? mapShiftRow(row) : null;
 }
 
-export function getShiftWithWarnings(shiftId: number): { shift: ShiftRecord; warnings: ShiftWarning[] } | null {
-  const shift = getShiftById(shiftId);
+export async function getShiftWithWarnings(
+  shiftId: number,
+): Promise<{ shift: ShiftRecord; warnings: ShiftWarning[] } | null> {
+  const shift = await getShiftById(shiftId);
   if (!shift) return null;
   return { shift, warnings: shift.warnings };
 }
 
-export function findOverlappingShift(
+export async function findOverlappingShift(
   employeeId: number,
   date: string,
   startTime: string,
   endTime: string,
   excludeIds: number[] = [],
-): Row | null {
-  const db = getDb();
-  const rows = db
+): Promise<Row | null> {
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `SELECT s.id, s.work_date, s.start_time, s.end_time, s.break_minutes, s.employee_id, s.location_id, s.area_id, s.status
        FROM shifts s WHERE s.employee_id = ?`,
     )
-    .all(employeeId) as Row[];
-  const tz = timezone();
+    .bind(employeeId)
+    .all<Row>();
+  const tz = await timezone();
   const candidate = validateShiftTiming({ date, startTime, endTime, breakMinutes: 0, timezone: tz });
   if (!candidate.ok || !candidate.startAt || !candidate.endAt) return null;
   const excluded = new Set(excludeIds);
@@ -149,28 +156,33 @@ export function findOverlappingShift(
   return null;
 }
 
-export function findApprovedLeaveOnDate(employeeId: number, date: string): Row | null {
-  const row = getDb()
+export async function findApprovedLeaveOnDate(
+  employeeId: number,
+  date: string,
+): Promise<Row | null> {
+  const db = await getDb();
+  const row = await db
     .prepare(
       `SELECT id, type, start_date, end_date, status FROM leave_requests
        WHERE employee_id = ? AND status = 'approved' AND start_date <= ? AND end_date >= ?
        LIMIT 1`,
     )
-    .get(employeeId, date, date) as Row | undefined;
+    .bind(employeeId, date, date)
+    .first<Row>();
   return row ?? null;
 }
 
-export function assertNoHardConflicts(input: {
+export async function assertNoHardConflicts(input: {
   employeeId: number | null;
   date: string;
   startTime: string;
   endTime: string;
   excludeShiftIds?: number[];
   label?: string;
-}): void {
+}): Promise<void> {
   if (input.employeeId === null) return;
   const prefix = input.label ? `${input.label}: ` : "";
-  const overlap = findOverlappingShift(
+  const overlap = await findOverlappingShift(
     input.employeeId,
     input.date,
     input.startTime,
@@ -180,17 +192,19 @@ export function assertNoHardConflicts(input: {
   if (overlap) {
     throw new ApiError(409, `${prefix}Shift overlaps another shift for this employee`);
   }
-  const leave = findApprovedLeaveOnDate(input.employeeId, input.date);
+  const leave = await findApprovedLeaveOnDate(input.employeeId, input.date);
   if (leave) {
     throw new ApiError(409, `${prefix}Employee has approved leave on this date`);
   }
 }
 
-export function countLinkedTimesheetEntries(shiftId: number): number {
-  const row = getDb()
+export async function countLinkedTimesheetEntries(shiftId: number): Promise<number> {
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT COUNT(*) AS count FROM timesheet_entries WHERE shift_id = ?")
-    .get(shiftId) as Row;
-  return Number(row.count);
+    .bind(shiftId)
+    .first<Row>();
+  return Number(row?.count ?? 0);
 }
 
 export interface ShiftWriteInput {
@@ -205,26 +219,26 @@ export interface ShiftWriteInput {
   status: ShiftStatus;
 }
 
-export function assertTiming(input: {
+export async function assertTiming(input: {
   date: string;
   startTime: string;
   endTime: string;
   breakMinutes: number;
-}): void {
-  const result = validateShiftTiming({ ...input, timezone: timezone() });
+}): Promise<void> {
+  const result = validateShiftTiming({ ...input, timezone: await timezone() });
   if (!result.ok) {
     throw new ApiError(400, result.errors.join("; ") || "Invalid shift timing");
   }
 }
 
-export function getActiveEmployeeOrNull(employeeId: number): {
+export async function getActiveEmployeeOrNull(employeeId: number): Promise<{
   id: number;
   active: boolean;
   firstName: string;
   lastName: string;
   primaryLocationId: number;
-} | null {
-  const staff = getStaffById(employeeId);
+} | null> {
+  const staff = await getStaffById(employeeId);
   if (!staff) return null;
   return {
     id: staff.id,
@@ -235,29 +249,31 @@ export function getActiveEmployeeOrNull(employeeId: number): {
   };
 }
 
-export function createShift(input: ShiftWriteInput): { shift: ShiftRecord; warnings: ShiftWarning[] } {
-  assertTiming(input);
+export async function createShift(
+  input: ShiftWriteInput,
+): Promise<{ shift: ShiftRecord; warnings: ShiftWarning[] }> {
+  await assertTiming(input);
   if (input.employeeId !== null) {
-    const employee = getActiveEmployeeOrNull(input.employeeId);
+    const employee = await getActiveEmployeeOrNull(input.employeeId);
     if (!employee) throw new ApiError(400, "Employee does not exist");
     if (!employee.active) throw new ApiError(400, "Employee is inactive");
-    assertNoHardConflicts({
+    await assertNoHardConflicts({
       employeeId: input.employeeId,
       date: input.date,
       startTime: input.startTime,
       endTime: input.endTime,
     });
   }
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
-  const id = withTransaction(db, () => {
-    const result = db
+  const statements: SqlStatement[] = [
+    db
       .prepare(
         `INSERT INTO shifts (employee_id, location_id, area_id, work_date, start_time, end_time,
                              break_minutes, notes, status, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(
+      .bind(
         input.employeeId,
         input.locationId,
         input.areaId,
@@ -269,35 +285,40 @@ export function createShift(input: ShiftWriteInput): { shift: ShiftRecord; warni
         input.status,
         now,
         now,
-      );
-    const shiftId = Number(result.lastInsertRowid);
-    if (input.status === "published" && input.employeeId !== null) {
-      createNotification({
-        userId: input.employeeId,
-        type: "shift_published",
-        title: "New shift published",
-        body: `You have a published shift on ${input.date} from ${input.startTime} to ${input.endTime}.`,
-        entityType: "shift",
-        entityId: shiftId,
-      });
-    }
-    return shiftId;
-  });
-  const shift = getShiftById(id)!;
+      ),
+  ];
+  if (input.status === "published" && input.employeeId !== null) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO notifications (user_id, type, title, body, entity_type, entity_id, read_at, created_at)
+           VALUES (?, 'shift_published', ?, ?, 'shift', (SELECT id FROM shifts ORDER BY id DESC LIMIT 1), NULL, ?)`,
+        )
+        .bind(
+          input.employeeId,
+          "New shift published",
+          `You have a published shift on ${input.date} from ${input.startTime} to ${input.endTime}.`,
+          now,
+        ),
+    );
+  }
+  const results = await db.batch(statements);
+  const id = results[0].lastInsertRowid;
+  const shift = (await getShiftById(id))!;
   return { shift, warnings: shift.warnings };
 }
 
-export function updateShift(
+export async function updateShift(
   shiftId: number,
   input: ShiftWriteInput,
-): { shift: ShiftRecord; warnings: ShiftWarning[] } {
-  const existing = getShiftRowById(shiftId);
+): Promise<{ shift: ShiftRecord; warnings: ShiftWarning[] }> {
+  const existing = await getShiftRowById(shiftId);
   if (!existing) throw new ApiError(404, "Shift not found");
-  assertTiming(input);
+  await assertTiming(input);
   if (
     String(existing.status) === "published" &&
     input.status === "draft" &&
-    countLinkedTimesheetEntries(shiftId) > 0
+    (await countLinkedTimesheetEntries(shiftId)) > 0
   ) {
     throw new ApiError(
       409,
@@ -305,10 +326,10 @@ export function updateShift(
     );
   }
   if (input.employeeId !== null) {
-    const employee = getActiveEmployeeOrNull(input.employeeId);
+    const employee = await getActiveEmployeeOrNull(input.employeeId);
     if (!employee) throw new ApiError(400, "Employee does not exist");
     if (!employee.active) throw new ApiError(400, "Employee is inactive");
-    assertNoHardConflicts({
+    await assertNoHardConflicts({
       employeeId: input.employeeId,
       date: input.date,
       startTime: input.startTime,
@@ -337,58 +358,65 @@ export function updateShift(
     before.breakMinutes !== input.breakMinutes ||
     before.notes !== input.notes ||
     before.status !== input.status;
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    db.prepare(
-      `UPDATE shifts SET employee_id = ?, location_id = ?, area_id = ?, work_date = ?,
-         start_time = ?, end_time = ?, break_minutes = ?, notes = ?, status = ?, updated_at = ?
-       WHERE id = ?`,
-    ).run(
-      input.employeeId,
-      input.locationId,
-      input.areaId,
-      input.date,
-      input.startTime,
-      input.endTime,
-      input.breakMinutes,
-      input.notes,
-      input.status,
-      now,
-      shiftId,
-    );
-    if (changed && input.status === "published") {
-      if (
-        before.status === "published" &&
-        before.employeeId !== null &&
-        before.employeeId !== input.employeeId
-      ) {
-        createNotification({
+  const statements: SqlStatement[] = [
+    db
+      .prepare(
+        `UPDATE shifts SET employee_id = ?, location_id = ?, area_id = ?, work_date = ?,
+           start_time = ?, end_time = ?, break_minutes = ?, notes = ?, status = ?, updated_at = ?
+         WHERE id = ?`,
+      )
+      .bind(
+        input.employeeId,
+        input.locationId,
+        input.areaId,
+        input.date,
+        input.startTime,
+        input.endTime,
+        input.breakMinutes,
+        input.notes,
+        input.status,
+        now,
+        shiftId,
+      ),
+  ];
+  if (changed && input.status === "published") {
+    if (
+      before.status === "published" &&
+      before.employeeId !== null &&
+      before.employeeId !== input.employeeId
+    ) {
+      statements.push(
+        notificationStatement(db, {
           userId: before.employeeId,
           type: "shift_changed",
           title: "Shift updated",
           body: `Your shift on ${input.date} has been reassigned.`,
           entityType: "shift",
           entityId: shiftId,
-        });
-      }
-      if (input.employeeId !== null) {
-        createNotification({
+        }),
+      );
+    }
+    if (input.employeeId !== null) {
+      statements.push(
+        notificationStatement(db, {
           userId: input.employeeId,
           type: "shift_changed",
           title: "Shift updated",
           body: `Your shift on ${input.date} is now ${input.startTime}–${input.endTime}.`,
           entityType: "shift",
           entityId: shiftId,
-        });
-      }
+        }),
+      );
     }
-  });
-  const shift = getShiftById(shiftId)!;
+  }
+  await db.batch(statements);
+  const shift = (await getShiftById(shiftId))!;
   return { shift, warnings: shift.warnings };
 }
 
-export function duplicateShift(
+export async function duplicateShift(
   sourceId: number,
   overrides: {
     date?: string;
@@ -397,8 +425,8 @@ export function duplicateShift(
     employeeId?: number | null;
     status?: ShiftStatus;
   },
-): { shift: ShiftRecord; warnings: ShiftWarning[] } {
-  const existing = getShiftRowById(sourceId);
+): Promise<{ shift: ShiftRecord; warnings: ShiftWarning[] }> {
+  const existing = await getShiftRowById(sourceId);
   if (!existing) throw new ApiError(404, "Shift not found");
   const input: ShiftWriteInput = {
     employeeId:
@@ -416,28 +444,28 @@ export function duplicateShift(
     notes: String(existing.notes ?? ""),
     status: overrides.status ?? "draft",
   };
-  assertTiming(input);
+  await assertTiming(input);
   if (input.employeeId !== null) {
-    const employee = getActiveEmployeeOrNull(input.employeeId);
+    const employee = await getActiveEmployeeOrNull(input.employeeId);
     if (!employee) throw new ApiError(400, "Employee does not exist");
     if (!employee.active) throw new ApiError(400, "Employee is inactive");
-    assertNoHardConflicts({
+    await assertNoHardConflicts({
       employeeId: input.employeeId,
       date: input.date,
       startTime: input.startTime,
       endTime: input.endTime,
     });
   }
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
-  const id = withTransaction(db, () => {
-    const result = db
+  const statements: SqlStatement[] = [
+    db
       .prepare(
         `INSERT INTO shifts (employee_id, location_id, area_id, work_date, start_time, end_time,
                              break_minutes, notes, status, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .run(
+      .bind(
         input.employeeId,
         input.locationId,
         input.areaId,
@@ -449,57 +477,67 @@ export function duplicateShift(
         input.status,
         now,
         now,
-      );
-    const shiftId = Number(result.lastInsertRowid);
-    if (input.status === "published" && input.employeeId !== null) {
-      createNotification({
-        userId: input.employeeId,
-        type: "shift_published",
-        title: "New shift published",
-        body: `You have a published shift on ${input.date} from ${input.startTime} to ${input.endTime}.`,
-        entityType: "shift",
-        entityId: shiftId,
-      });
-    }
-    return shiftId;
-  });
-  const shift = getShiftById(id)!;
+      ),
+  ];
+  if (input.status === "published" && input.employeeId !== null) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO notifications (user_id, type, title, body, entity_type, entity_id, read_at, created_at)
+           VALUES (?, 'shift_published', ?, ?, 'shift', (SELECT id FROM shifts ORDER BY id DESC LIMIT 1), NULL, ?)`,
+        )
+        .bind(
+          input.employeeId,
+          "New shift published",
+          `You have a published shift on ${input.date} from ${input.startTime} to ${input.endTime}.`,
+          now,
+        ),
+    );
+  }
+  const results = await db.batch(statements);
+  const id = results[0].lastInsertRowid;
+  const shift = (await getShiftById(id))!;
   return { shift, warnings: shift.warnings };
 }
 
-export function deleteShift(shiftId: number): { ok: true } {
-  const existing = getShiftRowById(shiftId);
+export async function deleteShift(shiftId: number): Promise<{ ok: true }> {
+  const existing = await getShiftRowById(shiftId);
   if (!existing) throw new ApiError(404, "Shift not found");
   const status = String(existing.status);
   const employeeId =
     existing.employee_id === null || existing.employee_id === undefined
       ? null
       : Number(existing.employee_id);
-  if (countLinkedTimesheetEntries(shiftId) > 0) {
+  if ((await countLinkedTimesheetEntries(shiftId)) > 0) {
     throw new ApiError(409, "Shift has linked timesheet entries and cannot be deleted");
   }
-  const db = getDb();
-  withTransaction(db, () => {
-    db.prepare("DELETE FROM shifts WHERE id = ?").run(shiftId);
-    if (status === "published" && employeeId !== null) {
-      createNotification({
+  const db = await getDb();
+  const statements: SqlStatement[] = [
+    db.prepare("DELETE FROM shifts WHERE id = ?").bind(shiftId),
+  ];
+  if (status === "published" && employeeId !== null) {
+    statements.push(
+      notificationStatement(db, {
         userId: employeeId,
         type: "shift_cancelled",
         title: "Shift cancelled",
         body: `Your shift on ${String(existing.work_date)} has been cancelled.`,
         entityType: "shift",
         entityId: shiftId,
-      });
-    }
-  });
+      }),
+    );
+  }
+  await db.batch(statements);
   return { ok: true };
 }
 
-export function publishShift(shiftId: number): { shift: ShiftRecord; warnings: ShiftWarning[] } {
-  const row = getShiftRowById(shiftId);
+export async function publishShift(
+  shiftId: number,
+): Promise<{ shift: ShiftRecord; warnings: ShiftWarning[] }> {
+  const row = await getShiftRowById(shiftId);
   if (!row) throw new ApiError(404, "Shift not found");
   if (String(row.status) === "published") {
-    const shift = getShiftById(shiftId)!;
+    const shift = (await getShiftById(shiftId))!;
     return { shift, warnings: shift.warnings };
   }
   const input = {
@@ -510,13 +548,13 @@ export function publishShift(shiftId: number): { shift: ShiftRecord; warnings: S
     endTime: String(row.end_time),
     breakMinutes: Number(row.break_minutes),
   };
-  assertTiming(input);
+  await assertTiming(input);
   if (input.employeeId !== null) {
-    const employee = getActiveEmployeeOrNull(input.employeeId);
+    const employee = await getActiveEmployeeOrNull(input.employeeId);
     if (!employee || !employee.active) {
       throw new ApiError(409, "Assigned employee is not active");
     }
-    assertNoHardConflicts({
+    await assertNoHardConflicts({
       employeeId: input.employeeId,
       date: input.date,
       startTime: input.startTime,
@@ -524,41 +562,53 @@ export function publishShift(shiftId: number): { shift: ShiftRecord; warnings: S
       excludeShiftIds: [shiftId],
     });
   }
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    db.prepare("UPDATE shifts SET status = 'published', updated_at = ? WHERE id = ?").run(now, shiftId);
-    if (input.employeeId !== null) {
-      createNotification({
+  const statements: SqlStatement[] = [
+    db
+      .prepare("UPDATE shifts SET status = 'published', updated_at = ? WHERE id = ?")
+      .bind(now, shiftId),
+  ];
+  if (input.employeeId !== null) {
+    statements.push(
+      notificationStatement(db, {
         userId: input.employeeId,
         type: "shift_published",
         title: "New shift published",
         body: `You have a published shift on ${input.date} from ${input.startTime} to ${input.endTime}.`,
         entityType: "shift",
         entityId: shiftId,
-      });
-    }
-  });
-  const shift = getShiftById(shiftId)!;
+      }),
+    );
+  }
+  await db.batch(statements);
+  const shift = (await getShiftById(shiftId))!;
   return { shift, warnings: shift.warnings };
 }
 
-export function unpublishShift(shiftId: number): { shift: ShiftRecord; warnings: ShiftWarning[] } {
-  const row = getShiftRowById(shiftId);
+export async function unpublishShift(
+  shiftId: number,
+): Promise<{ shift: ShiftRecord; warnings: ShiftWarning[] }> {
+  const row = await getShiftRowById(shiftId);
   if (!row) throw new ApiError(404, "Shift not found");
   if (String(row.status) !== "draft") {
-    if (countLinkedTimesheetEntries(shiftId) > 0) {
+    if ((await countLinkedTimesheetEntries(shiftId)) > 0) {
       throw new ApiError(409, "Shift has linked timesheet entries and cannot be unpublished");
     }
-    getDb()
+    const db = await getDb();
+    await db
       .prepare("UPDATE shifts SET status = 'draft', updated_at = ? WHERE id = ?")
-      .run(new Date().toISOString(), shiftId);
+      .bind(new Date().toISOString(), shiftId)
+      .run();
   }
-  const shift = getShiftById(shiftId)!;
+  const shift = (await getShiftById(shiftId))!;
   return { shift, warnings: shift.warnings };
 }
 
-export function listDraftShiftsInWeek(weekStart: string, locationId?: number): Row[] {
+export async function listDraftShiftsInWeek(
+  weekStart: string,
+  locationId?: number,
+): Promise<Row[]> {
   const weekEnd = addDays(weekStart, 6);
   const params: Array<string | number> = [weekStart, weekEnd];
   let where = "s.work_date >= ? AND s.work_date <= ? AND s.status = 'draft'";
@@ -566,16 +616,18 @@ export function listDraftShiftsInWeek(weekStart: string, locationId?: number): R
     where += " AND s.location_id = ?";
     params.push(locationId);
   }
-  return getDb()
+  const db = await getDb();
+  return db
     .prepare(`${SHIFT_SELECT} WHERE ${where} ORDER BY s.work_date ASC, s.start_time ASC, s.id ASC`)
-    .all(...params) as Row[];
+    .bind(...params)
+    .all<Row>();
 }
 
-export function publishAllDrafts(input: {
+export async function publishAllDrafts(input: {
   weekStart: string;
   locationId?: number;
-}): { published: number; shifts: ShiftRecord[]; warnings: ShiftWarning[] } {
-  const drafts = listDraftShiftsInWeek(input.weekStart, input.locationId);
+}): Promise<{ published: number; shifts: ShiftRecord[]; warnings: ShiftWarning[] }> {
+  const drafts = await listDraftShiftsInWeek(input.weekStart, input.locationId);
   const draftIds = drafts.map((row) => Number(row.id));
   for (const row of drafts) {
     const draftId = Number(row.id);
@@ -587,13 +639,13 @@ export function publishAllDrafts(input: {
       endTime: String(row.end_time),
       breakMinutes: Number(row.break_minutes),
     };
-    assertTiming(timing);
+    await assertTiming(timing);
     if (employeeId !== null) {
-      const employee = getActiveEmployeeOrNull(employeeId);
+      const employee = await getActiveEmployeeOrNull(employeeId);
       if (!employee || !employee.active) {
         throw new ApiError(409, "Assigned employee is not active");
       }
-      assertNoHardConflicts({
+      await assertNoHardConflicts({
         employeeId,
         date: timing.date,
         startTime: timing.startTime,
@@ -605,27 +657,37 @@ export function publishAllDrafts(input: {
   if (drafts.length === 0) {
     return { published: 0, shifts: [], warnings: [] };
   }
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    for (const row of drafts) {
-      const id = Number(row.id);
-      db.prepare("UPDATE shifts SET status = 'published', updated_at = ? WHERE id = ?").run(now, id);
-      const employeeId =
-        row.employee_id === null || row.employee_id === undefined ? null : Number(row.employee_id);
-      if (employeeId !== null) {
-        createNotification({
+  const statements: SqlStatement[] = [];
+  for (const row of drafts) {
+    const id = Number(row.id);
+    statements.push(
+      db
+        .prepare("UPDATE shifts SET status = 'published', updated_at = ? WHERE id = ?")
+        .bind(now, id),
+    );
+    const employeeId =
+      row.employee_id === null || row.employee_id === undefined ? null : Number(row.employee_id);
+    if (employeeId !== null) {
+      statements.push(
+        notificationStatement(db, {
           userId: employeeId,
           type: "shift_published",
           title: "New shift published",
           body: `You have a published shift on ${String(row.work_date)} from ${String(row.start_time)} to ${String(row.end_time)}.`,
           entityType: "shift",
           entityId: id,
-        });
-      }
+        }),
+      );
     }
-  });
-  const shifts = draftIds.map((id) => getShiftById(id)!).filter(Boolean);
+  }
+  await db.batch(statements);
+  const shifts: ShiftRecord[] = [];
+  for (const id of draftIds) {
+    const shift = await getShiftById(id);
+    if (shift) shifts.push(shift);
+  }
   return { published: shifts.length, shifts, warnings: [] };
 }
 
@@ -646,8 +708,9 @@ export function mapOpenShiftRequestRow(row: Row): OpenShiftRequestRecord {
   return result;
 }
 
-export function listOpenShiftRequests(shiftId: number): OpenShiftRequestRecord[] {
-  const rows = getDb()
+export async function listOpenShiftRequests(shiftId: number): Promise<OpenShiftRequestRecord[]> {
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `SELECT r.*, p.first_name, p.last_name
        FROM open_shift_requests r
@@ -655,88 +718,99 @@ export function listOpenShiftRequests(shiftId: number): OpenShiftRequestRecord[]
        WHERE r.shift_id = ?
        ORDER BY r.created_at ASC, r.id ASC`,
     )
-    .all(shiftId) as Row[];
+    .bind(shiftId)
+    .all<Row>();
   return rows.map(mapOpenShiftRequestRow);
 }
 
-export function createOpenShiftRequest(
+export async function createOpenShiftRequest(
   shiftId: number,
   user: { id: number; role: string },
-): { request: OpenShiftRequestRecord } {
+): Promise<{ request: OpenShiftRequestRecord }> {
   if (user.role !== "employee") {
     throw new ApiError(403, "Only employees can request open shifts");
   }
-  const db = getDb();
-  const shift = db
+  const db = await getDb();
+  const shift = await db
     .prepare("SELECT id, employee_id, location_id, status FROM shifts WHERE id = ?")
-    .get(shiftId) as Row | undefined;
+    .bind(shiftId)
+    .first<Row>();
   if (!shift) throw new ApiError(404, "Shift not found");
   const open = String(shift.status) === "published" && (shift.employee_id === null || shift.employee_id === undefined);
   if (!open) throw new ApiError(409, "Shift is not open for requests");
-  const profile = db
+  const profile = await db
     .prepare("SELECT primary_location_id FROM employee_profiles WHERE user_id = ?")
-    .get(user.id) as Row | undefined;
+    .bind(user.id)
+    .first<Row>();
   if (!profile || Number(profile.primary_location_id) !== Number(shift.location_id)) {
     throw new ApiError(403, "This open shift is not at your primary location");
   }
-  const duplicate = db
+  const duplicate = await db
     .prepare(
       "SELECT id FROM open_shift_requests WHERE shift_id = ? AND employee_id = ? AND status = 'pending'",
     )
-    .get(shiftId, user.id);
+    .bind(shiftId, user.id)
+    .first();
   if (duplicate) throw new ApiError(409, "You already have a pending request for this shift");
   const now = new Date().toISOString();
-  const result = db
+  const result = await db
     .prepare(
       `INSERT INTO open_shift_requests (shift_id, employee_id, status, created_at, updated_at)
        VALUES (?, ?, 'pending', ?, ?)`,
     )
-    .run(shiftId, user.id, now, now);
-  const row = db
+    .bind(shiftId, user.id, now, now)
+    .run();
+  const row = await db
     .prepare(
       `SELECT r.*, p.first_name, p.last_name
        FROM open_shift_requests r
        LEFT JOIN employee_profiles p ON p.user_id = r.employee_id
        WHERE r.id = ?`,
     )
-    .get(Number(result.lastInsertRowid)) as Row;
-  return { request: mapOpenShiftRequestRow(row) };
+    .bind(Number(result.lastInsertRowid))
+    .first<Row>();
+  return { request: mapOpenShiftRequestRow(row!) };
 }
 
-export function withdrawOpenShiftRequest(
+export async function withdrawOpenShiftRequest(
   shiftId: number,
   user: { id: number; role: string },
-): { ok: true } {
+): Promise<{ ok: true }> {
   if (user.role !== "employee") {
     throw new ApiError(403, "Only employees can withdraw open shift requests");
   }
-  const db = getDb();
-  const shift = db.prepare("SELECT id FROM shifts WHERE id = ?").get(shiftId);
+  const db = await getDb();
+  const shift = await db.prepare("SELECT id FROM shifts WHERE id = ?").bind(shiftId).first();
   if (!shift) throw new ApiError(404, "Shift not found");
-  const pending = db
+  const pending = await db
     .prepare(
       "SELECT id FROM open_shift_requests WHERE shift_id = ? AND employee_id = ? AND status = 'pending'",
     )
-    .get(shiftId, user.id) as Row | undefined;
+    .bind(shiftId, user.id)
+    .first<Row>();
   if (!pending) throw new ApiError(404, "No pending request to withdraw for this shift");
-  db.prepare(
-    "UPDATE open_shift_requests SET status = 'withdrawn', updated_at = ? WHERE id = ?",
-  ).run(new Date().toISOString(), Number(pending.id));
+  await db
+    .prepare(
+      "UPDATE open_shift_requests SET status = 'withdrawn', updated_at = ? WHERE id = ?",
+    )
+    .bind(new Date().toISOString(), Number(pending.id))
+    .run();
   return { ok: true };
 }
 
-export function listOpenShiftsForUser(
+export async function listOpenShiftsForUser(
   user: { id: number; role: string },
   filters: { locationId?: number; weekStart?: string },
-): { openShifts: ShiftRecord[]; myRequests: Array<{ id: number; shiftId: number; status: string }> } {
-  const db = getDb();
+): Promise<{ openShifts: ShiftRecord[]; myRequests: Array<{ id: number; shiftId: number; status: string }> }> {
+  const db = await getDb();
   const clauses = ["s.status = 'published'", "s.employee_id IS NULL"];
   const params: Array<string | number> = [];
   let effectiveLocationId = filters.locationId;
   if (user.role !== "manager") {
-    const profile = db
+    const profile = await db
       .prepare("SELECT primary_location_id FROM employee_profiles WHERE user_id = ?")
-      .get(user.id) as Row | undefined;
+      .bind(user.id)
+      .first<Row>();
     const primaryLocationId = profile ? Number(profile.primary_location_id) : -1;
     if (effectiveLocationId !== undefined && effectiveLocationId !== primaryLocationId) {
       return { openShifts: [], myRequests: [] };
@@ -751,18 +825,24 @@ export function listOpenShiftsForUser(
     clauses.push("s.work_date >= ? AND s.work_date <= ?");
     params.push(filters.weekStart, addDays(filters.weekStart, 6));
   }
-  const rows = db
+  const rows = await db
     .prepare(
       `${SHIFT_SELECT} WHERE ${clauses.join(" AND ")} ORDER BY s.work_date ASC, s.start_time ASC, s.id ASC`,
     )
-    .all(...params) as Row[];
-  const requestRows = db
+    .bind(...params)
+    .all<Row>();
+  const requestRows = await db
     .prepare(
       "SELECT id, shift_id, status FROM open_shift_requests WHERE employee_id = ? ORDER BY created_at ASC, id ASC",
     )
-    .all(user.id) as Row[];
+    .bind(user.id)
+    .all<Row>();
+  const openShifts: ShiftRecord[] = [];
+  for (const row of rows) {
+    openShifts.push(await mapShiftRow(row));
+  }
   return {
-    openShifts: rows.map((row) => mapShiftRow(row)),
+    openShifts,
     myRequests: requestRows.map((row) => ({
       id: Number(row.id),
       shiftId: Number(row.shift_id),
@@ -771,12 +851,12 @@ export function listOpenShiftsForUser(
   };
 }
 
-export function assignOpenShift(
+export async function assignOpenShift(
   shiftId: number,
   input: { employeeId?: number; requestId?: number },
-): { shift: ShiftRecord; warnings: ShiftWarning[]; requests: OpenShiftRequestRecord[] } {
-  const db = getDb();
-  const shiftRow = getShiftRowById(shiftId);
+): Promise<{ shift: ShiftRecord; warnings: ShiftWarning[]; requests: OpenShiftRequestRecord[] }> {
+  const db = await getDb();
+  const shiftRow = await getShiftRowById(shiftId);
   if (!shiftRow) throw new ApiError(404, "Shift not found");
   const open = String(shiftRow.status) === "published" && (shiftRow.employee_id === null || shiftRow.employee_id === undefined);
   if (!open) throw new ApiError(409, "Shift is not open");
@@ -784,9 +864,10 @@ export function assignOpenShift(
   let targetEmployeeId: number;
   let approvedRequestId: number | null = null;
   if (input.requestId !== undefined) {
-    const request = db
+    const request = await db
       .prepare("SELECT id, shift_id, employee_id, status FROM open_shift_requests WHERE id = ?")
-      .get(input.requestId) as Row | undefined;
+      .bind(input.requestId)
+      .first<Row>();
     if (!request) throw new ApiError(404, "Request not found");
     if (Number(request.shift_id) !== shiftId) {
       throw new ApiError(409, "Request does not belong to this shift");
@@ -797,7 +878,7 @@ export function assignOpenShift(
     targetEmployeeId = Number(request.employee_id);
     approvedRequestId = Number(request.id);
   } else if (input.employeeId !== undefined) {
-    const employee = getActiveEmployeeOrNull(input.employeeId);
+    const employee = await getActiveEmployeeOrNull(input.employeeId);
     if (!employee) throw new ApiError(400, "Employee does not exist");
     if (!employee.active) throw new ApiError(409, "Employee is inactive");
     targetEmployeeId = input.employeeId;
@@ -805,93 +886,103 @@ export function assignOpenShift(
     throw new ApiError(400, "employeeId or requestId is required");
   }
 
-  const employee = getActiveEmployeeOrNull(targetEmployeeId);
+  const employee = await getActiveEmployeeOrNull(targetEmployeeId);
   if (!employee) throw new ApiError(400, "Employee does not exist");
   if (!employee.active) throw new ApiError(409, "Employee is inactive");
 
   const date = String(shiftRow.work_date);
   const startTime = String(shiftRow.start_time);
   const endTime = String(shiftRow.end_time);
-  assertTiming({ date, startTime, endTime, breakMinutes: Number(shiftRow.break_minutes) });
-  assertNoHardConflicts({
+  await assertTiming({ date, startTime, endTime, breakMinutes: Number(shiftRow.break_minutes) });
+  await assertNoHardConflicts({
     employeeId: targetEmployeeId,
     date,
     startTime,
     endTime,
     excludeShiftIds: [shiftId],
   });
-  const warnings = computeShiftWarnings({ employeeId: targetEmployeeId, date, startTime, endTime });
+  const warnings = await computeShiftWarnings({ employeeId: targetEmployeeId, date, startTime, endTime });
 
-  const pendingBefore = db
+  const pendingBefore = await db
     .prepare(
       `SELECT id, employee_id FROM open_shift_requests WHERE shift_id = ? AND status = 'pending'`,
     )
-    .all(shiftId) as Row[];
+    .bind(shiftId)
+    .all<Row>();
 
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    db.prepare("UPDATE shifts SET employee_id = ?, status = 'published', updated_at = ? WHERE id = ?").run(
-      targetEmployeeId,
-      now,
-      shiftId,
-    );
-    const updateRequest = db.prepare(
-      "UPDATE open_shift_requests SET status = ?, updated_at = ? WHERE id = ?",
-    );
-    const toNotifyNotSelected: number[] = [];
-    for (const request of pendingBefore) {
-      const requestId = Number(request.id);
-      const requestEmployee = Number(request.employee_id);
-      if (requestEmployee === targetEmployeeId) {
-        updateRequest.run("approved", now, requestId);
-        if (approvedRequestId === null) approvedRequestId = requestId;
-      } else {
-        updateRequest.run("not_selected", now, requestId);
-        toNotifyNotSelected.push(requestEmployee);
-      }
+  const statements: SqlStatement[] = [
+    db
+      .prepare("UPDATE shifts SET employee_id = ?, status = 'published', updated_at = ? WHERE id = ?")
+      .bind(targetEmployeeId, now, shiftId),
+  ];
+  const toNotifyNotSelected: number[] = [];
+  let matchedApprovedRequest = false;
+  for (const request of pendingBefore) {
+    const requestId = Number(request.id);
+    const requestEmployee = Number(request.employee_id);
+    if (requestEmployee === targetEmployeeId) {
+      statements.push(
+        db
+          .prepare("UPDATE open_shift_requests SET status = ?, updated_at = ? WHERE id = ?")
+          .bind("approved", now, requestId),
+      );
+      if (approvedRequestId === null) approvedRequestId = requestId;
+      if (approvedRequestId === requestId) matchedApprovedRequest = true;
+    } else {
+      statements.push(
+        db
+          .prepare("UPDATE open_shift_requests SET status = ?, updated_at = ? WHERE id = ?")
+          .bind("not_selected", now, requestId),
+      );
+      toNotifyNotSelected.push(requestEmployee);
     }
-    if (approvedRequestId !== null) {
-      const row = db
-        .prepare("SELECT employee_id FROM open_shift_requests WHERE id = ?")
-        .get(approvedRequestId) as Row | undefined;
-      if (row) {
-        updateRequest.run("approved", now, approvedRequestId);
-      }
-    }
-    createNotification({
+  }
+  if (approvedRequestId !== null && !matchedApprovedRequest) {
+    statements.push(
+      db
+        .prepare("UPDATE open_shift_requests SET status = ?, updated_at = ? WHERE id = ?")
+        .bind("approved", now, approvedRequestId),
+    );
+  }
+  statements.push(
+    notificationStatement(db, {
       userId: targetEmployeeId,
       type: "shift_assigned",
       title: "Shift assigned",
       body: `You have been assigned the shift on ${date} from ${startTime} to ${endTime}.`,
       entityType: "shift",
       entityId: shiftId,
-    });
-    for (const requesterId of toNotifyNotSelected) {
-      createNotification({
+    }),
+  );
+  for (const requesterId of toNotifyNotSelected) {
+    statements.push(
+      notificationStatement(db, {
         userId: requesterId,
         type: "open_shift_not_selected",
         title: "Open shift filled",
         body: `The open shift on ${date} from ${startTime} to ${endTime} has been filled by another employee.`,
         entityType: "shift",
         entityId: shiftId,
-      });
-    }
-  });
+      }),
+    );
+  }
+  await db.batch(statements);
 
-  const shift = getShiftById(shiftId)!;
-  return { shift, warnings, requests: listOpenShiftRequests(shiftId) };
+  const shift = (await getShiftById(shiftId))!;
+  return { shift, warnings, requests: await listOpenShiftRequests(shiftId) };
 }
 
 // ---------- Schedule / calendar queries ----------
 
-export function listSchedule(input: {
+export async function listSchedule(input: {
   role: string;
   weekStart: string;
   locationId?: number;
   employeeId?: number;
   areaId?: number;
   q?: string;
-}): {
+}): Promise<{
   weekStart: string;
   weekEnd: string;
   locationId: number | null;
@@ -899,8 +990,8 @@ export function listSchedule(input: {
   openShifts: ShiftRecord[];
   leave: ScheduleLeaveEntry[];
   unavailable: UnavailableEntry[];
-} {
-  const db = getDb();
+}> {
+  const db = await getDb();
   const weekEnd = addDays(input.weekStart, 6);
   const clauses: string[] = [];
   const params: Array<string | number> = [];
@@ -928,13 +1019,17 @@ export function listSchedule(input: {
     );
     params.push(pattern);
   }
-  const rows = db
+  const rows = await db
     .prepare(
       `${SHIFT_SELECT}${clauses.length ? ` WHERE ${clauses.join(" AND ")}` : ""}
        ORDER BY s.work_date ASC, s.start_time ASC, s.area_id ASC, s.id ASC`,
     )
-    .all(...params) as Row[];
-  const shifts = rows.map((row) => mapShiftRow(row));
+    .bind(...params)
+    .all<Row>();
+  const shifts: ShiftRecord[] = [];
+  for (const row of rows) {
+    shifts.push(await mapShiftRow(row));
+  }
   const openShifts = shifts.filter((shift) => shift.isOpen);
 
   const employeeClauses = ["u.active = 1"];
@@ -947,16 +1042,17 @@ export function listSchedule(input: {
     employeeClauses.push("u.id = ?");
     employeeParams.push(input.employeeId);
   }
-  const employeeRows = db
+  const employeeRows = await db
     .prepare(
       `SELECT u.id, p.first_name, p.last_name
        FROM users u JOIN employee_profiles p ON p.user_id = u.id
        WHERE ${employeeClauses.join(" AND ")}
        ORDER BY u.id ASC`,
     )
-    .all(...employeeParams) as Row[];
+    .bind(...employeeParams)
+    .all<Row>();
   const includedIds = employeeRows.map((row) => Number(row.id));
-  const leaveRows = db
+  const leaveRows = await db
     .prepare(
       `SELECT lr.id, lr.employee_id, lr.type, lr.start_date, lr.end_date, lr.status,
               p.first_name, p.last_name
@@ -965,7 +1061,8 @@ export function listSchedule(input: {
        WHERE lr.status = 'approved' AND lr.start_date <= ? AND lr.end_date >= ?
        ORDER BY lr.start_date ASC, lr.id ASC`,
     )
-    .all(weekEnd, input.weekStart) as Row[];
+    .bind(weekEnd, input.weekStart)
+    .all<Row>();
   const included = new Set(includedIds);
   const leave: ScheduleLeaveEntry[] = leaveRows
     .filter((row) => included.has(Number(row.employee_id)))
@@ -978,7 +1075,7 @@ export function listSchedule(input: {
       endDate: String(row.end_date),
       status: "approved",
     }));
-  const unavailable = getUnavailableForEmployees(includedIds, input.weekStart, weekEnd);
+  const unavailable = await getUnavailableForEmployees(includedIds, input.weekStart, weekEnd);
 
   return {
     weekStart: input.weekStart,
@@ -991,10 +1088,10 @@ export function listSchedule(input: {
   };
 }
 
-export function listCalendar(
+export async function listCalendar(
   userId: number,
   weekStart: string,
-): {
+): Promise<{
   weekStart: string;
   weekEnd: string;
   shifts: ShiftRecord[];
@@ -1009,71 +1106,85 @@ export function listCalendar(
   unavailable: Array<{ date: string; source: "date_block" | "weekly_unavailable" }>;
   openShifts: ShiftRecord[];
   coworkers: CoworkerOption[];
-} {
-  const db = getDb();
+}> {
+  const db = await getDb();
   const weekEnd = addDays(weekStart, 6);
-  const rows = db
+  const rows = await db
     .prepare(
       `${SHIFT_SELECT}
        WHERE s.employee_id = ? AND s.status = 'published' AND s.work_date >= ? AND s.work_date <= ?
        ORDER BY s.work_date ASC, s.start_time ASC, s.id ASC`,
     )
-    .all(userId, weekStart, weekEnd) as Row[];
+    .bind(userId, weekStart, weekEnd)
+    .all<Row>();
   const shiftIds = rows.map((row) => Number(row.id));
   const pendingOfferShiftIds = new Set<number>();
   const pendingSwapShiftIds = new Set<number>();
   if (shiftIds.length > 0) {
     const placeholders = shiftIds.map(() => "?").join(",");
-    const offerRows = db
+    const offerRows = await db
       .prepare(
         `SELECT DISTINCT shift_id FROM shift_offers
          WHERE status = 'pending' AND shift_id IN (${placeholders})`,
       )
-      .all(...shiftIds) as Row[];
+      .bind(...shiftIds)
+      .all<Row>();
     for (const row of offerRows) pendingOfferShiftIds.add(Number(row.shift_id));
-    const swapRows = db
+    const swapRows = await db
       .prepare(
         `SELECT DISTINCT requester_shift_id FROM shift_swaps
          WHERE status IN ('pending', 'accepted') AND requester_id = ?
            AND requester_shift_id IN (${placeholders})`,
       )
-      .all(userId, ...shiftIds) as Row[];
+      .bind(userId, ...shiftIds)
+      .all<Row>();
     for (const row of swapRows) pendingSwapShiftIds.add(Number(row.requester_shift_id));
   }
-  const shifts = rows.map((row) =>
-    mapShiftRow(row, {
-      offerPending: pendingOfferShiftIds.has(Number(row.id)),
-      swapPending: pendingSwapShiftIds.has(Number(row.id)),
-    }),
-  );
+  const shifts: ShiftRecord[] = [];
+  for (const row of rows) {
+    shifts.push(
+      await mapShiftRow(row, {
+        offerPending: pendingOfferShiftIds.has(Number(row.id)),
+        swapPending: pendingSwapShiftIds.has(Number(row.id)),
+      }),
+    );
+  }
   const totalMinutes = shifts.reduce((sum, shift) => sum + shift.durationMinutes, 0);
-  const leaveRows = db
+  const leaveRows = await db
     .prepare(
       `SELECT id, type, start_date, end_date, status FROM leave_requests
        WHERE employee_id = ? AND status = 'approved' AND start_date <= ? AND end_date >= ?
        ORDER BY start_date ASC, id ASC`,
     )
-    .all(userId, weekEnd, weekStart) as Row[];
-  const profile = db
+    .bind(userId, weekEnd, weekStart)
+    .all<Row>();
+  const profile = await db
     .prepare("SELECT primary_location_id FROM employee_profiles WHERE user_id = ?")
-    .get(userId) as Row | undefined;
+    .bind(userId)
+    .first<Row>();
   const primaryLocationId = profile ? Number(profile.primary_location_id) : -1;
-  const openRows = db
+  const openRows = await db
     .prepare(
       `${SHIFT_SELECT}
        WHERE s.status = 'published' AND s.employee_id IS NULL AND s.location_id = ?
          AND s.work_date >= ? AND s.work_date <= ?
        ORDER BY s.work_date ASC, s.start_time ASC, s.id ASC`,
     )
-    .all(primaryLocationId, weekStart, weekEnd) as Row[];
-  const coworkerRows = db
+    .bind(primaryLocationId, weekStart, weekEnd)
+    .all<Row>();
+  const coworkerRows = await db
     .prepare(
       `SELECT u.id, p.first_name, p.last_name, p.primary_location_id
        FROM users u JOIN employee_profiles p ON p.user_id = u.id
        WHERE u.active = 1 AND u.id != ?
        ORDER BY u.id ASC`,
     )
-    .all(userId) as Row[];
+    .bind(userId)
+    .all<Row>();
+  const openShifts: ShiftRecord[] = [];
+  for (const row of openRows) {
+    openShifts.push(await mapShiftRow(row));
+  }
   return {
     weekStart,
     weekEnd,
@@ -1090,8 +1201,8 @@ export function listCalendar(
       endDate: String(row.end_date),
       status: String(row.status),
     })),
-    unavailable: getOwnUnavailableForWeek(userId, weekStart, weekEnd),
-    openShifts: openRows.map((row) => mapShiftRow(row)),
+    unavailable: await getOwnUnavailableForWeek(userId, weekStart, weekEnd),
+    openShifts,
     coworkers: coworkerRows.map((row) => ({
       id: Number(row.id),
       name: `${String(row.first_name ?? "").trim()} ${String(row.last_name ?? "").trim()}`.trim(),
@@ -1102,27 +1213,42 @@ export function listCalendar(
   };
 }
 
-export function listPublishedAssignedShiftsForEmployeeOnDate(
+export async function listPublishedAssignedShiftsForEmployeeOnDate(
   userId: number,
   date: string,
-): ShiftRecord[] {
-  const rows = getDb()
+): Promise<ShiftRecord[]> {
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `${SHIFT_SELECT}
        WHERE s.employee_id = ? AND s.status = 'published' AND s.work_date = ?
        ORDER BY s.start_time ASC, s.id ASC`,
     )
-    .all(userId, date) as Row[];
-  return rows.map((row) => mapShiftRow(row));
+    .bind(userId, date)
+    .all<Row>();
+  const shifts: ShiftRecord[] = [];
+  for (const row of rows) {
+    shifts.push(await mapShiftRow(row));
+  }
+  return shifts;
 }
 
-export function listUpcomingShiftsForUser(userId: number, today: string): ShiftRecord[] {
-  const rows = getDb()
+export async function listUpcomingShiftsForUser(
+  userId: number,
+  today: string,
+): Promise<ShiftRecord[]> {
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `${SHIFT_SELECT}
        WHERE s.employee_id = ? AND s.status = 'published' AND s.work_date >= ?
        ORDER BY s.work_date ASC, s.start_time ASC, s.id ASC`,
     )
-    .all(userId, today) as Row[];
-  return rows.map((row) => mapShiftRow(row));
+    .bind(userId, today)
+    .all<Row>();
+  const shifts: ShiftRecord[] = [];
+  for (const row of rows) {
+    shifts.push(await mapShiftRow(row));
+  }
+  return shifts;
 }

@@ -45,21 +45,21 @@ export async function GET(request: Request) {
 
     if (user.role === "manager") {
       if (employeeId !== undefined) {
-        if (!hasEmployeeProfile(employeeId)) throw new ApiError(404, "Employee not found");
+        if (!await hasEmployeeProfile(employeeId)) throw new ApiError(404, "Employee not found");
         return NextResponse.json({
-          balances: getLeaveBalances(employeeId),
-          requests: listLeaveRequests({ employeeId, status }),
+          balances: await getLeaveBalances(employeeId),
+          requests: await listLeaveRequests({ employeeId, status }),
         });
       }
-      return NextResponse.json({ requests: listLeaveRequests({ status }) });
+      return NextResponse.json({ requests: await listLeaveRequests({ status }) });
     }
 
     if (employeeId !== undefined && employeeId !== user.id) {
       throw new ApiError(403, "You can only view your own leave requests");
     }
     return NextResponse.json({
-      balances: getLeaveBalances(user.id),
-      requests: listLeaveRequests({ employeeId: user.id, status }),
+      balances: await getLeaveBalances(user.id),
+      requests: await listLeaveRequests({ employeeId: user.id, status }),
     });
   });
 }
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
       throw new ApiError(400, "endDate must be on or after startDate");
     }
     const reason = expectString(body.reason, "reason", { maxLength: 1000 });
-    const result = createLeaveRequest({ employeeId: user.id, type, startDate, endDate, reason });
+    const result = await createLeaveRequest({ employeeId: user.id, type, startDate, endDate, reason });
     return NextResponse.json(result, { status: 201 });
   });
 }

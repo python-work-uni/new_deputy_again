@@ -11,7 +11,7 @@ export async function POST(request: Request) {
     const user = await requireApiUser();
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, []);
-    const result = startClockBreak(user.id);
+    const result = await startClockBreak(user.id);
     return NextResponse.json(result, { status: 201 });
   });
 }

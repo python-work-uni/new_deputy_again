@@ -15,7 +15,7 @@ export async function POST(_request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const result = publishShift(id);
+    const result = await publishShift(id);
     return NextResponse.json({ shift: result.shift, warnings: result.warnings });
   });
 }

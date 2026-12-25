@@ -17,13 +17,13 @@ export async function GET(request: Request) {
         throw new ApiError(400, "employeeId is required");
       }
       targetId = employeeIdParam;
-      assertEmployeeExists(targetId);
+      await assertEmployeeExists(targetId);
     } else {
       if (employeeIdParam !== undefined && employeeIdParam !== user.id) {
         throw new ApiError(403, "You can only view your own availability");
       }
       targetId = user.id;
     }
-    return NextResponse.json(getAvailability(targetId));
+    return NextResponse.json(await getAvailability(targetId));
   });
 }

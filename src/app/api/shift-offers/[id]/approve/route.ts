@@ -19,6 +19,6 @@ export async function POST(request: Request, context: IdContext) {
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, ["note"]);
     const note = parseOptionalNote(body.note, "note");
-    return NextResponse.json(approveOffer(offerId, manager, note));
+    return NextResponse.json(await approveOffer(offerId, manager, note));
   });
 }

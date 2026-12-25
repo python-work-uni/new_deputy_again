@@ -12,10 +12,10 @@ export async function GET(request: Request) {
     const user = await requireApiUser();
     const url = new URL(request.url);
     const locationId = parseQueryId(url.searchParams.get("locationId"), "locationId");
-    if (locationId !== undefined && !locationExists(locationId)) {
+    if (locationId !== undefined && !await locationExists(locationId)) {
       throw new ApiError(400, "Location does not exist");
     }
     const weekStart = parseOptionalWeekStartParam(url.searchParams.get("weekStart"));
-    return NextResponse.json(listOpenShiftsForUser(user, { locationId, weekStart }));
+    return NextResponse.json(await listOpenShiftsForUser(user, { locationId, weekStart }));
   });
 }

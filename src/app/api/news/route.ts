@@ -11,7 +11,7 @@ export const runtime = "nodejs";
 export async function GET() {
   return withApi(async () => {
     await requireApiUser();
-    return NextResponse.json({ posts: listNewsPosts() });
+    return NextResponse.json({ posts: await listNewsPosts() });
   });
 }
 
@@ -23,7 +23,7 @@ export async function POST(request: Request) {
     const input = asTeamValidation(() =>
       normalizeNewsPostInput({ title: body.title, body: body.body }),
     );
-    const post = createNewsPost({ ...input, authorId: manager.id });
+    const post = await createNewsPost({ ...input, authorId: manager.id });
     return NextResponse.json({ post }, { status: 201 });
   });
 }

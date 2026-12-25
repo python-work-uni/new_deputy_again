@@ -15,7 +15,7 @@ export async function DELETE(_request: Request, context: IdContext) {
     const user = await requireApiUser();
     const { id: rawId } = await context.params;
     const blockId = parseIdParam(rawId);
-    deleteDateBlock(blockId, user.id);
+    await deleteDateBlock(blockId, user.id);
     return NextResponse.json({ ok: true });
   });
 }

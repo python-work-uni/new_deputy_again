@@ -408,6 +408,47 @@ records.
   Inter with a 64px top bar and flat active tab; mobile (<=767px) uses Roboto,
   a lilac ground, white 16px cards and a floating pill bottom nav.
 
+## Cloudflare Workers + D1 hosting (Phase 7)
+
+Production hosting runs the same app on Cloudflare Workers (Workers Free) with
+D1, Worker `digipark`, D1 binding `DB` (database `harbourline`) and a fresh
+database with one private manager account. The local Next.js + `node:sqlite`
+path stays default for development and tests and requires no Cloudflare
+credentials.
+
+See [docs/CLOUDFLARE_DEPLOYMENT.md](docs/CLOUDFLARE_DEPLOYMENT.md) for the
+complete provisioning, deployment, rollback, secret rotation and emergency
+lockout runbook. Key commands:
+
+```bash
+npm run build:worker          # credential-free vinext Cloudflare Worker build
+npm run db:migrate:local      # apply D1 migrations to local Worker state
+npm run preview:worker        # local Worker preview on http://localhost:3109
+npm run db:migrate:remote     # apply migrations to remote D1 (needs Cloudflare env)
+npm run smoke:live            # post-deploy health/login smoke check (WORKER_URL)
+```
+
+Production bootstrap is a one-time idempotent CLI using
+`BOOTSTRAP_MANAGER_EMAIL` plus exactly one of `BOOTSTRAP_MANAGER_PASSWORD` or
+`BOOTSTRAP_MANAGER_PASSWORD_HASH` (optional profile overrides
+`BOOTSTRAP_MANAGER_FIRST_NAME`, `BOOTSTRAP_MANAGER_LAST_NAME`,
+`BOOTSTRAP_MANAGER_PREFERRED_NAME`, `BOOTSTRAP_MANAGER_PHONE`):
+
+```bash
+npm run bootstrap:manager -- --local     # isolated local D1 state
+npm run bootstrap:manager -- --remote    # remote D1 via Cloudflare credentials
+```
+
+Production never runs `db:reset` or demo seed and never contains `demo1234` or
+demo accounts. The public unauthenticated health endpoint is `/api/health`
+(returns exact `{ "status": "ok", "database": "ok" }` or safe `503` JSON).
+D1 migration SQL lives in `migrations/001_phase1_foundation.sql` through
+`migrations/005_phase5_team.sql`; the portable async SQL layer is in
+`src/lib/sql.ts`, `src/lib/node-sql.ts`, `src/lib/db.ts` and
+`src/lib/db-worker.ts`. CI/CD lives in `.github/workflows/deploy.yml` (push to
+`main` plus `workflow_dispatch`, auto-deploy only after Independent Verifier
+PASS).
+
 ## Project structure
 
 ```text
@@ -417,7 +458,11 @@ src/app/(app)/           Authenticated shell routes (/home, /schedule, /calendar
                          /team, /payroll, /profile, /staff, /settings,
                          /upcoming, /available, /shifts/[id], /preferences)
 docs/                    Deputy employee mobile UI/UX specification
-                         (deputy-ui-ux-spec.md)
+                         (deputy-ui-ux-spec.md) and Cloudflare deployment runbook
+                         (CLOUDFLARE_DEPLOYMENT.md)
+migrations/              D1-compatible schema migrations 001..005
+cloudflare.config.ts     Worker digipark, D1 binding DB (harbourline), assets
+vite.config.ts           vinext + Cloudflare Vite build for the Worker
 src/components/          Client/server components (AppShell with notification bell
                          and offline banner, OfflineGuard, ScheduleClient,
                          CalendarClient, AvailabilityClient, LeaveClient,
@@ -435,6 +480,8 @@ src/lib/                 SQLite db/migrations/seed, password hashing, sessions,
                          offline helpers (team.ts, dashboard.ts, offline.ts)
                          with team-store/dashboard-store and client-offline
 scripts/reset-db.ts      npm run db:reset entry point
+scripts/                 Worker D1 migrate/bootstrap/preview/smoke scripts
+.github/workflows/       deploy.yml GitHub Actions CI/CD pipeline
 public/                  sw.js and PWA icons
 tests/acceptance/        Node acceptance tests (AC-1, AC-34, etc.)
 e2e/                     Playwright acceptance specs and support helpers

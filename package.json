@@ -12,19 +12,35 @@
     "test": "node --test",
     "test:e2e": "playwright test",
     "gate": "npm run lint && npm run typecheck && npm test && npm run build",
-    "db:reset": "tsx scripts/reset-db.ts"
+    "db:reset": "tsx scripts/reset-db.ts",
+    "build:worker": "vite build",
+    "preview:worker": "tsx scripts/preview-worker.ts",
+    "db:migrate:local": "tsx scripts/d1-migrate.ts --local",
+    "db:migrate:remote": "tsx scripts/d1-migrate.ts --remote",
+    "bootstrap:manager": "tsx scripts/bootstrap-manager.ts",
+    "smoke:live": "tsx scripts/smoke-live.ts",
+    "test:worker": "node --test tests/acceptance/ac-37-worker.test.mjs"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.2.3",
     "@playwright/test": "1.66.0",
     "@tailwindcss/turbopack": "^4.3.5",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@vinext/cloudflare": "^1.5.1",
+    "@vitejs/plugin-react": "^6.4.0",
+    "@vitejs/plugin-rsc": "^0.5.41",
+    "cf": "^1.4.0",
     "eslint": "^9.39.5",
     "eslint-config-next": "^16.5.3",
+    "miniflare": "^5.20261217.1",
+    "react-server-dom-webpack": "^19.3.1",
     "tailwindcss": "^4.3.5",
     "tsx": "^4.23.16",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vinext": "^1.4.9",
+    "vite": "^8.4.6"
   },
   "dependencies": {
     "@fontsource/inter": "^5.3.2",

@@ -45,15 +45,15 @@ export default async function ShiftDetailPage({
   const id = Number((await params).id);
   if (!Number.isInteger(id) || id <= 0) notFound();
   const user = await requirePageUser();
-  const shift = getShiftById(id);
+  const shift = await getShiftById(id);
   if (!shift) notFound();
   if (user.role !== "manager" && shift.status !== "published") notFound();
-  const settings = getBusinessSettings();
+  const settings = await getBusinessSettings();
   const isOwn = shift.employeeId === user.id;
   const isOpen = shift.isOpen;
   let requested = false;
   if (isOpen && user.role === "employee") {
-    const open = listOpenShiftsForUser(user, {});
+    const open = await listOpenShiftsForUser(user, {});
     requested = open.myRequests.some(
       (request) => request.shiftId === shift.id && request.status === "pending",
     );

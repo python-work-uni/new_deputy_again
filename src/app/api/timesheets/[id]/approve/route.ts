@@ -17,7 +17,7 @@ export async function POST(request: Request, context: IdContext) {
     const id = parseIdParam(rawId);
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, []);
-    const entry = approveTimesheetEntry(id, manager.id);
+    const entry = await approveTimesheetEntry(id, manager.id);
     return NextResponse.json({ entry });
   });
 }

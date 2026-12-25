@@ -38,9 +38,9 @@ export async function POST(request: Request) {
       employeeId = expectInteger(body.employeeId, "employeeId", { min: 1 });
     }
     const locationId = expectInteger(body.locationId, "locationId", { min: 1 });
-    if (!locationExists(locationId)) throw new ApiError(400, "Location does not exist");
+    if (!await locationExists(locationId)) throw new ApiError(400, "Location does not exist");
     const areaId = expectInteger(body.areaId, "areaId", { min: 1 });
-    if (!areaExists(areaId)) throw new ApiError(400, "Area does not exist");
+    if (!await areaExists(areaId)) throw new ApiError(400, "Area does not exist");
     const date = expectDateString(body.date, "date");
     const startTime = expectTimeString(body.startTime, "startTime");
     const endTime = expectTimeString(body.endTime, "endTime");
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
       notes,
       status,
     };
-    const result = createShift(input);
+    const result = await createShift(input);
     return NextResponse.json({ shift: result.shift, warnings: result.warnings }, { status: 201 });
   });
 }

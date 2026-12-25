@@ -20,8 +20,8 @@ export async function GET(_request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const shiftId = parseIdParam(rawId);
-    if (!getShiftById(shiftId)) throw new ApiError(404, "Shift not found");
-    return NextResponse.json({ requests: listOpenShiftRequests(shiftId) });
+    if (!await getShiftById(shiftId)) throw new ApiError(404, "Shift not found");
+    return NextResponse.json({ requests: await listOpenShiftRequests(shiftId) });
   });
 }
 
@@ -32,7 +32,7 @@ export async function POST(request: Request, context: IdContext) {
     const shiftId = parseIdParam(rawId);
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, []);
-    const result = createOpenShiftRequest(shiftId, user);
+    const result = await createOpenShiftRequest(shiftId, user);
     return NextResponse.json({ request: result.request }, { status: 201 });
   });
 }
@@ -42,7 +42,7 @@ export async function DELETE(_request: Request, context: IdContext) {
     const user = await requireApiUser();
     const { id: rawId } = await context.params;
     const shiftId = parseIdParam(rawId);
-    const result = withdrawOpenShiftRequest(shiftId, user);
+    const result = await withdrawOpenShiftRequest(shiftId, user);
     return NextResponse.json(result);
   });
 }

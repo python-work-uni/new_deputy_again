@@ -8,6 +8,6 @@ export const runtime = "nodejs";
 export async function GET() {
   return withApi(async () => {
     const user = await requireApiUser();
-    return NextResponse.json(getClockContextForUser(user.id));
+    return NextResponse.json(await getClockContextForUser(user.id));
   });
 }

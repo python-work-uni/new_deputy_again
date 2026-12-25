@@ -29,11 +29,11 @@ export async function POST(request: Request) {
     let session;
     if (hasShift) {
       const shiftId = expectInteger(body.shiftId, "shiftId", { min: 1 });
-      session = clockInEmployee(user.id, { shiftId, notes });
+      session = await clockInEmployee(user.id, { shiftId, notes });
     } else if (hasLocation && hasArea) {
       const locationId = expectInteger(body.locationId, "locationId", { min: 1 });
       const areaId = expectInteger(body.areaId, "areaId", { min: 1 });
-      session = clockInEmployee(user.id, { locationId, areaId, notes });
+      session = await clockInEmployee(user.id, { locationId, areaId, notes });
     } else {
       throw new ApiError(400, "Provide either shiftId or locationId and areaId");
     }

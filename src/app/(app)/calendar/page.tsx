@@ -22,7 +22,7 @@ export default async function CalendarPage({
 }) {
   const user = await requirePageUser();
   const params = await searchParams;
-  const settings = getBusinessSettings();
+  const settings = await getBusinessSettings();
   const today = todayInTimezone(settings.timezone || "Australia/Sydney");
   const defaultWeek = weekBounds(today, "monday").startDate;
   const rawWeek = firstParam(params.weekStart).trim();

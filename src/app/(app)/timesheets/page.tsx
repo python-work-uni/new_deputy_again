@@ -7,7 +7,7 @@ export const metadata = { title: "Timesheets" };
 
 export default async function TimesheetsPage() {
   const user = await requirePageUser();
-  const settings = getBusinessSettings();
+  const settings = await getBusinessSettings();
   const timezone = settings.timezone || "Australia/Sydney";
   const isManager = user.role === "manager";
   return (

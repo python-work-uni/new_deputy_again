@@ -17,9 +17,9 @@ export function expectTimeString(value: unknown, field: string): string {
   return text;
 }
 
-export function parseWeekStartParam(raw: string | null): string {
+export async function parseWeekStartParam(raw: string | null): Promise<string> {
   if (raw === null || raw.trim() === "") {
-    const timezone = getBusinessSettings().timezone || "Australia/Sydney";
+    const timezone = (await getBusinessSettings()).timezone || "Australia/Sydney";
     return weekBounds(todayInTimezone(timezone), "monday").startDate;
   }
   const value = raw.trim();

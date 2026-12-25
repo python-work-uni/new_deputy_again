@@ -17,7 +17,7 @@ export async function GET(request: Request) {
       throw new ApiError(400, "filter is invalid");
     }
     return NextResponse.json({
-      conversations: listConversationsForUser(user.id, filter as ConversationFilter),
+      conversations: await listConversationsForUser(user.id, filter as ConversationFilter),
     });
   });
 }
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, ["userId"]);
     const targetUserId = expectInteger(body.userId, "userId", { min: 1 });
-    const result = createOrReuseDirectConversation(user.id, targetUserId);
+    const result = await createOrReuseDirectConversation(user.id, targetUserId);
     return NextResponse.json(
       { conversation: result.conversation, created: result.created },
       { status: result.created ? 201 : 200 },

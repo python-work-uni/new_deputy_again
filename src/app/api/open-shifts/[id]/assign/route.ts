@@ -28,7 +28,7 @@ export async function POST(request: Request, context: IdContext) {
     if (employeeId === undefined && requestId === undefined) {
       throw new ApiError(400, "employeeId or requestId is required");
     }
-    const result = assignOpenShift(shiftId, { employeeId, requestId });
+    const result = await assignOpenShift(shiftId, { employeeId, requestId });
     return NextResponse.json(result);
   });
 }

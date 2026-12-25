@@ -10,6 +10,6 @@ export async function GET(request: Request) {
     const user = await requireApiUser();
     const url = new URL(request.url);
     const unreadOnly = url.searchParams.get("unread") === "true";
-    return NextResponse.json(listNotifications(user.id, { unreadOnly }));
+    return NextResponse.json(await listNotifications(user.id, { unreadOnly }));
   });
 }

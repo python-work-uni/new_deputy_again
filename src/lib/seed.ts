@@ -1,5 +1,5 @@
-import type { DatabaseSync } from "node:sqlite";
 import { hashPassword } from "./password";
+import type { SqlDatabase, SqlStatement } from "./sql";
 
 export const SEED_PASSWORD = "demo1234";
 
@@ -170,81 +170,89 @@ const SEED_AREAS = [
 ] as const;
 
 /** Seed the single-business baseline and Phase 5 team rows if not yet present. Idempotent. */
-export function seedDatabaseIfEmpty(db: DatabaseSync): void {
-  seedBaselineIfEmpty(db);
-  seedPhase5TeamIfEmpty(db);
+export async function seedDatabaseIfEmpty(db: SqlDatabase): Promise<void> {
+  await seedBaselineIfEmpty(db);
+  await seedPhase5TeamIfEmpty(db);
 }
 
-function seedBaselineIfEmpty(db: DatabaseSync): void {
-  const existing = db.prepare("SELECT COUNT(*) AS count FROM business").get() as { count: number } | undefined;
+async function seedBaselineIfEmpty(db: SqlDatabase): Promise<void> {
+  const existing = await db
+    .prepare("SELECT COUNT(*) AS count FROM business")
+    .first<{ count: number }>();
   if (existing && Number(existing.count) > 0) return;
 
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    const now = "2026-12-24T00:00:00.000Z";
-    db.prepare(
-      "INSERT INTO business (id, name, timezone, currency, week_start) VALUES (1, ?, ?, ?, ?)",
-    ).run("Kestrel Pavilion", "Australia/Sydney", "AUD", "monday");
+  const now = "2026-12-24T00:00:00.000Z";
+  const statements: SqlStatement[] = [];
+  statements.push(
+    db
+      .prepare(
+        "INSERT INTO business (id, name, timezone, currency, week_start) VALUES (1, ?, ?, ?, ?)",
+      )
+      .bind("Kestrel Pavilion", "Australia/Sydney", "AUD", "monday"),
+  );
 
-    const insertLocation = db.prepare("INSERT INTO locations (id, name, address, state) VALUES (?, ?, ?, ?)");
-    for (const location of SEED_LOCATIONS) {
-      insertLocation.run(location.id, location.name, location.address, location.state);
-    }
-
-    const insertArea = db.prepare("INSERT INTO areas (id, name, colour) VALUES (?, ?, ?)");
-    for (const area of SEED_AREAS) {
-      insertArea.run(area.id, area.name, area.colour);
-    }
-
-    const insertUser = db.prepare(
-      `INSERT INTO users (email, password_hash, role, active, created_at, updated_at)
-       VALUES (?, ?, ?, 1, ?, ?)`,
+  for (const location of SEED_LOCATIONS) {
+    statements.push(
+      db
+        .prepare("INSERT INTO locations (id, name, address, state) VALUES (?, ?, ?, ?)")
+        .bind(location.id, location.name, location.address, location.state),
     );
-    const insertProfile = db.prepare(
-      `INSERT INTO employee_profiles (
-         user_id, first_name, last_name, preferred_name, phone, employment_type, start_date,
-         primary_location_id, area_id, hourly_rate_cents, annual_leave_days, sick_leave_days
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    );
-
-    const locationIds = new Map(SEED_LOCATIONS.map((location) => [location.name, location.id]));
-    const areaIds = new Map(SEED_AREAS.map((area) => [area.name, area.id]));
-
-    for (const person of SEED_STAFF) {
-      const result = insertUser.run(
-        person.email,
-        hashPassword(SEED_PASSWORD),
-        person.role,
-        now,
-        now,
-      );
-      const userId = Number(result.lastInsertRowid);
-      insertProfile.run(
-        userId,
-        person.firstName,
-        person.lastName,
-        person.preferredName,
-        person.phone,
-        person.employmentType,
-        person.startDate,
-        locationIds.get(person.location)!,
-        areaIds.get(person.area)!,
-        person.hourlyRateCents,
-        person.annualLeaveDays,
-        person.sickLeaveDays,
-      );
-    }
-
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
   }
+
+  for (const area of SEED_AREAS) {
+    statements.push(
+      db
+        .prepare("INSERT INTO areas (id, name, colour) VALUES (?, ?, ?)")
+        .bind(area.id, area.name, area.colour),
+    );
+  }
+
+  const locationIds = new Map(SEED_LOCATIONS.map((location) => [location.name, location.id]));
+  const areaIds = new Map(SEED_AREAS.map((area) => [area.name, area.id]));
+
+  for (const person of SEED_STAFF) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO users (email, password_hash, role, active, created_at, updated_at)
+           VALUES (?, ?, ?, 1, ?, ?)`,
+        )
+        .bind(person.email, hashPassword(SEED_PASSWORD), person.role, now, now),
+    );
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO employee_profiles (
+             user_id, first_name, last_name, preferred_name, phone, employment_type, start_date,
+             primary_location_id, area_id, hourly_rate_cents, annual_leave_days, sick_leave_days
+           ) VALUES (
+             (SELECT id FROM users WHERE lower(email) = lower(?)),
+             ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+           )`,
+        )
+        .bind(
+          person.email,
+          person.firstName,
+          person.lastName,
+          person.preferredName,
+          person.phone,
+          person.employmentType,
+          person.startDate,
+          locationIds.get(person.location)!,
+          areaIds.get(person.area)!,
+          person.hourlyRateCents,
+          person.annualLeaveDays,
+          person.sickLeaveDays,
+        ),
+    );
+  }
+
+  await db.batch(statements);
 }
 
 /** Deterministic Phase 5 team/news seed; runs once when the Phase 5 tables are empty. */
-function seedPhase5TeamIfEmpty(db: DatabaseSync): void {
-  const existing = db
+async function seedPhase5TeamIfEmpty(db: SqlDatabase): Promise<void> {
+  const existing = await db
     .prepare(
       `SELECT
          (SELECT COUNT(*) FROM news_posts) +
@@ -252,80 +260,90 @@ function seedPhase5TeamIfEmpty(db: DatabaseSync): void {
          (SELECT COUNT(*) FROM conversations) +
          (SELECT COUNT(*) FROM messages) AS count`,
     )
-    .get() as { count: number } | undefined;
+    .first<{ count: number }>();
   if (existing && Number(existing.count) > 0) return;
 
   const seedTs = "2026-12-24T00:00:00.000Z";
-  db.exec("BEGIN IMMEDIATE");
-  try {
-    db.prepare(
-      `INSERT INTO news_posts (id, title, body, author_id, created_at, updated_at)
-       VALUES (1, ?, ?, 1, ?, ?)`,
-    ).run(
-      "Welcome to the Kestrel Pavilion team hub",
-      "Share updates, announcements and team news here. Say hello in the Team channel.",
-      seedTs,
-      seedTs,
-    );
-
-    db.prepare(
-      `INSERT INTO channels (id, name, created_by, created_at, updated_at)
-       VALUES (1, 'Team', 1, ?, ?)`,
-    ).run(seedTs, seedTs);
-
-    db.prepare(
-      `INSERT INTO conversations (id, type, user_low_id, user_high_id, created_at, updated_at)
-       VALUES (1, 'direct', 1, 2, ?, ?)`,
-    ).run(seedTs, seedTs);
-
+  const statements: SqlStatement[] = [
+    db
+      .prepare(
+        `INSERT INTO news_posts (id, title, body, author_id, created_at, updated_at)
+         VALUES (1, ?, ?, 1, ?, ?)`,
+      )
+      .bind(
+        "Welcome to the Kestrel Pavilion team hub",
+        "Share updates, announcements and team news here. Say hello in the Team channel.",
+        seedTs,
+        seedTs,
+      ),
+    db
+      .prepare(
+        `INSERT INTO channels (id, name, created_by, created_at, updated_at)
+         VALUES (1, 'Team', 1, ?, ?)`,
+      )
+      .bind(seedTs, seedTs),
+    db
+      .prepare(
+        `INSERT INTO conversations (id, type, user_low_id, user_high_id, created_at, updated_at)
+         VALUES (1, 'direct', 1, 2, ?, ?)`,
+      )
+      .bind(seedTs, seedTs),
     db.prepare(
       `INSERT INTO conversation_participants (conversation_id, user_id) VALUES (1, 1), (1, 2)`,
-    ).run();
-
-    const insertMessage = db.prepare(
+    ),
+    db.prepare(
       `INSERT INTO messages (id, channel_id, conversation_id, author_id, body, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    );
-    insertMessage.run(
-      1,
-      1,
-      null,
-      1,
-      "Welcome to the Team channel — share shift notes and updates here.",
-      "2026-12-24T00:00:01.000Z",
-      "2026-12-24T00:00:01.000Z",
-    );
-    insertMessage.run(
-      2,
-      1,
-      null,
-      2,
-      "Thanks Maya — ready for the weekend roster.",
-      "2026-12-24T00:00:02.000Z",
-      "2026-12-24T00:00:02.000Z",
-    );
-    insertMessage.run(
-      3,
-      null,
-      1,
-      2,
-      "Hi Maya, can you confirm my Friday shift?",
-      "2026-12-24T00:00:03.000Z",
-      "2026-12-24T00:00:03.000Z",
-    );
-    insertMessage.run(
-      4,
-      null,
-      1,
-      1,
-      "Confirmed — see you Friday at 9:00 am.",
-      "2026-12-24T00:00:04.000Z",
-      "2026-12-24T00:00:04.000Z",
-    );
+    )
+      .bind(
+        1,
+        1,
+        null,
+        1,
+        "Welcome to the Team channel — share shift notes and updates here.",
+        "2026-12-24T00:00:01.000Z",
+        "2026-12-24T00:00:01.000Z",
+      ),
+    db.prepare(
+      `INSERT INTO messages (id, channel_id, conversation_id, author_id, body, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(
+        2,
+        1,
+        null,
+        2,
+        "Thanks Maya — ready for the weekend roster.",
+        "2026-12-24T00:00:02.000Z",
+        "2026-12-24T00:00:02.000Z",
+      ),
+    db.prepare(
+      `INSERT INTO messages (id, channel_id, conversation_id, author_id, body, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(
+        3,
+        null,
+        1,
+        2,
+        "Hi Maya, can you confirm my Friday shift?",
+        "2026-12-24T00:00:03.000Z",
+        "2026-12-24T00:00:03.000Z",
+      ),
+    db.prepare(
+      `INSERT INTO messages (id, channel_id, conversation_id, author_id, body, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    )
+      .bind(
+        4,
+        null,
+        1,
+        1,
+        "Confirmed — see you Friday at 9:00 am.",
+        "2026-12-24T00:00:04.000Z",
+        "2026-12-24T00:00:04.000Z",
+      ),
+  ];
 
-    db.exec("COMMIT");
-  } catch (error) {
-    db.exec("ROLLBACK");
-    throw error;
-  }
+  await db.batch(statements);
 }

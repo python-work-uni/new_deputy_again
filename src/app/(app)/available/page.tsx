@@ -20,9 +20,9 @@ function dayLabel(date: string): string {
 
 export default async function AvailableShiftsPage() {
   const user = await requirePageUser();
-  const settings = getBusinessSettings();
+  const settings = await getBusinessSettings();
   const timezone = settings.timezone || "Australia/Sydney";
-  const data = listOpenShiftsForUser(user, {});
+  const data = await listOpenShiftsForUser(user, {});
   const today = new Intl.DateTimeFormat("en-CA", {
     timeZone: timezone,
     year: "numeric",

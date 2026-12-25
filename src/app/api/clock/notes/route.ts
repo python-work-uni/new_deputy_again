@@ -15,7 +15,7 @@ export async function PATCH(request: Request) {
       throw new ApiError(400, "notes is required");
     }
     if (body.notes.length > 1000) throw new ApiError(400, "notes is too long");
-    const session = updateClockNotes(user.id, body.notes);
+    const session = await updateClockNotes(user.id, body.notes);
     return NextResponse.json({ session });
   });
 }

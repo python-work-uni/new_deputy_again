@@ -19,6 +19,6 @@ export async function POST(request: Request, context: IdContext) {
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, ["note"]);
     const note = parseOptionalNote(body.note, "note");
-    return NextResponse.json(declineSwap(swapId, user, note));
+    return NextResponse.json(await declineSwap(swapId, user, note));
   });
 }

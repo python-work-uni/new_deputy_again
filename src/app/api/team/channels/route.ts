@@ -14,7 +14,7 @@ export async function POST(request: Request) {
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, ["name"]);
     const name = asTeamValidation(() => normalizeChannelName(body.name));
-    const channel = createChannel(name, manager.id);
+    const channel = await createChannel(name, manager.id);
     return NextResponse.json({ channel }, { status: 201 });
   });
 }

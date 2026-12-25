@@ -15,7 +15,7 @@ export async function GET(_request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const payRun = getPayRunDetail(id);
+    const payRun = await getPayRunDetail(id);
     if (!payRun) throw new ApiError(404, "Pay run not found");
     return NextResponse.json({ payRun });
   });
@@ -26,6 +26,6 @@ export async function DELETE(_request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    return NextResponse.json(deleteDraftPayRun(id));
+    return NextResponse.json(await deleteDraftPayRun(id));
   });
 }

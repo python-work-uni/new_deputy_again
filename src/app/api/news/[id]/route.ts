@@ -31,7 +31,7 @@ export async function PATCH(request: Request, context: IdContext) {
     const fields: { title?: string; body?: string } = {};
     if (hasOwn(body, "title")) fields.title = validated.title;
     if (hasOwn(body, "body")) fields.body = validated.body;
-    const post = updateNewsPost(id, fields);
+    const post = await updateNewsPost(id, fields);
     return NextResponse.json({ post });
   });
 }
@@ -41,7 +41,7 @@ export async function DELETE(_request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    deleteNewsPost(id);
+    await deleteNewsPost(id);
     return NextResponse.json({ deleted: true, id });
   });
 }

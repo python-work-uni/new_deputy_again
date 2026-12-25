@@ -21,7 +21,7 @@ export async function PATCH(request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const existing = getAreaById(id);
+    const existing = await getAreaById(id);
     if (!existing) throw new ApiError(404, "Area not found");
 
     const body = await parseJsonBody(request);
@@ -33,7 +33,7 @@ export async function PATCH(request: Request, context: IdContext) {
       ? expectHexColour(body.colour, "colour")
       : existing.colour;
 
-    const area = updateAreaRecord(id, { name, colour });
+    const area = await updateAreaRecord(id, { name, colour });
     return NextResponse.json({ area });
   });
 }
@@ -43,7 +43,7 @@ export async function DELETE(_request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const result = deleteAreaRecord(id);
+    const result = await deleteAreaRecord(id);
     if (result === "not_found") throw new ApiError(404, "Area not found");
     if (result === "in_use") {
       throw new ApiError(409, "Area is in use by staff and cannot be deleted");

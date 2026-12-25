@@ -1,11 +1,11 @@
-import type { SQLOutputValue } from "node:sqlite";
-import { getDb, withTransaction } from "./db";
+import { getDb } from "./db";
 import { hashPassword } from "./password";
+import type { SqlStatement } from "./sql";
 import type { EmploymentTypeValue, RoleValue, WeekStartValue } from "./validation";
 
 export const DEFAULT_STAFF_PASSWORD = "demo1234";
 
-type Row = Record<string, SQLOutputValue>;
+type Row = Record<string, unknown>;
 
 export interface StaffRecord {
   id: number;
@@ -110,8 +110,8 @@ function escapeLike(value: string): string {
   return value.replace(/[\\%_]/g, (char) => `\\${char}`);
 }
 
-export function listStaff(filters: StaffFilters = {}): StaffRecord[] {
-  const db = getDb();
+export async function listStaff(filters: StaffFilters = {}): Promise<StaffRecord[]> {
+  const db = await getDb();
   const clauses: string[] = [];
   const params: Array<string | number> = [];
 
@@ -137,19 +137,28 @@ export function listStaff(filters: StaffFilters = {}): StaffRecord[] {
   }
 
   const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
-  const rows = db.prepare(`${STAFF_SELECT} ${where} ORDER BY u.id ASC`).all(...params) as Row[];
+  const rows = await db
+    .prepare(`${STAFF_SELECT} ${where} ORDER BY u.id ASC`)
+    .bind(...params)
+    .all<Row>();
   return rows.map(mapStaffRow);
 }
 
-export function getStaffById(id: number): StaffRecord | null {
-  const row = getDb().prepare(`${STAFF_SELECT} WHERE u.id = ?`).get(id) as Row | undefined;
+export async function getStaffById(id: number): Promise<StaffRecord | null> {
+  const db = await getDb();
+  const row = await db
+    .prepare(`${STAFF_SELECT} WHERE u.id = ?`)
+    .bind(id)
+    .first<Row>();
   return row ? mapStaffRow(row) : null;
 }
 
-export function getAuthUserByEmail(email: string): AuthUserRow | null {
-  const row = getDb()
+export async function getAuthUserByEmail(email: string): Promise<AuthUserRow | null> {
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT id, email, password_hash, role, active FROM users WHERE lower(email) = lower(?)")
-    .get(email) as Row | undefined;
+    .bind(email)
+    .first<Row>();
   if (!row) return null;
   return {
     id: Number(row.id),
@@ -160,10 +169,12 @@ export function getAuthUserByEmail(email: string): AuthUserRow | null {
   };
 }
 
-export function getAuthUserById(id: number): AuthUserRow | null {
-  const row = getDb()
+export async function getAuthUserById(id: number): Promise<AuthUserRow | null> {
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT id, email, password_hash, role, active FROM users WHERE id = ?")
-    .get(id) as Row | undefined;
+    .bind(id)
+    .first<Row>();
   if (!row) return null;
   return {
     id: Number(row.id),
@@ -174,118 +185,155 @@ export function getAuthUserById(id: number): AuthUserRow | null {
   };
 }
 
-export function countOtherActiveManagers(excludeUserId: number): number {
-  const row = getDb()
+export async function countOtherActiveManagers(excludeUserId: number): Promise<number> {
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT COUNT(*) AS count FROM users WHERE role = 'manager' AND active = 1 AND id != ?")
-    .get(excludeUserId) as Row;
-  return Number(row.count);
+    .bind(excludeUserId)
+    .first<Row>();
+  return Number(row?.count ?? 0);
 }
 
-export function emailBelongsToOtherUser(email: string, excludeUserId?: number): boolean {
+export async function emailBelongsToOtherUser(
+  email: string,
+  excludeUserId?: number,
+): Promise<boolean> {
+  const db = await getDb();
   const row =
     excludeUserId === undefined
-      ? (getDb().prepare("SELECT id FROM users WHERE lower(email) = lower(?)").get(email) as Row | undefined)
-      : (getDb()
+      ? await db
+          .prepare("SELECT id FROM users WHERE lower(email) = lower(?)")
+          .bind(email)
+          .first<Row>()
+      : await db
           .prepare("SELECT id FROM users WHERE lower(email) = lower(?) AND id != ?")
-          .get(email, excludeUserId) as Row | undefined);
+          .bind(email, excludeUserId)
+          .first<Row>();
   return Boolean(row);
 }
 
-export function locationExists(id: number): boolean {
-  return Boolean(getDb().prepare("SELECT id FROM locations WHERE id = ?").get(id));
+export async function locationExists(id: number): Promise<boolean> {
+  const db = await getDb();
+  return Boolean(
+    await db.prepare("SELECT id FROM locations WHERE id = ?").bind(id).first(),
+  );
 }
 
-export function areaExists(id: number): boolean {
-  return Boolean(getDb().prepare("SELECT id FROM areas WHERE id = ?").get(id));
+export async function areaExists(id: number): Promise<boolean> {
+  const db = await getDb();
+  return Boolean(await db.prepare("SELECT id FROM areas WHERE id = ?").bind(id).first());
 }
 
-export function createStaffRecord(input: StaffWriteInput): StaffRecord {
-  const db = getDb();
+export async function createStaffRecord(input: StaffWriteInput): Promise<StaffRecord> {
+  const db = await getDb();
   const now = new Date().toISOString();
   const passwordHash = hashPassword(DEFAULT_STAFF_PASSWORD);
-  const id = withTransaction(db, () => {
-    const userResult = db
+  await db.batch([
+    db
       .prepare(
         `INSERT INTO users (email, password_hash, role, active, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?)`,
       )
-      .run(input.email, passwordHash, input.role, input.active ? 1 : 0, now, now);
-    const userId = Number(userResult.lastInsertRowid);
-    db.prepare(
-      `INSERT INTO employee_profiles (
-         user_id, first_name, last_name, preferred_name, phone, employment_type, start_date,
-         primary_location_id, area_id, hourly_rate_cents, annual_leave_days, sick_leave_days
-       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-    ).run(
-      userId,
-      input.firstName,
-      input.lastName,
-      input.preferredName,
-      input.phone,
-      input.employmentType,
-      input.startDate,
-      input.primaryLocationId,
-      input.areaId,
-      input.hourlyRateCents,
-      input.annualLeaveDays,
-      input.sickLeaveDays,
-    );
-    return userId;
-  });
-  return getStaffById(id)!;
+      .bind(input.email, passwordHash, input.role, input.active ? 1 : 0, now, now),
+    db
+      .prepare(
+        `INSERT INTO employee_profiles (
+           user_id, first_name, last_name, preferred_name, phone, employment_type, start_date,
+           primary_location_id, area_id, hourly_rate_cents, annual_leave_days, sick_leave_days
+         ) VALUES (
+           (SELECT id FROM users WHERE lower(email) = lower(?)),
+           ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+         )`,
+      )
+      .bind(
+        input.email,
+        input.firstName,
+        input.lastName,
+        input.preferredName,
+        input.phone,
+        input.employmentType,
+        input.startDate,
+        input.primaryLocationId,
+        input.areaId,
+        input.hourlyRateCents,
+        input.annualLeaveDays,
+        input.sickLeaveDays,
+      ),
+  ]);
+  const created = await db
+    .prepare("SELECT id FROM users WHERE lower(email) = lower(?)")
+    .bind(input.email)
+    .first<{ id: number }>();
+  return (await getStaffById(Number(created!.id)))!;
 }
 
-export function updateStaffRecord(id: number, input: StaffWriteInput): StaffRecord {
-  const db = getDb();
+export async function updateStaffRecord(id: number, input: StaffWriteInput): Promise<StaffRecord> {
+  const db = await getDb();
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    db.prepare(
-      `UPDATE users SET email = ?, role = ?, active = ?, updated_at = ? WHERE id = ?`,
-    ).run(input.email, input.role, input.active ? 1 : 0, now, id);
-    db.prepare(
-      `UPDATE employee_profiles SET
-         first_name = ?, last_name = ?, preferred_name = ?, phone = ?, employment_type = ?,
-         start_date = ?, primary_location_id = ?, area_id = ?, hourly_rate_cents = ?,
-         annual_leave_days = ?, sick_leave_days = ?
-       WHERE user_id = ?`,
-    ).run(
-      input.firstName,
-      input.lastName,
-      input.preferredName,
-      input.phone,
-      input.employmentType,
-      input.startDate,
-      input.primaryLocationId,
-      input.areaId,
-      input.hourlyRateCents,
-      input.annualLeaveDays,
-      input.sickLeaveDays,
-      id,
+  const statements: SqlStatement[] = [
+    db
+      .prepare(`UPDATE users SET email = ?, role = ?, active = ?, updated_at = ? WHERE id = ?`)
+      .bind(input.email, input.role, input.active ? 1 : 0, now, id),
+    db
+      .prepare(
+        `UPDATE employee_profiles SET
+           first_name = ?, last_name = ?, preferred_name = ?, phone = ?, employment_type = ?,
+           start_date = ?, primary_location_id = ?, area_id = ?, hourly_rate_cents = ?,
+           annual_leave_days = ?, sick_leave_days = ?
+         WHERE user_id = ?`,
+      )
+      .bind(
+        input.firstName,
+        input.lastName,
+        input.preferredName,
+        input.phone,
+        input.employmentType,
+        input.startDate,
+        input.primaryLocationId,
+        input.areaId,
+        input.hourlyRateCents,
+        input.annualLeaveDays,
+        input.sickLeaveDays,
+        id,
+      ),
+  ];
+  if (!input.active) {
+    statements.push(
+      db
+        .prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL")
+        .bind(now, id),
     );
-    if (!input.active) {
-      db.prepare("UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL").run(now, id);
-    }
-  });
-  return getStaffById(id)!;
+  }
+  await db.batch(statements);
+  return (await getStaffById(id))!;
 }
 
-export function updateProfileFields(userId: number, preferredName: string, phone: string): StaffRecord {
-  getDb()
+export async function updateProfileFields(
+  userId: number,
+  preferredName: string,
+  phone: string,
+): Promise<StaffRecord> {
+  const db = await getDb();
+  await db
     .prepare("UPDATE employee_profiles SET preferred_name = ?, phone = ? WHERE user_id = ?")
-    .run(preferredName, phone, userId);
-  return getStaffById(userId)!;
+    .bind(preferredName, phone, userId)
+    .run();
+  return (await getStaffById(userId))!;
 }
 
-export function updatePasswordHash(userId: number, passwordHash: string): void {
-  getDb()
+export async function updatePasswordHash(userId: number, passwordHash: string): Promise<void> {
+  const db = await getDb();
+  await db
     .prepare("UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?")
-    .run(passwordHash, new Date().toISOString(), userId);
+    .bind(passwordHash, new Date().toISOString(), userId)
+    .run();
 }
 
-export function getBusinessSettings(): BusinessSettings {
-  const row = getDb()
+export async function getBusinessSettings(): Promise<BusinessSettings> {
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT name, timezone, currency, week_start FROM business WHERE id = 1")
-    .get() as Row | undefined;
+    .first<Row>();
   if (!row) {
     return {
       businessName: "Kestrel Pavilion",
@@ -302,15 +350,20 @@ export function getBusinessSettings(): BusinessSettings {
   };
 }
 
-export function updateBusinessSettings(settings: BusinessSettings): BusinessSettings {
-  getDb()
+export async function updateBusinessSettings(settings: BusinessSettings): Promise<BusinessSettings> {
+  const db = await getDb();
+  await db
     .prepare("UPDATE business SET name = ?, timezone = ?, currency = ?, week_start = ? WHERE id = 1")
-    .run(settings.businessName, settings.timezone, settings.currency, settings.weekStart);
+    .bind(settings.businessName, settings.timezone, settings.currency, settings.weekStart)
+    .run();
   return getBusinessSettings();
 }
 
-export function listLocations(): LocationRecord[] {
-  const rows = getDb().prepare("SELECT id, name, address, state FROM locations ORDER BY id ASC").all() as Row[];
+export async function listLocations(): Promise<LocationRecord[]> {
+  const db = await getDb();
+  const rows = await db
+    .prepare("SELECT id, name, address, state FROM locations ORDER BY id ASC")
+    .all<Row>();
   return rows.map((row) => ({
     id: Number(row.id),
     name: String(row.name),
@@ -319,8 +372,12 @@ export function listLocations(): LocationRecord[] {
   }));
 }
 
-export function getLocationById(id: number): LocationRecord | null {
-  const row = getDb().prepare("SELECT id, name, address, state FROM locations WHERE id = ?").get(id) as Row | undefined;
+export async function getLocationById(id: number): Promise<LocationRecord | null> {
+  const db = await getDb();
+  const row = await db
+    .prepare("SELECT id, name, address, state FROM locations WHERE id = ?")
+    .bind(id)
+    .first<Row>();
   if (!row) return null;
   return {
     id: Number(row.id),
@@ -330,39 +387,49 @@ export function getLocationById(id: number): LocationRecord | null {
   };
 }
 
-export function createLocation(input: { name: string; address: string; state: string }): LocationRecord {
-  const result = getDb()
+export async function createLocation(input: {
+  name: string;
+  address: string;
+  state: string;
+}): Promise<LocationRecord> {
+  const db = await getDb();
+  const result = await db
     .prepare("INSERT INTO locations (name, address, state) VALUES (?, ?, ?)")
-    .run(input.name, input.address, input.state);
-  return getLocationById(Number(result.lastInsertRowid))!;
+    .bind(input.name, input.address, input.state)
+    .run();
+  return (await getLocationById(Number(result.lastInsertRowid)))!;
 }
 
-export function updateLocationRecord(
+export async function updateLocationRecord(
   id: number,
   input: { name: string; address: string; state: string },
-): LocationRecord {
-  getDb()
+): Promise<LocationRecord> {
+  const db = await getDb();
+  await db
     .prepare("UPDATE locations SET name = ?, address = ?, state = ? WHERE id = ?")
-    .run(input.name, input.address, input.state, id);
-  return getLocationById(id)!;
+    .bind(input.name, input.address, input.state, id)
+    .run();
+  return (await getLocationById(id))!;
 }
 
-export function deleteLocationRecord(id: number): "deleted" | "not_found" | "in_use" {
-  const db = getDb();
-  return withTransaction(db, () => {
-    const exists = db.prepare("SELECT id FROM locations WHERE id = ?").get(id);
-    if (!exists) return "not_found";
-    const refs = db
-      .prepare("SELECT COUNT(*) AS count FROM employee_profiles WHERE primary_location_id = ?")
-      .get(id) as Row;
-    if (Number(refs.count) > 0) return "in_use";
-    db.prepare("DELETE FROM locations WHERE id = ?").run(id);
-    return "deleted";
-  });
+export async function deleteLocationRecord(
+  id: number,
+): Promise<"deleted" | "not_found" | "in_use"> {
+  const db = await getDb();
+  const exists = await db.prepare("SELECT id FROM locations WHERE id = ?").bind(id).first();
+  if (!exists) return "not_found";
+  const refs = await db
+    .prepare("SELECT COUNT(*) AS count FROM employee_profiles WHERE primary_location_id = ?")
+    .bind(id)
+    .first<Row>();
+  if (Number(refs?.count ?? 0) > 0) return "in_use";
+  await db.batch([db.prepare("DELETE FROM locations WHERE id = ?").bind(id)]);
+  return "deleted";
 }
 
-export function listAreas(): AreaRecord[] {
-  const rows = getDb().prepare("SELECT id, name, colour FROM areas ORDER BY id ASC").all() as Row[];
+export async function listAreas(): Promise<AreaRecord[]> {
+  const db = await getDb();
+  const rows = await db.prepare("SELECT id, name, colour FROM areas ORDER BY id ASC").all<Row>();
   return rows.map((row) => ({
     id: Number(row.id),
     name: String(row.name),
@@ -370,34 +437,46 @@ export function listAreas(): AreaRecord[] {
   }));
 }
 
-export function getAreaById(id: number): AreaRecord | null {
-  const row = getDb().prepare("SELECT id, name, colour FROM areas WHERE id = ?").get(id) as Row | undefined;
+export async function getAreaById(id: number): Promise<AreaRecord | null> {
+  const db = await getDb();
+  const row = await db
+    .prepare("SELECT id, name, colour FROM areas WHERE id = ?")
+    .bind(id)
+    .first<Row>();
   if (!row) return null;
   return { id: Number(row.id), name: String(row.name), colour: String(row.colour) };
 }
 
-export function createArea(input: { name: string; colour: string }): AreaRecord {
-  const result = getDb()
+export async function createArea(input: { name: string; colour: string }): Promise<AreaRecord> {
+  const db = await getDb();
+  const result = await db
     .prepare("INSERT INTO areas (name, colour) VALUES (?, ?)")
-    .run(input.name, input.colour);
-  return getAreaById(Number(result.lastInsertRowid))!;
+    .bind(input.name, input.colour)
+    .run();
+  return (await getAreaById(Number(result.lastInsertRowid)))!;
 }
 
-export function updateAreaRecord(id: number, input: { name: string; colour: string }): AreaRecord {
-  getDb().prepare("UPDATE areas SET name = ?, colour = ? WHERE id = ?").run(input.name, input.colour, id);
-  return getAreaById(id)!;
+export async function updateAreaRecord(
+  id: number,
+  input: { name: string; colour: string },
+): Promise<AreaRecord> {
+  const db = await getDb();
+  await db
+    .prepare("UPDATE areas SET name = ?, colour = ? WHERE id = ?")
+    .bind(input.name, input.colour, id)
+    .run();
+  return (await getAreaById(id))!;
 }
 
-export function deleteAreaRecord(id: number): "deleted" | "not_found" | "in_use" {
-  const db = getDb();
-  return withTransaction(db, () => {
-    const exists = db.prepare("SELECT id FROM areas WHERE id = ?").get(id);
-    if (!exists) return "not_found";
-    const refs = db
-      .prepare("SELECT COUNT(*) AS count FROM employee_profiles WHERE area_id = ?")
-      .get(id) as Row;
-    if (Number(refs.count) > 0) return "in_use";
-    db.prepare("DELETE FROM areas WHERE id = ?").run(id);
-    return "deleted";
-  });
+export async function deleteAreaRecord(id: number): Promise<"deleted" | "not_found" | "in_use"> {
+  const db = await getDb();
+  const exists = await db.prepare("SELECT id FROM areas WHERE id = ?").bind(id).first();
+  if (!exists) return "not_found";
+  const refs = await db
+    .prepare("SELECT COUNT(*) AS count FROM employee_profiles WHERE area_id = ?")
+    .bind(id)
+    .first<Row>();
+  if (Number(refs?.count ?? 0) > 0) return "in_use";
+  await db.batch([db.prepare("DELETE FROM areas WHERE id = ?").bind(id)]);
+  return "deleted";
 }

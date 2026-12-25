@@ -43,7 +43,7 @@ export async function GET(_request: Request, context: IdContext) {
     const user = await requireApiUser();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const result = getShiftWithWarnings(id);
+    const result = await getShiftWithWarnings(id);
     if (!result) throw new ApiError(404, "Shift not found");
     if (user.role !== "manager" && result.shift.status !== "published") {
       throw new ApiError(404, "Shift not found");
@@ -57,7 +57,7 @@ export async function PATCH(request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const existing = getShiftById(id);
+    const existing = await getShiftById(id);
     if (!existing) throw new ApiError(404, "Shift not found");
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, SHIFT_FIELDS);
@@ -72,12 +72,12 @@ export async function PATCH(request: Request, context: IdContext) {
     let locationId = existing.locationId;
     if (hasOwn(body, "locationId")) {
       locationId = expectInteger(body.locationId, "locationId", { min: 1 });
-      if (!locationExists(locationId)) throw new ApiError(400, "Location does not exist");
+      if (!await locationExists(locationId)) throw new ApiError(400, "Location does not exist");
     }
     let areaId = existing.areaId;
     if (hasOwn(body, "areaId")) {
       areaId = expectInteger(body.areaId, "areaId", { min: 1 });
-      if (!areaExists(areaId)) throw new ApiError(400, "Area does not exist");
+      if (!await areaExists(areaId)) throw new ApiError(400, "Area does not exist");
     }
     const date = hasOwn(body, "date") ? expectDateString(body.date, "date") : existing.date;
     const startTime = hasOwn(body, "startTime")
@@ -107,7 +107,7 @@ export async function PATCH(request: Request, context: IdContext) {
       notes,
       status,
     };
-    const result = updateShift(id, input);
+    const result = await updateShift(id, input);
     return NextResponse.json({ shift: result.shift, warnings: result.warnings });
   });
 }
@@ -117,7 +117,7 @@ export async function DELETE(_request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    deleteShift(id);
+    await deleteShift(id);
     return NextResponse.json({ ok: true });
   });
 }

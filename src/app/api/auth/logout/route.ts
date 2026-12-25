@@ -8,7 +8,7 @@ export const runtime = "nodejs";
 export async function POST() {
   return withApi(async () => {
     const token = await getSessionToken();
-    revokeSession(token);
+    await revokeSession(token);
     const response = NextResponse.json({ ok: true });
     response.cookies.set(SESSION_COOKIE, "", clearedSessionCookieOptions());
     return response;

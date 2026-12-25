@@ -1,15 +1,15 @@
-import type { SQLOutputValue } from "node:sqlite";
-import { getDb, withTransaction } from "./db";
+import { getDb } from "./db";
 import { ApiError } from "./errors";
-import { createNotification } from "./notifications-store";
+import { notificationStatement } from "./notifications-store";
 import { leaveDaysInclusive } from "./rostering";
 import type {
   LeaveRequestRecord,
   LeaveStatus,
   LeaveType,
 } from "./rostering-types";
+import type { SqlStatement } from "./sql";
 
-type Row = Record<string, SQLOutputValue>;
+type Row = Record<string, unknown>;
 
 const LEAVE_SELECT = `
   SELECT lr.id, lr.employee_id, lr.type, lr.start_date, lr.end_date, lr.reason, lr.status,
@@ -47,10 +47,12 @@ export interface LeaveBalances {
   sickLeaveDays: number;
 }
 
-export function getLeaveBalances(employeeId: number): LeaveBalances {
-  const row = getDb()
+export async function getLeaveBalances(employeeId: number): Promise<LeaveBalances> {
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT annual_leave_days, sick_leave_days FROM employee_profiles WHERE user_id = ?")
-    .get(employeeId) as Row | undefined;
+    .bind(employeeId)
+    .first<Row>();
   if (!row) throw new ApiError(404, "Employee not found");
   return {
     annualLeaveDays: Number(row.annual_leave_days),
@@ -58,10 +60,10 @@ export function getLeaveBalances(employeeId: number): LeaveBalances {
   };
 }
 
-export function listLeaveRequests(input: {
+export async function listLeaveRequests(input: {
   employeeId?: number;
   status?: LeaveStatus;
-}): LeaveRequestRecord[] {
+}): Promise<LeaveRequestRecord[]> {
   const clauses: string[] = [];
   const params: Array<string | number> = [];
   if (input.employeeId !== undefined) {
@@ -73,74 +75,90 @@ export function listLeaveRequests(input: {
     params.push(input.status);
   }
   const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
-  const rows = getDb()
+  const db = await getDb();
+  const rows = await db
     .prepare(`${LEAVE_SELECT} ${where} ORDER BY lr.created_at DESC, lr.id DESC`)
-    .all(...params) as Row[];
+    .bind(...params)
+    .all<Row>();
   return rows.map(mapLeaveRow);
 }
 
-export function getLeaveById(id: number): LeaveRequestRecord | null {
-  const row = getDb().prepare(`${LEAVE_SELECT} WHERE lr.id = ?`).get(id) as Row | undefined;
+export async function getLeaveById(id: number): Promise<LeaveRequestRecord | null> {
+  const db = await getDb();
+  const row = await db
+    .prepare(`${LEAVE_SELECT} WHERE lr.id = ?`)
+    .bind(id)
+    .first<Row>();
   return row ? mapLeaveRow(row) : null;
 }
 
-export function hasEmployeeProfile(employeeId: number): boolean {
-  return Boolean(getDb().prepare("SELECT user_id FROM employee_profiles WHERE user_id = ?").get(employeeId));
+export async function hasEmployeeProfile(employeeId: number): Promise<boolean> {
+  const db = await getDb();
+  return Boolean(
+    await db
+      .prepare("SELECT user_id FROM employee_profiles WHERE user_id = ?")
+      .bind(employeeId)
+      .first(),
+  );
 }
 
-function findOverlappingLeave(
+async function findOverlappingLeave(
   employeeId: number,
   startDate: string,
   endDate: string,
   excludeId?: number,
-): Row | null {
+): Promise<Row | null> {
   const params: Array<string | number> = [employeeId, endDate, startDate];
   let clause = "employee_id = ? AND status IN ('pending', 'approved') AND start_date <= ? AND end_date >= ?";
   if (excludeId !== undefined) {
     clause += " AND id != ?";
     params.push(excludeId);
   }
-  const row = getDb()
+  const db = await getDb();
+  const row = await db
     .prepare(`SELECT id, status FROM leave_requests WHERE ${clause} LIMIT 1`)
-    .get(...params) as Row | undefined;
+    .bind(...params)
+    .first<Row>();
   return row ?? null;
 }
 
-export function createLeaveRequest(input: {
+export async function createLeaveRequest(input: {
   employeeId: number;
   type: LeaveType;
   startDate: string;
   endDate: string;
   reason: string;
-}): { request: LeaveRequestRecord; balances: LeaveBalances } {
-  const overlapping = findOverlappingLeave(input.employeeId, input.startDate, input.endDate);
+}): Promise<{ request: LeaveRequestRecord; balances: LeaveBalances }> {
+  const overlapping = await findOverlappingLeave(input.employeeId, input.startDate, input.endDate);
   if (overlapping) {
     throw new ApiError(409, "Leave request overlaps an existing pending or approved request");
   }
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
-  const result = db
+  const result = await db
     .prepare(
       `INSERT INTO leave_requests (employee_id, type, start_date, end_date, reason, status,
                                    manager_note, decided_by, decided_at, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, ?, ?)`,
     )
-    .run(input.employeeId, input.type, input.startDate, input.endDate, input.reason, now, now);
-  const request = getLeaveById(Number(result.lastInsertRowid))!;
-  return { request, balances: getLeaveBalances(input.employeeId) };
+    .bind(input.employeeId, input.type, input.startDate, input.endDate, input.reason, now, now)
+    .run();
+  const request = (await getLeaveById(Number(result.lastInsertRowid)))!;
+  return { request, balances: await getLeaveBalances(input.employeeId) };
 }
 
-export function approveLeaveRequest(
+export async function approveLeaveRequest(
   leaveId: number,
   managerId: number,
   note: string | null,
-): { request: LeaveRequestRecord; balances: LeaveBalances } {
-  const db = getDb();
-  const row = db
+): Promise<{ request: LeaveRequestRecord; balances: LeaveBalances }> {
+  const db = await getDb();
+  const row = await db
     .prepare(
       "SELECT id, employee_id, type, start_date, end_date, status FROM leave_requests WHERE id = ?",
     )
-    .get(leaveId) as Row | undefined;
+    .bind(leaveId)
+    .first<Row>();
   if (!row) throw new ApiError(404, "Leave request not found");
   if (String(row.status) !== "pending") {
     throw new ApiError(409, "Only pending leave requests can be approved");
@@ -149,12 +167,12 @@ export function approveLeaveRequest(
   const startDate = String(row.start_date);
   const endDate = String(row.end_date);
   const type = String(row.type) as LeaveType;
-  const overlapping = findOverlappingLeave(employeeId, startDate, endDate, leaveId);
+  const overlapping = await findOverlappingLeave(employeeId, startDate, endDate, leaveId);
   if (overlapping) {
     throw new ApiError(409, "Leave request overlaps another pending or approved request");
   }
   const days = leaveDaysInclusive(startDate, endDate);
-  const balances = getLeaveBalances(employeeId);
+  const balances = await getLeaveBalances(employeeId);
   if (type === "annual" && balances.annualLeaveDays < days) {
     throw new ApiError(409, "Insufficient annual leave balance for this request");
   }
@@ -162,82 +180,99 @@ export function approveLeaveRequest(
     throw new ApiError(409, "Insufficient sick leave balance for this request");
   }
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    db.prepare(
-      `UPDATE leave_requests
-       SET status = 'approved', manager_note = ?, decided_by = ?, decided_at = ?, updated_at = ?
-       WHERE id = ? AND status = 'pending'`,
-    ).run(note, managerId, now, now, leaveId);
-    if (type === "annual") {
-      db.prepare(
-        "UPDATE employee_profiles SET annual_leave_days = annual_leave_days - ? WHERE user_id = ?",
-      ).run(days, employeeId);
-    } else if (type === "sick") {
-      db.prepare(
-        "UPDATE employee_profiles SET sick_leave_days = sick_leave_days - ? WHERE user_id = ?",
-      ).run(days, employeeId);
-    }
-    createNotification({
+  const statements: SqlStatement[] = [
+    db
+      .prepare(
+        `UPDATE leave_requests
+         SET status = 'approved', manager_note = ?, decided_by = ?, decided_at = ?, updated_at = ?
+         WHERE id = ? AND status = 'pending'`,
+      )
+      .bind(note, managerId, now, now, leaveId),
+  ];
+  if (type === "annual") {
+    statements.push(
+      db
+        .prepare(
+          "UPDATE employee_profiles SET annual_leave_days = annual_leave_days - ? WHERE user_id = ?",
+        )
+        .bind(days, employeeId),
+    );
+  } else if (type === "sick") {
+    statements.push(
+      db
+        .prepare(
+          "UPDATE employee_profiles SET sick_leave_days = sick_leave_days - ? WHERE user_id = ?",
+        )
+        .bind(days, employeeId),
+    );
+  }
+  statements.push(
+    notificationStatement(db, {
       userId: employeeId,
       type: "leave_approved",
       title: "Leave approved",
       body: `${type === "sick" ? "Sick/Personal" : type === "annual" ? "Annual" : "Unpaid"} leave from ${startDate} to ${endDate} was approved.`,
       entityType: "leave",
       entityId: leaveId,
-    });
-  });
+    }),
+  );
+  await db.batch(statements);
   return {
-    request: getLeaveById(leaveId)!,
-    balances: getLeaveBalances(employeeId),
+    request: (await getLeaveById(leaveId))!,
+    balances: await getLeaveBalances(employeeId),
   };
 }
 
-export function declineLeaveRequest(
+export async function declineLeaveRequest(
   leaveId: number,
   managerId: number,
   note: string | null,
-): { request: LeaveRequestRecord; balances: LeaveBalances } {
-  const db = getDb();
-  const row = db
+): Promise<{ request: LeaveRequestRecord; balances: LeaveBalances }> {
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT id, employee_id, type, start_date, end_date, status FROM leave_requests WHERE id = ?")
-    .get(leaveId) as Row | undefined;
+    .bind(leaveId)
+    .first<Row>();
   if (!row) throw new ApiError(404, "Leave request not found");
   if (String(row.status) !== "pending") {
     throw new ApiError(409, "Only pending leave requests can be declined");
   }
   const employeeId = Number(row.employee_id);
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    db.prepare(
-      `UPDATE leave_requests
-       SET status = 'declined', manager_note = ?, decided_by = ?, decided_at = ?, updated_at = ?
-       WHERE id = ? AND status = 'pending'`,
-    ).run(note, managerId, now, now, leaveId);
-    createNotification({
+  await db.batch([
+    db
+      .prepare(
+        `UPDATE leave_requests
+         SET status = 'declined', manager_note = ?, decided_by = ?, decided_at = ?, updated_at = ?
+         WHERE id = ? AND status = 'pending'`,
+      )
+      .bind(note, managerId, now, now, leaveId),
+    notificationStatement(db, {
       userId: employeeId,
       type: "leave_declined",
       title: "Leave declined",
       body: `Your leave request from ${String(row.start_date)} to ${String(row.end_date)} was declined.`,
       entityType: "leave",
       entityId: leaveId,
-    });
-  });
+    }),
+  ]);
   return {
-    request: getLeaveById(leaveId)!,
-    balances: getLeaveBalances(employeeId),
+    request: (await getLeaveById(leaveId))!,
+    balances: await getLeaveBalances(employeeId),
   };
 }
 
-export function cancelLeaveRequest(
+export async function cancelLeaveRequest(
   leaveId: number,
   userId: number,
-): { request: LeaveRequestRecord; balances: LeaveBalances } {
-  const db = getDb();
-  const row = db
+): Promise<{ request: LeaveRequestRecord; balances: LeaveBalances }> {
+  const db = await getDb();
+  const row = await db
     .prepare(
       "SELECT id, employee_id, type, start_date, end_date, status FROM leave_requests WHERE id = ?",
     )
-    .get(leaveId) as Row | undefined;
+    .bind(leaveId)
+    .first<Row>();
   if (!row) throw new ApiError(404, "Leave request not found");
   if (Number(row.employee_id) !== userId) {
     throw new ApiError(403, "You can only cancel your own leave requests");
@@ -250,24 +285,33 @@ export function cancelLeaveRequest(
   const type = String(row.type) as LeaveType;
   const days = leaveDaysInclusive(String(row.start_date), String(row.end_date));
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    db.prepare(
-      "UPDATE leave_requests SET status = 'cancelled', updated_at = ? WHERE id = ?",
-    ).run(now, leaveId);
-    if (status === "approved") {
-      if (type === "annual") {
-        db.prepare(
-          "UPDATE employee_profiles SET annual_leave_days = annual_leave_days + ? WHERE user_id = ?",
-        ).run(days, employeeId);
-      } else if (type === "sick") {
-        db.prepare(
-          "UPDATE employee_profiles SET sick_leave_days = sick_leave_days + ? WHERE user_id = ?",
-        ).run(days, employeeId);
-      }
+  const statements: SqlStatement[] = [
+    db
+      .prepare("UPDATE leave_requests SET status = 'cancelled', updated_at = ? WHERE id = ?")
+      .bind(now, leaveId),
+  ];
+  if (status === "approved") {
+    if (type === "annual") {
+      statements.push(
+        db
+          .prepare(
+            "UPDATE employee_profiles SET annual_leave_days = annual_leave_days + ? WHERE user_id = ?",
+          )
+          .bind(days, employeeId),
+      );
+    } else if (type === "sick") {
+      statements.push(
+        db
+          .prepare(
+            "UPDATE employee_profiles SET sick_leave_days = sick_leave_days + ? WHERE user_id = ?",
+          )
+          .bind(days, employeeId),
+      );
     }
-  });
+  }
+  await db.batch(statements);
   return {
-    request: getLeaveById(leaveId)!,
-    balances: getLeaveBalances(employeeId),
+    request: (await getLeaveById(leaveId))!,
+    balances: await getLeaveBalances(employeeId),
   };
 }

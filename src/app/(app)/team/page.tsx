@@ -11,11 +11,11 @@ export const metadata = { title: "Team" };
 
 export default async function TeamPage() {
   const user = await requirePageUser();
-  const settings = getBusinessSettings();
+  const settings = await getBusinessSettings();
   const timezone = settings.timezone || "Australia/Sydney";
-  const news = listNewsPosts();
-  const conversations = listConversationsForUser(user.id, "all");
-  const activeUsers = listActiveUsers(user.id);
+  const news = await listNewsPosts();
+  const conversations = await listConversationsForUser(user.id, "all");
+  const activeUsers = await listActiveUsers(user.id);
 
   return (
     <div className="hl-page" data-testid="team-page">

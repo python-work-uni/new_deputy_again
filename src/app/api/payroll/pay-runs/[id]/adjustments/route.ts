@@ -25,7 +25,7 @@ export async function POST(request: Request, context: IdContext) {
     const manager = await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const status = getPayRunDraftStatus(id);
+    const status = await getPayRunDraftStatus(id);
     if (status === null) throw new ApiError(404, "Pay run not found");
     if (status === "finalised") throw new ApiError(409, "Finalised pay runs are immutable");
 
@@ -38,7 +38,7 @@ export async function POST(request: Request, context: IdContext) {
     const type = expectEnum(body.type, "type", ADJUSTMENT_TYPES);
     const label = expectString(body.label, "label", { maxLength: 120 });
     const amountCents = expectInteger(body.amountCents, "amountCents", { min: 1 });
-    const adjustment = addPayRunAdjustment(id, manager.id, {
+    const adjustment = await addPayRunAdjustment(id, manager.id, {
       employeeId,
       type,
       label,

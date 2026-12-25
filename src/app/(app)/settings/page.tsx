@@ -6,9 +6,9 @@ export const metadata = { title: "Settings" };
 
 export default async function SettingsPage() {
   await requireManagerPage();
-  const settings = getBusinessSettings();
-  const locations = listLocations();
-  const areas = listAreas();
+  const settings = await getBusinessSettings();
+  const locations = await listLocations();
+  const areas = await listAreas();
 
   return (
     <SettingsClient

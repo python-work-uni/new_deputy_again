@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     if (rawStatus !== null && rawStatus.trim() !== "") {
       status = expectEnum(rawStatus, "status", SWAP_STATUSES) as SwapStatus;
     }
-    return NextResponse.json({ swaps: listSwaps(user, { status }) });
+    return NextResponse.json({ swaps: await listSwaps(user, { status }) });
   });
 }
 
@@ -31,7 +31,7 @@ export async function POST(request: Request) {
     const requesterShiftId = expectInteger(body.requesterShiftId, "requesterShiftId", { min: 1 });
     const targetShiftId = expectInteger(body.targetShiftId, "targetShiftId", { min: 1 });
     const note = parseOptionalText(body.note, "note");
-    const result = createSwap(user, { requesterShiftId, targetShiftId, note });
+    const result = await createSwap(user, { requesterShiftId, targetShiftId, note });
     return NextResponse.json({ swap: result.swap }, { status: 201 });
   });
 }

@@ -39,12 +39,19 @@ npm run test:e2e
   `process.env.DATABASE_PATH || data/harbourline.db` and seeds the deterministic
   Kestrel Pavilion baseline (local/test only; never run in production).
 - `npm run dev` — local development server.
-- Phase 7 Cloudflare commands (added by the Phase 7 implementation and pinned
-  in the `TASKS.md` Phase 7 acceptance contract): `npm run build:worker` builds
-  the vinext Cloudflare Worker; local Worker preview and D1 migration/bootstrap
-  commands are documented in `README.md` / the deployment runbook. Never put
-  Cloudflare tokens, account secrets or bootstrap passwords in the repo; local
-  tests must not require Cloudflare credentials.
+- Phase 7 Cloudflare commands (pinned in the `TASKS.md` Phase 7 acceptance
+  contract): `npm run build:worker` builds the vinext Cloudflare Worker;
+  `npm run preview:worker` serves the built Worker on port 3109 against local
+  D1 state (`HARBOURLINE_WORKER_STATE_DIR`, default `.tmp/worker-state`);
+  `npm run db:migrate:local` / `npm run db:migrate:remote` apply the
+  D1-compatible `migrations/001`–`005`; `npm run bootstrap:manager -- --local`
+  / `--remote` creates the one private production manager from
+  `BOOTSTRAP_MANAGER_EMAIL` + `BOOTSTRAP_MANAGER_PASSWORD` or
+  `BOOTSTRAP_MANAGER_PASSWORD_HASH`; `npm run smoke:live` checks `WORKER_URL`.
+  Details and rollback/rotation/lockout guidance live in
+  `docs/CLOUDFLARE_DEPLOYMENT.md`. Never put Cloudflare tokens, account
+  secrets or bootstrap passwords in the repo; local tests must not require
+  Cloudflare credentials.
 
 ## Repository layout
 
@@ -55,11 +62,18 @@ npm run test:e2e
   `/staff`, `/settings`).
 - `src/components/` — client UI (shell, login, staff directory, settings,
   profile, service-worker registration).
-- `src/lib/` — SQLite connection/migrations/seed, password hashing, sessions,
-  auth guards, validation, consistent API errors and data access (including
-  Phase 5 pure `team.ts`, `dashboard.ts`, `offline.ts` helpers and team/
-  dashboard stores).
-- `scripts/reset-db.ts` — `npm run db:reset` entry point.
+- `src/lib/` — portable async SQL data layer (`sql.ts`, `node-sql.ts`, local
+  `db.ts`, Worker `db-worker.ts`), migrations/seed, password hashing, sessions,
+  auth guards, validation, consistent API errors, production bootstrap
+  (`bootstrap.ts`) and data stores (rostering, timesheet/clock, payroll, team/
+  dashboard).
+- `scripts/` — `reset-db.ts` (`npm run db:reset`) plus Phase 7 Worker D1
+  migration, production bootstrap, local preview and live smoke scripts.
+- `migrations/` — canonical D1-compatible SQL schema migrations `001`–`005`.
+- `docs/CLOUDFLARE_DEPLOYMENT.md` — Cloudflare Workers + D1 deployment,
+  bootstrap, rollback, secret rotation and emergency lockout runbook.
+- `.github/workflows/deploy.yml` — fail-closed gate + migrate + build + deploy
+  `digipark` + live smoke pipeline (push to `main` / `workflow_dispatch`).
 - `public/` — service worker `/sw.js` and PNG PWA icons.
 - `tests/acceptance/` — Node acceptance tests (do not weaken or skip).
 - `e2e/` — Playwright acceptance tests and support helpers (do not weaken or
@@ -73,8 +87,13 @@ npm run test:e2e
 - `DATABASE_PATH` overrides the SQLite path; default is
   `data/harbourline.db`. Both are gitignored; never commit `.db`, `.sqlite`,
   `.env` or `.pipeline/` files.
-- Use parameterised SQL only. Multi-record writes go through
-  `withTransaction()` in `src/lib/db.ts`.
+- Use parameterised SQL only. Application stores use the async SQL interface
+  (`SqlDatabase.prepare().bind().first/all/run()` and atomic `batch()` for
+  multi-record writes); the local Node adapter uses `node:sqlite` with a
+  transaction inside `batch`, while the Worker uses D1's atomic `batch` and
+  never imports `node:sqlite`/`node:fs` or runs demo seeding. D1-compatible
+  schema lives in `migrations/*.sql`; local `/api/health` probes the DB through
+  the same async layer.
 - Passwords are stored only as `scrypt$<salt>$<derived>` salted hashes
   (`src/lib/password.ts`). Sessions store only a SHA-256 hash of a random token
   in `sessions.token_hash`; the raw token lives only in the

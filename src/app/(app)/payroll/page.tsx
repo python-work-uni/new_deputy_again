@@ -14,14 +14,14 @@ export const metadata = { title: "Payroll" };
 
 export default async function PayrollPage() {
   const user = await requirePageUser();
-  const business = getBusinessSettings();
+  const business = await getBusinessSettings();
   const timezone = business.timezone || "Australia/Sydney";
 
   if (user.role === "manager") {
-    const settings = getPayrollSettingsRecord();
-    const taxRules = getTaxRulesRecord();
-    const holidays = listPublicHolidays();
-    const payRuns = listPayRuns();
+    const settings = await getPayrollSettingsRecord();
+    const taxRules = await getTaxRulesRecord();
+    const holidays = await listPublicHolidays();
+    const payRuns = await listPayRuns();
     return (
       <div className="hl-page">
         <div className="hl-page-head">
@@ -44,7 +44,7 @@ export default async function PayrollPage() {
     );
   }
 
-  const payslips = listPayslipRecords({ employeeId: user.id });
+  const payslips = await listPayslipRecords({ employeeId: user.id });
   return (
     <div className="hl-page">
       <div className="hl-page-head">

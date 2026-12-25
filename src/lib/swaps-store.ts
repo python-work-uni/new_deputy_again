@@ -1,12 +1,12 @@
-import type { SQLOutputValue } from "node:sqlite";
-import { getDb, withTransaction } from "./db";
+import { getDb } from "./db";
 import { ApiError } from "./errors";
-import { createNotification } from "./notifications-store";
+import { notificationStatement } from "./notifications-store";
 import { computeShiftWarnings } from "./availability-store";
 import { assertNoHardConflicts, getShiftById } from "./schedule-store";
 import type { ShiftRecord, ShiftWarning, SwapRecord, SwapStatus } from "./rostering-types";
+import type { SqlStatement } from "./sql";
 
-type Row = Record<string, SQLOutputValue>;
+type Row = Record<string, unknown>;
 
 const SWAP_SELECT = `
   SELECT sw.*,
@@ -21,7 +21,7 @@ function fullName(first: unknown, last: unknown): string {
   return `${String(first ?? "").trim()} ${String(last ?? "").trim()}`.trim();
 }
 
-function mapSwapRow(row: Row, viewer?: { id: number; role: string }): SwapRecord {
+async function mapSwapRow(row: Row, viewer?: { id: number; role: string }): Promise<SwapRecord> {
   const status = String(row.status) as SwapStatus;
   const requesterId = Number(row.requester_id);
   const targetEmployeeId = Number(row.target_employee_id);
@@ -46,8 +46,8 @@ function mapSwapRow(row: Row, viewer?: { id: number; role: string }): SwapRecord
       row.decided_at === null || row.decided_at === undefined ? null : String(row.decided_at),
     createdAt: String(row.created_at),
   };
-  const requesterShift = getShiftById(swap.requesterShiftId);
-  const targetShift = getShiftById(swap.targetShiftId);
+  const requesterShift = await getShiftById(swap.requesterShiftId);
+  const targetShift = await getShiftById(swap.targetShiftId);
   const bothPublished =
     requesterShift?.status === "published" && targetShift?.status === "published";
   const maskDraftShifts = viewer !== undefined && viewer.role !== "manager";
@@ -70,26 +70,37 @@ function mapSwapRow(row: Row, viewer?: { id: number; role: string }): SwapRecord
   return swap;
 }
 
-function getRawSwap(id: number): Row | undefined {
-  return getDb().prepare(`${SWAP_SELECT} WHERE sw.id = ?`).get(id) as Row | undefined;
+async function getRawSwap(id: number): Promise<Row | null> {
+  const db = await getDb();
+  return db
+    .prepare(`${SWAP_SELECT} WHERE sw.id = ?`)
+    .bind(id)
+    .first<Row>();
 }
 
-function getSwapForViewer(id: number, viewer: { id: number; role: string }): SwapRecord {
-  const row = getRawSwap(id);
+async function getSwapForViewer(
+  id: number,
+  viewer: { id: number; role: string },
+): Promise<SwapRecord> {
+  const row = await getRawSwap(id);
   if (!row) throw new ApiError(404, "Swap request not found");
   return mapSwapRow(row, viewer);
 }
 
-function userActive(userId: number): boolean {
-  const row = getDb().prepare("SELECT active FROM users WHERE id = ?").get(userId) as Row | undefined;
+async function userActive(userId: number): Promise<boolean> {
+  const db = await getDb();
+  const row = await db
+    .prepare("SELECT active FROM users WHERE id = ?")
+    .bind(userId)
+    .first<Row>();
   return Boolean(row && Number(row.active) === 1);
 }
 
-export function listSwaps(
+export async function listSwaps(
   user: { id: number; role: string },
   filters: { status?: SwapStatus } = {},
-): SwapRecord[] {
-  const db = getDb();
+): Promise<SwapRecord[]> {
+  const db = await getDb();
   const params: Array<string | number> = [];
   let where = "WHERE 1 = 1";
   if (user.role !== "manager") {
@@ -100,30 +111,37 @@ export function listSwaps(
     where += " AND sw.status = ?";
     params.push(filters.status);
   }
-  const rows = db
+  const rows = await db
     .prepare(`${SWAP_SELECT} ${where} ORDER BY sw.created_at DESC, sw.id DESC`)
-    .all(...params) as Row[];
-  return rows.map((row) => mapSwapRow(row, user));
+    .bind(...params)
+    .all<Row>();
+  const swaps: SwapRecord[] = [];
+  for (const row of rows) {
+    swaps.push(await mapSwapRow(row, user));
+  }
+  return swaps;
 }
 
-export function createSwap(
+export async function createSwap(
   user: { id: number; role: string },
   input: { requesterShiftId: number; targetShiftId: number; note: string },
-): { swap: SwapRecord } {
+): Promise<{ swap: SwapRecord }> {
   if (input.requesterShiftId === input.targetShiftId) {
     throw new ApiError(400, "Cannot swap a shift with itself");
   }
-  const db = getDb();
-  const requesterShift = db
+  const db = await getDb();
+  const requesterShift = await db
     .prepare(
       "SELECT id, employee_id, status, work_date, start_time, end_time FROM shifts WHERE id = ?",
     )
-    .get(input.requesterShiftId) as Row | undefined;
-  const targetShift = db
+    .bind(input.requesterShiftId)
+    .first<Row>();
+  const targetShift = await db
     .prepare(
       "SELECT id, employee_id, status, work_date, start_time, end_time FROM shifts WHERE id = ?",
     )
-    .get(input.targetShiftId) as Row | undefined;
+    .bind(input.targetShiftId)
+    .first<Row>();
   if (!requesterShift || !targetShift) throw new ApiError(404, "Shift not found");
   if (Number(requesterShift.employee_id ?? -1) !== user.id) {
     throw new ApiError(403, "You can only request a swap for your own shift");
@@ -144,38 +162,41 @@ export function createSwap(
   if (targetEmployeeId === user.id) {
     throw new ApiError(400, "Target shift must belong to another employee");
   }
-  if (!userActive(targetEmployeeId)) {
+  if (!(await userActive(targetEmployeeId))) {
     throw new ApiError(409, "Target employee is not active");
   }
-  if (!userActive(user.id)) {
+  if (!(await userActive(user.id))) {
     throw new ApiError(409, "Your account is not active");
   }
-  const activeSwap = db
+  const activeSwap = await db
     .prepare(
       `SELECT id FROM shift_swaps
        WHERE status IN ('pending', 'accepted')
          AND (requester_shift_id IN (?, ?) OR target_shift_id IN (?, ?))
        LIMIT 1`,
     )
-    .get(
+    .bind(
       input.requesterShiftId,
       input.targetShiftId,
       input.requesterShiftId,
       input.targetShiftId,
-    );
+    )
+    .first();
   if (activeSwap) {
     throw new ApiError(409, "One of these shifts already has an active swap request");
   }
   const now = new Date().toISOString();
-  const swapId = withTransaction(db, () => {
-    const result = db
+  const newSwapIdExpr =
+    "(SELECT id FROM shift_swaps WHERE requester_shift_id = ? AND target_shift_id = ? AND requester_id = ? AND created_at = ? ORDER BY id DESC LIMIT 1)";
+  const statements: SqlStatement[] = [
+    db
       .prepare(
         `INSERT INTO shift_swaps (requester_shift_id, target_shift_id, requester_id,
                                   target_employee_id, note, status, accepted_at, manager_note,
                                   decided_by, decided_at, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, NULL, ?, ?)`,
       )
-      .run(
+      .bind(
         input.requesterShiftId,
         input.targetShiftId,
         user.id,
@@ -183,27 +204,39 @@ export function createSwap(
         input.note,
         now,
         now,
-      );
-    const newId = Number(result.lastInsertRowid);
-    createNotification({
-      userId: targetEmployeeId,
-      type: "swap_requested",
-      title: "Swap request received",
-      body: `A coworker has requested to swap shifts with you (${String(targetShift.work_date)} ${String(targetShift.start_time)}–${String(targetShift.end_time)}).`,
-      entityType: "swap",
-      entityId: newId,
-    });
-    return newId;
-  });
-  return { swap: getSwapForViewer(swapId, user) };
+      ),
+    db
+      .prepare(
+        `INSERT INTO notifications (user_id, type, title, body, entity_type, entity_id, read_at, created_at)
+         VALUES (?, 'swap_requested', ?, ?, 'swap', ${newSwapIdExpr}, NULL, ?)`,
+      )
+      .bind(
+        targetEmployeeId,
+        "Swap request received",
+        `A coworker has requested to swap shifts with you (${String(targetShift.work_date)} ${String(targetShift.start_time)}–${String(targetShift.end_time)}).`,
+        input.requesterShiftId,
+        input.targetShiftId,
+        user.id,
+        now,
+        now,
+      ),
+  ];
+  await db.batch(statements);
+  const created = await db
+    .prepare(
+      "SELECT id FROM shift_swaps WHERE requester_shift_id = ? AND target_shift_id = ? AND requester_id = ? AND created_at = ? ORDER BY id DESC LIMIT 1",
+    )
+    .bind(input.requesterShiftId, input.targetShiftId, user.id, now)
+    .first<{ id: number }>();
+  return { swap: await getSwapForViewer(Number(created!.id), user) };
 }
 
-export function acceptSwap(
+export async function acceptSwap(
   swapId: number,
   user: { id: number; role: string },
-): { swap: SwapRecord } {
-  const db = getDb();
-  const row = getRawSwap(swapId);
+): Promise<{ swap: SwapRecord }> {
+  const db = await getDb();
+  const row = await getRawSwap(swapId);
   if (!row) throw new ApiError(404, "Swap request not found");
   const targetEmployeeId = Number(row.target_employee_id);
   if (String(row.status) !== "pending") {
@@ -215,13 +248,15 @@ export function acceptSwap(
   if (user.id !== targetEmployeeId) {
     throw new ApiError(403, "Only the target employee can accept this swap");
   }
-  if (!userActive(user.id)) throw new ApiError(409, "Your account is not active");
-  const requesterShift = db
+  if (!(await userActive(user.id))) throw new ApiError(409, "Your account is not active");
+  const requesterShift = await db
     .prepare("SELECT id, status FROM shifts WHERE id = ?")
-    .get(Number(row.requester_shift_id)) as Row | undefined;
-  const targetShift = db
+    .bind(Number(row.requester_shift_id))
+    .first<Row>();
+  const targetShift = await db
     .prepare("SELECT id, status FROM shifts WHERE id = ?")
-    .get(Number(row.target_shift_id)) as Row | undefined;
+    .bind(Number(row.target_shift_id))
+    .first<Row>();
   if (
     !requesterShift ||
     !targetShift ||
@@ -231,29 +266,31 @@ export function acceptSwap(
     throw new ApiError(409, "Both shifts must still be published to accept this swap");
   }
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    db.prepare(
-      "UPDATE shift_swaps SET status = 'accepted', accepted_at = ?, updated_at = ? WHERE id = ? AND status = 'pending'",
-    ).run(now, now, swapId);
-    createNotification({
+  await db.batch([
+    db
+      .prepare(
+        "UPDATE shift_swaps SET status = 'accepted', accepted_at = ?, updated_at = ? WHERE id = ? AND status = 'pending'",
+      )
+      .bind(now, now, swapId),
+    notificationStatement(db, {
       userId: Number(row.requester_id),
       type: "swap_accepted",
       title: "Swap request accepted",
       body: "Your shift swap request was accepted and is awaiting manager approval.",
       entityType: "swap",
       entityId: swapId,
-    });
-  });
-  return { swap: getSwapForViewer(swapId, user) };
+    }),
+  ]);
+  return { swap: await getSwapForViewer(swapId, user) };
 }
 
-export function declineSwap(
+export async function declineSwap(
   swapId: number,
   actor: { id: number; role: string },
   note: string | null,
-): { swap: SwapRecord } {
-  const db = getDb();
-  const row = getRawSwap(swapId);
+): Promise<{ swap: SwapRecord }> {
+  const db = await getDb();
+  const row = await getRawSwap(swapId);
   if (!row) throw new ApiError(404, "Swap request not found");
   const status = String(row.status);
   const targetEmployeeId = Number(row.target_employee_id);
@@ -264,24 +301,26 @@ export function declineSwap(
     if (status !== "accepted") {
       throw new ApiError(409, "Only accepted swap requests can be declined by a manager");
     }
-    withTransaction(db, () => {
-      db.prepare(
-        `UPDATE shift_swaps
-         SET status = 'declined', manager_note = ?, decided_by = ?, decided_at = ?, updated_at = ?
-         WHERE id = ?`,
-      ).run(note, actor.id, now, now, swapId);
-      for (const userId of [requesterId, targetEmployeeId]) {
-        createNotification({
+    await db.batch([
+      db
+        .prepare(
+          `UPDATE shift_swaps
+           SET status = 'declined', manager_note = ?, decided_by = ?, decided_at = ?, updated_at = ?
+           WHERE id = ?`,
+        )
+        .bind(note, actor.id, now, now, swapId),
+      ...([requesterId, targetEmployeeId] as const).map((userId) =>
+        notificationStatement(db, {
           userId,
           type: "swap_declined",
           title: "Shift swap declined",
           body: "A manager declined the shift swap request.",
           entityType: "swap",
           entityId: swapId,
-        });
-      }
-    });
-    return { swap: getSwapForViewer(swapId, actor) };
+        }),
+      ),
+    ]);
+    return { swap: await getSwapForViewer(swapId, actor) };
   }
 
   if (actor.id !== targetEmployeeId) {
@@ -290,29 +329,28 @@ export function declineSwap(
   if (status !== "pending") {
     throw new ApiError(409, "Only pending swap requests can be declined");
   }
-  withTransaction(db, () => {
-    db.prepare("UPDATE shift_swaps SET status = 'declined', updated_at = ? WHERE id = ?").run(
-      now,
-      swapId,
-    );
-    createNotification({
+  await db.batch([
+    db
+      .prepare("UPDATE shift_swaps SET status = 'declined', updated_at = ? WHERE id = ?")
+      .bind(now, swapId),
+    notificationStatement(db, {
       userId: requesterId,
       type: "swap_declined",
       title: "Shift swap declined",
       body: "Your shift swap request was declined by the target employee.",
       entityType: "swap",
       entityId: swapId,
-    });
-  });
-  return { swap: getSwapForViewer(swapId, actor) };
+    }),
+  ]);
+  return { swap: await getSwapForViewer(swapId, actor) };
 }
 
-export function withdrawSwap(
+export async function withdrawSwap(
   swapId: number,
   user: { id: number; role: string },
-): { swap: SwapRecord } {
-  const db = getDb();
-  const row = getRawSwap(swapId);
+): Promise<{ swap: SwapRecord }> {
+  const db = await getDb();
+  const row = await getRawSwap(swapId);
   if (!row) throw new ApiError(404, "Swap request not found");
   if (Number(row.requester_id) !== user.id) {
     throw new ApiError(403, "Only the requester can withdraw this swap request");
@@ -322,29 +360,29 @@ export function withdrawSwap(
     throw new ApiError(409, "Only pending or accepted swap requests can be withdrawn");
   }
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    db.prepare(
-      "UPDATE shift_swaps SET status = 'withdrawn', updated_at = ? WHERE id = ?",
-    ).run(now, swapId);
-    createNotification({
+  await db.batch([
+    db
+      .prepare("UPDATE shift_swaps SET status = 'withdrawn', updated_at = ? WHERE id = ?")
+      .bind(now, swapId),
+    notificationStatement(db, {
       userId: Number(row.target_employee_id),
       type: "swap_withdrawn",
       title: "Shift swap withdrawn",
       body: "A shift swap request involving your shift was withdrawn.",
       entityType: "swap",
       entityId: swapId,
-    });
-  });
-  return { swap: getSwapForViewer(swapId, user) };
+    }),
+  ]);
+  return { swap: await getSwapForViewer(swapId, user) };
 }
 
-export function approveSwap(
+export async function approveSwap(
   swapId: number,
   manager: { id: number; role: string },
   note: string | null,
-): { swap: SwapRecord; shifts: ShiftRecord[]; warnings: ShiftWarning[] } {
-  const db = getDb();
-  const row = getRawSwap(swapId);
+): Promise<{ swap: SwapRecord; shifts: ShiftRecord[]; warnings: ShiftWarning[] }> {
+  const db = await getDb();
+  const row = await getRawSwap(swapId);
   if (!row) throw new ApiError(404, "Swap request not found");
   if (String(row.status) !== "accepted") {
     throw new ApiError(409, "Only accepted swap requests can be approved");
@@ -353,16 +391,18 @@ export function approveSwap(
   const targetShiftId = Number(row.target_shift_id);
   const requesterId = Number(row.requester_id);
   const targetEmployeeId = Number(row.target_employee_id);
-  const requesterShift = db
+  const requesterShift = await db
     .prepare(
       "SELECT id, employee_id, status, work_date, start_time, end_time FROM shifts WHERE id = ?",
     )
-    .get(requesterShiftId) as Row | undefined;
-  const targetShift = db
+    .bind(requesterShiftId)
+    .first<Row>();
+  const targetShift = await db
     .prepare(
       "SELECT id, employee_id, status, work_date, start_time, end_time FROM shifts WHERE id = ?",
     )
-    .get(targetShiftId) as Row | undefined;
+    .bind(targetShiftId)
+    .first<Row>();
   if (!requesterShift || !targetShift) throw new ApiError(409, "Swap shifts no longer exist");
   if (String(requesterShift.status) !== "published" || String(targetShift.status) !== "published") {
     throw new ApiError(409, "Both shifts must still be published");
@@ -373,7 +413,7 @@ export function approveSwap(
   if (Number(targetShift.employee_id ?? -1) !== targetEmployeeId) {
     throw new ApiError(409, "Target shift ownership has changed");
   }
-  if (!userActive(requesterId) || !userActive(targetEmployeeId)) {
+  if (!(await userActive(requesterId)) || !(await userActive(targetEmployeeId))) {
     throw new ApiError(409, "Both employees must be active");
   }
   const requesterDate = String(requesterShift.work_date);
@@ -383,7 +423,7 @@ export function approveSwap(
   const targetStart = String(targetShift.start_time);
   const targetEnd = String(targetShift.end_time);
   const exclude = [requesterShiftId, targetShiftId];
-  assertNoHardConflicts({
+  await assertNoHardConflicts({
     employeeId: targetEmployeeId,
     date: requesterDate,
     startTime: requesterStart,
@@ -391,7 +431,7 @@ export function approveSwap(
     excludeShiftIds: exclude,
     label: "Swap conflict",
   });
-  assertNoHardConflicts({
+  await assertNoHardConflicts({
     employeeId: requesterId,
     date: targetDate,
     startTime: targetStart,
@@ -400,51 +440,49 @@ export function approveSwap(
     label: "Swap conflict",
   });
   const warnings: ShiftWarning[] = [
-    ...computeShiftWarnings({
+    ...(await computeShiftWarnings({
       employeeId: targetEmployeeId,
       date: requesterDate,
       startTime: requesterStart,
       endTime: requesterEnd,
-    }),
-    ...computeShiftWarnings({
+    })),
+    ...(await computeShiftWarnings({
       employeeId: requesterId,
       date: targetDate,
       startTime: targetStart,
       endTime: targetEnd,
-    }),
+    })),
   ];
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    db.prepare("UPDATE shifts SET employee_id = ?, updated_at = ? WHERE id = ?").run(
-      targetEmployeeId,
-      now,
-      requesterShiftId,
-    );
-    db.prepare("UPDATE shifts SET employee_id = ?, updated_at = ? WHERE id = ?").run(
-      requesterId,
-      now,
-      targetShiftId,
-    );
-    db.prepare(
-      `UPDATE shift_swaps
-       SET status = 'approved', manager_note = ?, decided_by = ?, decided_at = ?, updated_at = ?
-       WHERE id = ?`,
-    ).run(note, manager.id, now, now, swapId);
-    for (const userId of [requesterId, targetEmployeeId]) {
-      createNotification({
+  await db.batch([
+    db
+      .prepare("UPDATE shifts SET employee_id = ?, updated_at = ? WHERE id = ?")
+      .bind(targetEmployeeId, now, requesterShiftId),
+    db
+      .prepare("UPDATE shifts SET employee_id = ?, updated_at = ? WHERE id = ?")
+      .bind(requesterId, now, targetShiftId),
+    db
+      .prepare(
+        `UPDATE shift_swaps
+         SET status = 'approved', manager_note = ?, decided_by = ?, decided_at = ?, updated_at = ?
+         WHERE id = ?`,
+      )
+      .bind(note, manager.id, now, now, swapId),
+    ...([requesterId, targetEmployeeId] as const).map((userId) =>
+      notificationStatement(db, {
         userId,
         type: "swap_approved",
         title: "Shift swap approved",
         body: `The shift swap between ${requesterDate} and ${targetDate} was approved.`,
         entityType: "swap",
         entityId: swapId,
-      });
-    }
-  });
-  const updatedRequesterShift = getShiftById(requesterShiftId)!;
-  const updatedTargetShift = getShiftById(targetShiftId)!;
+      }),
+    ),
+  ]);
+  const updatedRequesterShift = (await getShiftById(requesterShiftId))!;
+  const updatedTargetShift = (await getShiftById(targetShiftId))!;
   return {
-    swap: getSwapForViewer(swapId, manager),
+    swap: await getSwapForViewer(swapId, manager),
     shifts: [updatedRequesterShift, updatedTargetShift],
     warnings,
   };

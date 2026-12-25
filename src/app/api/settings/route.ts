@@ -16,7 +16,7 @@ export const runtime = "nodejs";
 export async function GET() {
   return withApi(async () => {
     await requireApiManager();
-    return NextResponse.json({ settings: getBusinessSettings() });
+    return NextResponse.json({ settings: await getBusinessSettings() });
   });
 }
 
@@ -26,7 +26,7 @@ export async function PATCH(request: Request) {
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, ["businessName", "timezone", "currency", "weekStart"]);
 
-    const current = getBusinessSettings();
+    const current = await getBusinessSettings();
     const next: BusinessSettings = {
       businessName: hasOwn(body, "businessName")
         ? expectString(body.businessName, "businessName", { maxLength: 120 })
@@ -35,7 +35,7 @@ export async function PATCH(request: Request) {
       currency: hasOwn(body, "currency") ? expectCurrency(body.currency) : current.currency,
       weekStart: hasOwn(body, "weekStart") ? expectWeekStart(body.weekStart) : current.weekStart,
     };
-    const settings = updateBusinessSettings(next);
+    const settings = await updateBusinessSettings(next);
     return NextResponse.json({ settings });
   });
 }

@@ -25,7 +25,7 @@ export async function POST(request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const existing = getShiftById(id);
+    const existing = await getShiftById(id);
     if (!existing) throw new ApiError(404, "Shift not found");
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, ["date", "startTime", "endTime", "employeeId", "status"]);
@@ -48,7 +48,7 @@ export async function POST(request: Request, context: IdContext) {
     if (hasOwn(body, "status")) {
       overrides.status = expectEnum(body.status, "status", ["draft", "published"] as const);
     }
-    const result = duplicateShift(id, overrides);
+    const result = await duplicateShift(id, overrides);
     return NextResponse.json({ shift: result.shift, warnings: result.warnings }, { status: 201 });
   });
 }

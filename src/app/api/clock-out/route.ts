@@ -17,7 +17,7 @@ export async function POST(request: Request) {
       if (body.notes.length > 1000) throw new ApiError(400, "notes is too long");
       notes = body.notes;
     }
-    const result = clockOutEmployee(user.id, notes);
+    const result = await clockOutEmployee(user.id, notes);
     return NextResponse.json(result);
   });
 }

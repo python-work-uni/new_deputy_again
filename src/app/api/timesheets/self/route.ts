@@ -19,18 +19,18 @@ export async function POST(request: Request) {
     rejectUnknownKeys(body, SELF_FIELDS);
 
     const locationId = expectInteger(body.locationId, "locationId", { min: 1 });
-    if (!locationExists(locationId)) throw new ApiError(400, "Location does not exist");
+    if (!await locationExists(locationId)) throw new ApiError(400, "Location does not exist");
     const areaId = expectInteger(body.areaId, "areaId", { min: 1 });
-    if (!areaExists(areaId)) throw new ApiError(400, "Area does not exist");
+    if (!await areaExists(areaId)) throw new ApiError(400, "Area does not exist");
 
-    const timing = validateEntryTiming({
+    const timing = await validateEntryTiming({
       startedAt: hasOwn(body, "startedAt") ? body.startedAt : undefined,
       endedAt: hasOwn(body, "endedAt") ? body.endedAt : undefined,
       breakMinutes: hasOwn(body, "breakMinutes") ? body.breakMinutes : 0,
       notes: hasOwn(body, "notes") ? body.notes : "",
     });
 
-    const entry = createManualTimesheetEntry({
+    const entry = await createManualTimesheetEntry({
       employeeId: user.id,
       locationId,
       areaId,

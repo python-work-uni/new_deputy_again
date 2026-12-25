@@ -17,6 +17,6 @@ export async function POST(request: Request, context: IdContext) {
     const channelId = parseIdParam(rawId);
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, []);
-    return NextResponse.json(markChannelRead(user.id, channelId));
+    return NextResponse.json(await markChannelRead(user.id, channelId));
   });
 }

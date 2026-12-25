@@ -55,7 +55,7 @@ export async function GET(_request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const staff = getStaffById(id);
+    const staff = await getStaffById(id);
     if (!staff) throw new ApiError(404, "Staff member not found");
     return NextResponse.json({ staff });
   });
@@ -66,7 +66,7 @@ export async function PATCH(request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const existing = getStaffById(id);
+    const existing = await getStaffById(id);
     if (!existing) throw new ApiError(404, "Staff member not found");
 
     const body = await parseJsonBody(request);
@@ -105,11 +105,11 @@ export async function PATCH(request: Request, context: IdContext) {
     if (hasOwn(body, "startDate")) startDate = expectDateString(body.startDate, "startDate");
     if (hasOwn(body, "primaryLocationId")) {
       primaryLocationId = expectInteger(body.primaryLocationId, "primaryLocationId", { min: 1 });
-      if (!locationExists(primaryLocationId)) throw new ApiError(400, "Primary location does not exist");
+      if (!await locationExists(primaryLocationId)) throw new ApiError(400, "Primary location does not exist");
     }
     if (hasOwn(body, "areaId")) {
       areaId = expectInteger(body.areaId, "areaId", { min: 1 });
-      if (!areaExists(areaId)) throw new ApiError(400, "Area does not exist");
+      if (!await areaExists(areaId)) throw new ApiError(400, "Area does not exist");
     }
     if (hasOwn(body, "hourlyRateCents")) {
       hourlyRateCents = expectInteger(body.hourlyRateCents, "hourlyRateCents", { min: 0 });
@@ -123,13 +123,13 @@ export async function PATCH(request: Request, context: IdContext) {
     if (hasOwn(body, "role")) role = expectEnum(body.role, "role", ROLES);
     if (hasOwn(body, "active")) active = expectBoolean(body.active, "active");
 
-    if (emailBelongsToOtherUser(email, id)) {
+    if (await emailBelongsToOtherUser(email, id)) {
       throw new ApiError(409, "A staff member with this email already exists");
     }
 
     const wasActiveManager = existing.role === "manager" && existing.active;
     const remainsActiveManager = role === "manager" && active;
-    if (wasActiveManager && !remainsActiveManager && countOtherActiveManagers(id) === 0) {
+    if (wasActiveManager && !remainsActiveManager && await countOtherActiveManagers(id) === 0) {
       throw new ApiError(409, "At least one active manager is required");
     }
 
@@ -149,7 +149,7 @@ export async function PATCH(request: Request, context: IdContext) {
       annualLeaveDays,
       sickLeaveDays,
     };
-    const staff = updateStaffRecord(id, input);
+    const staff = await updateStaffRecord(id, input);
     return NextResponse.json({ staff });
   });
 }

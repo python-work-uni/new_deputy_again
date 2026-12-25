@@ -7,7 +7,7 @@ export const metadata = { title: "Profile" };
 
 export default async function ProfilePage() {
   const user = await requirePageUser();
-  const profile = getStaffById(user.id);
+  const profile = await getStaffById(user.id);
   if (!profile) notFound();
 
   return (

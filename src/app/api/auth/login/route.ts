@@ -17,14 +17,14 @@ export async function POST(request: Request) {
       throw new ApiError(400, "Email and password are required");
     }
 
-    const authUser = getAuthUserByEmail(email.trim());
+    const authUser = await getAuthUserByEmail(email.trim());
     if (!authUser) throw new ApiError(401, GENERIC_LOGIN_ERROR);
 
     const valid = verifyPassword(password, authUser.passwordHash);
     if (!valid || !authUser.active) throw new ApiError(401, GENERIC_LOGIN_ERROR);
 
-    const token = createSession(authUser.id);
-    const staff = getStaffById(authUser.id);
+    const token = await createSession(authUser.id);
+    const staff = await getStaffById(authUser.id);
     const response = NextResponse.json({
       user: {
         id: authUser.id,

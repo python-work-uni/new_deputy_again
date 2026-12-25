@@ -1,6 +1,6 @@
-import type { SQLOutputValue } from "node:sqlite";
-import { getDb, withTransaction } from "./db";
+import { getDb } from "./db";
 import { ApiError } from "./errors";
+import type { SqlStatement, SqlValue } from "./sql";
 import {
   canonicalDmPair,
   countUnreadMessages,
@@ -11,7 +11,7 @@ import {
   type ConversationFilter,
 } from "./team";
 
-type Row = Record<string, SQLOutputValue>;
+type Row = Record<string, unknown>;
 
 export interface NewsPostRecord {
   id: number;
@@ -127,53 +127,63 @@ function mapMessageRow(row: Row): MessageRecord {
   };
 }
 
-function getNewsPostById(id: number): NewsPostRecord | null {
-  const row = getDb().prepare(`${NEWS_SELECT} WHERE n.id = ?`).get(id) as Row | undefined;
+async function getNewsPostById(id: number): Promise<NewsPostRecord | null> {
+  const db = await getDb();
+  const row = await db
+    .prepare(`${NEWS_SELECT} WHERE n.id = ?`)
+    .bind(id)
+    .first<Row>();
   return row ? mapNewsPostRow(row) : null;
 }
 
-export function listNewsPosts(): NewsPostRecord[] {
-  const rows = getDb().prepare(`${NEWS_SELECT}`).all() as Row[];
+export async function listNewsPosts(): Promise<NewsPostRecord[]> {
+  const db = await getDb();
+  const rows = await db.prepare(`${NEWS_SELECT}`).all<Row>();
   return sortNewsPosts(rows.map(mapNewsPostRow));
 }
 
-export function createNewsPost(input: {
+export async function createNewsPost(input: {
   title: string;
   body: string;
   authorId: number;
-}): NewsPostRecord {
-  const db = getDb();
+}): Promise<NewsPostRecord> {
+  const db = await getDb();
   const now = new Date().toISOString();
-  const result = db
+  const result = await db
     .prepare(
       `INSERT INTO news_posts (title, body, author_id, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?)`,
     )
-    .run(input.title, input.body, input.authorId, now, now);
-  return getNewsPostById(Number(result.lastInsertRowid))!;
+    .bind(input.title, input.body, input.authorId, now, now)
+    .run();
+  return (await getNewsPostById(Number(result.lastInsertRowid)))!;
 }
 
-export function updateNewsPost(
+export async function updateNewsPost(
   id: number,
   fields: { title?: string; body?: string },
-): NewsPostRecord {
-  const existing = getNewsPostById(id);
+): Promise<NewsPostRecord> {
+  const existing = await getNewsPostById(id);
   if (!existing) throw new ApiError(404, "News post not found");
   const title = fields.title ?? existing.title;
   const body = fields.body ?? existing.body;
   const now = new Date().toISOString();
-  getDb()
+  const db = await getDb();
+  await db
     .prepare("UPDATE news_posts SET title = ?, body = ?, updated_at = ? WHERE id = ?")
-    .run(title, body, now, id);
-  return getNewsPostById(id)!;
+    .bind(title, body, now, id)
+    .run();
+  return (await getNewsPostById(id))!;
 }
 
-export function deleteNewsPost(id: number): void {
-  const existing = getDb().prepare("SELECT id FROM news_posts WHERE id = ?").get(id) as
-    | Row
-    | undefined;
+export async function deleteNewsPost(id: number): Promise<void> {
+  const db = await getDb();
+  const existing = await db
+    .prepare("SELECT id FROM news_posts WHERE id = ?")
+    .bind(id)
+    .first<Row>();
   if (!existing) throw new ApiError(404, "News post not found");
-  getDb().prepare("DELETE FROM news_posts WHERE id = ?").run(id);
+  await db.prepare("DELETE FROM news_posts WHERE id = ?").bind(id).run();
 }
 
 function mapChannelRow(row: Row): ChannelRecord {
@@ -187,73 +197,85 @@ function mapChannelRow(row: Row): ChannelRecord {
   };
 }
 
-function getChannelById(id: number): ChannelRecord | null {
-  const row = getDb()
+async function getChannelById(id: number): Promise<ChannelRecord | null> {
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT id, name, created_by, created_at, updated_at FROM channels WHERE id = ?")
-    .get(id) as Row | undefined;
+    .bind(id)
+    .first<Row>();
   return row ? mapChannelRow(row) : null;
 }
 
-export function createChannel(name: string, createdBy: number): ChannelRecord {
-  const db = getDb();
-  const duplicate = db
+export async function createChannel(name: string, createdBy: number): Promise<ChannelRecord> {
+  const db = await getDb();
+  const duplicate = await db
     .prepare("SELECT id FROM channels WHERE name = ? COLLATE NOCASE")
-    .get(name) as Row | undefined;
+    .bind(name)
+    .first<Row>();
   if (duplicate) throw new ApiError(409, "A channel with that name already exists");
   const now = new Date().toISOString();
-  const result = db
+  const result = await db
     .prepare(
       "INSERT INTO channels (name, created_by, created_at, updated_at) VALUES (?, ?, ?, ?)",
     )
-    .run(name, createdBy, now, now);
-  return getChannelById(Number(result.lastInsertRowid))!;
+    .bind(name, createdBy, now, now)
+    .run();
+  return (await getChannelById(Number(result.lastInsertRowid)))!;
 }
 
-function getMessageById(id: number): MessageRecord | null {
-  const row = getDb().prepare(`${MESSAGE_SELECT} WHERE m.id = ?`).get(id) as Row | undefined;
+async function getMessageById(id: number): Promise<MessageRecord | null> {
+  const db = await getDb();
+  const row = await db
+    .prepare(`${MESSAGE_SELECT} WHERE m.id = ?`)
+    .bind(id)
+    .first<Row>();
   return row ? mapMessageRow(row) : null;
 }
 
-function getScopeMessages(scope: {
+async function getScopeMessages(scope: {
   channelId?: number;
   conversationId?: number;
-}): MessageRecord[] {
-  const db = getDb();
+}): Promise<MessageRecord[]> {
+  const db = await getDb();
   let rows: Row[];
   if (scope.channelId !== undefined) {
-    rows = db
+    rows = await db
       .prepare(
         `${MESSAGE_SELECT} WHERE m.channel_id = ? ORDER BY m.created_at ASC, m.id ASC`,
       )
-      .all(scope.channelId) as Row[];
+      .bind(scope.channelId)
+      .all<Row>();
   } else if (scope.conversationId !== undefined) {
-    rows = db
+    rows = await db
       .prepare(
         `${MESSAGE_SELECT} WHERE m.conversation_id = ? ORDER BY m.created_at ASC, m.id ASC`,
       )
-      .all(scope.conversationId) as Row[];
+      .bind(scope.conversationId)
+      .all<Row>();
   } else {
     rows = [];
   }
   return sortMessages(rows.map(mapMessageRow));
 }
 
-function getLastReadMessageId(
+async function getLastReadMessageId(
   userId: number,
   scope: { channelId?: number; conversationId?: number },
-): number | null {
-  const db = getDb();
-  let row: Row | undefined;
+): Promise<number | null> {
+  const db = await getDb();
+  let row: Row | null = null;
   if (scope.channelId !== undefined) {
-    row = db
+    row = await db
       .prepare("SELECT last_read_message_id FROM read_markers WHERE user_id = ? AND channel_id = ?")
-      .get(userId, scope.channelId) as Row | undefined;
+      .bind(userId, scope.channelId)
+      .first<Row>();
   } else if (scope.conversationId !== undefined) {
-    row = db
+    row = await db
       .prepare(
         "SELECT last_read_message_id FROM read_markers WHERE user_id = ? AND conversation_id = ?",
       )
-      .get(userId, scope.conversationId) as Row | undefined;
+      .bind(userId, scope.conversationId)
+      .first<Row>();
   }
   if (!row || row.last_read_message_id === null || row.last_read_message_id === undefined) {
     return null;
@@ -280,10 +302,10 @@ function unreadWithMarker(userId: number, messages: MessageRecord[], lastReadMes
   );
 }
 
-function getChannelSummary(userId: number, channel: ChannelRecord): ConversationSummary {
-  const messages = getScopeMessages({ channelId: channel.id });
+async function getChannelSummary(userId: number, channel: ChannelRecord): Promise<ConversationSummary> {
+  const messages = await getScopeMessages({ channelId: channel.id });
   const lastMessage = toLastMessage(messages);
-  const marker = getLastReadMessageId(userId, { channelId: channel.id });
+  const marker = await getLastReadMessageId(userId, { channelId: channel.id });
   return {
     id: channel.id,
     kind: "channel",
@@ -296,13 +318,13 @@ function getChannelSummary(userId: number, channel: ChannelRecord): Conversation
   };
 }
 
-function getDirectIdentity(
+async function getDirectIdentity(
   callerId: number,
   conversation: Row,
-): { otherUserId: number; otherUserName: string; name: string } {
-  const db = getDb();
+): Promise<{ otherUserId: number; otherUserName: string; name: string }> {
+  const db = await getDb();
   const conversationId = Number(conversation.id);
-  let otherRow = db
+  let otherRow = await db
     .prepare(
       `SELECT u.id, u.email, u.role, u.active, p.preferred_name, p.first_name, p.last_name
        FROM conversation_participants cp
@@ -311,17 +333,19 @@ function getDirectIdentity(
        WHERE cp.conversation_id = ? AND cp.user_id != ?
        LIMIT 1`,
     )
-    .get(conversationId, callerId) as Row | undefined;
+    .bind(conversationId, callerId)
+    .first<Row>();
   if (!otherRow) {
     const low = Number(conversation.user_low_id);
     const high = Number(conversation.user_high_id);
     const otherId = low === callerId ? high : low;
-    otherRow = db
+    otherRow = await db
       .prepare(
         `SELECT u.id, u.email, u.role, u.active, p.preferred_name, p.first_name, p.last_name
          FROM users u LEFT JOIN employee_profiles p ON p.user_id = u.id WHERE u.id = ?`,
       )
-      .get(otherId) as Row | undefined;
+      .bind(otherId)
+      .first<Row>();
   }
   if (!otherRow) throw new ApiError(404, "Conversation not found");
   const otherUserId = Number(otherRow.id);
@@ -329,12 +353,12 @@ function getDirectIdentity(
   return { otherUserId, otherUserName, name: otherUserName };
 }
 
-function getDirectSummary(userId: number, conversation: Row): ConversationSummary {
+async function getDirectSummary(userId: number, conversation: Row): Promise<ConversationSummary> {
   const conversationId = Number(conversation.id);
-  const identity = getDirectIdentity(userId, conversation);
-  const messages = getScopeMessages({ conversationId });
+  const identity = await getDirectIdentity(userId, conversation);
+  const messages = await getScopeMessages({ conversationId });
   const lastMessage = toLastMessage(messages);
-  const marker = getLastReadMessageId(userId, { conversationId });
+  const marker = await getLastReadMessageId(userId, { conversationId });
   return {
     id: conversationId,
     kind: "direct",
@@ -347,19 +371,20 @@ function getDirectSummary(userId: number, conversation: Row): ConversationSummar
   };
 }
 
-export function listConversationsForUser(
+export async function listConversationsForUser(
   userId: number,
   filter: ConversationFilter = "all",
-): ConversationSummary[] {
-  const db = getDb();
-  const channelRows = db
+): Promise<ConversationSummary[]> {
+  const db = await getDb();
+  const channelRows = await db
     .prepare("SELECT id, name, created_by, created_at, updated_at FROM channels ORDER BY id ASC")
-    .all() as Row[];
-  const summaries: ConversationSummary[] = channelRows.map((row) =>
-    getChannelSummary(userId, mapChannelRow(row)),
-  );
+    .all<Row>();
+  const summaries: ConversationSummary[] = [];
+  for (const row of channelRows) {
+    summaries.push(await getChannelSummary(userId, mapChannelRow(row)));
+  }
 
-  const conversationRows = db
+  const conversationRows = await db
     .prepare(
       `SELECT c.id, c.type, c.user_low_id, c.user_high_id, c.created_at, c.updated_at
        FROM conversations c
@@ -367,36 +392,39 @@ export function listConversationsForUser(
        WHERE p.user_id = ?
        ORDER BY c.id ASC`,
     )
-    .all(userId) as Row[];
+    .bind(userId)
+    .all<Row>();
   for (const row of conversationRows) {
-    summaries.push(getDirectSummary(userId, row));
+    summaries.push(await getDirectSummary(userId, row));
   }
 
   const sorted = sortConversations(summaries);
   return filterConversations(sorted, filter);
 }
 
-export function getConversationHistoryForUser(
+export async function getConversationHistoryForUser(
   userId: number,
   conversationId: number,
-): { conversation: DirectConversationHeader; messages: MessageRecord[] } {
-  const db = getDb();
-  const conversation = db
+): Promise<{ conversation: DirectConversationHeader; messages: MessageRecord[] }> {
+  const db = await getDb();
+  const conversation = await db
     .prepare(
       "SELECT id, type, user_low_id, user_high_id, created_at, updated_at FROM conversations WHERE id = ?",
     )
-    .get(conversationId) as Row | undefined;
+    .bind(conversationId)
+    .first<Row>();
   if (!conversation) throw new ApiError(404, "Conversation not found");
-  const participant = db
+  const participant = await db
     .prepare(
       "SELECT conversation_id FROM conversation_participants WHERE conversation_id = ? AND user_id = ?",
     )
-    .get(conversationId, userId) as Row | undefined;
+    .bind(conversationId, userId)
+    .first<Row>();
   if (!participant) {
     throw new ApiError(403, "You are not a participant in this conversation");
   }
-  const identity = getDirectIdentity(userId, conversation);
-  const messages = getScopeMessages({ conversationId });
+  const identity = await getDirectIdentity(userId, conversation);
+  const messages = await getScopeMessages({ conversationId });
   return {
     conversation: {
       id: conversationId,
@@ -409,235 +437,315 @@ export function getConversationHistoryForUser(
   };
 }
 
-export function createOrReuseDirectConversation(
+export async function createOrReuseDirectConversation(
   callerId: number,
   targetUserId: number,
-): { conversation: ConversationSummary; created: boolean } {
-  const db = getDb();
+): Promise<{ conversation: ConversationSummary; created: boolean }> {
+  const db = await getDb();
   if (targetUserId === callerId) {
     throw new ApiError(400, "You cannot start a direct message with yourself");
   }
-  const target = db
+  const target = await db
     .prepare("SELECT id, active FROM users WHERE id = ?")
-    .get(targetUserId) as Row | undefined;
+    .bind(targetUserId)
+    .first<Row>();
   if (!target) throw new ApiError(400, "Target user does not exist");
   if (Number(target.active) !== 1) throw new ApiError(400, "Target user is inactive");
 
   const pair = canonicalDmPair(callerId, targetUserId);
-  const existing = db
-    .prepare("SELECT id, type, user_low_id, user_high_id, created_at, updated_at FROM conversations WHERE user_low_id = ? AND user_high_id = ?")
-    .get(pair.lowUserId, pair.highUserId) as Row | undefined;
+  const existing = await db
+    .prepare(
+      "SELECT id, type, user_low_id, user_high_id, created_at, updated_at FROM conversations WHERE user_low_id = ? AND user_high_id = ?",
+    )
+    .bind(pair.lowUserId, pair.highUserId)
+    .first<Row>();
   if (existing) {
-    return { conversation: getDirectSummary(callerId, existing), created: false };
+    return { conversation: await getDirectSummary(callerId, existing), created: false };
   }
 
   const now = new Date().toISOString();
-  const conversationId = withTransaction(db, () => {
-    const result = db
+  await db.batch([
+    db
       .prepare(
         `INSERT INTO conversations (type, user_low_id, user_high_id, created_at, updated_at)
          VALUES ('direct', ?, ?, ?, ?)`,
       )
-      .run(pair.lowUserId, pair.highUserId, now, now);
-    const id = Number(result.lastInsertRowid);
-    const insertParticipant = db.prepare(
-      "INSERT INTO conversation_participants (conversation_id, user_id) VALUES (?, ?)",
-    );
-    insertParticipant.run(id, pair.lowUserId);
-    insertParticipant.run(id, pair.highUserId);
-    return id;
-  });
-  const created = db
-    .prepare("SELECT id, type, user_low_id, user_high_id, created_at, updated_at FROM conversations WHERE id = ?")
-    .get(conversationId) as Row;
-  return { conversation: getDirectSummary(callerId, created), created: true };
+      .bind(pair.lowUserId, pair.highUserId, now, now),
+    db
+      .prepare(
+        `INSERT INTO conversation_participants (conversation_id, user_id)
+         SELECT id, ? FROM conversations WHERE user_low_id = ? AND user_high_id = ?`,
+      )
+      .bind(pair.lowUserId, pair.lowUserId, pair.highUserId),
+    db
+      .prepare(
+        `INSERT INTO conversation_participants (conversation_id, user_id)
+         SELECT id, ? FROM conversations WHERE user_low_id = ? AND user_high_id = ?`,
+      )
+      .bind(pair.highUserId, pair.lowUserId, pair.highUserId),
+  ]);
+  const created = (await db
+    .prepare(
+      "SELECT id, type, user_low_id, user_high_id, created_at, updated_at FROM conversations WHERE user_low_id = ? AND user_high_id = ?",
+    )
+    .bind(pair.lowUserId, pair.highUserId)
+    .first<Row>())!;
+  return { conversation: await getDirectSummary(callerId, created), created: true };
 }
 
-export function getChannelHistory(channelId: number): {
+export async function getChannelHistory(channelId: number): Promise<{
   channel: { id: number; name: string };
   messages: MessageRecord[];
-} {
-  const channel = getChannelById(channelId);
+}> {
+  const channel = await getChannelById(channelId);
   if (!channel) throw new ApiError(404, "Channel not found");
   return {
     channel: { id: channel.id, name: channel.name },
-    messages: getScopeMessages({ channelId }),
+    messages: await getScopeMessages({ channelId }),
   };
 }
 
-export function sendChannelMessage(
+function readMarkerStatement(
+  db: Awaited<ReturnType<typeof getDb>>,
+  userId: number,
+  scope: { channelId?: number; conversationId?: number },
+  existingId: number | null,
+  lastReadMessageId: SqlValue,
+  now: string,
+): SqlStatement {
+  if (existingId !== null) {
+    return db
+      .prepare(
+        "UPDATE read_markers SET last_read_message_id = ?, last_read_at = ?, updated_at = ? WHERE id = ?",
+      )
+      .bind(lastReadMessageId, now, now, existingId);
+  }
+  return db
+    .prepare(
+      `INSERT INTO read_markers (user_id, channel_id, conversation_id, last_read_message_id, last_read_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)`,
+    )
+    .bind(userId, scope.channelId ?? null, scope.conversationId ?? null, lastReadMessageId, now, now);
+}
+
+async function existingReadMarkerId(
+  userId: number,
+  scope: { channelId?: number; conversationId?: number },
+): Promise<number | null> {
+  const db = await getDb();
+  let row: Row | null = null;
+  if (scope.channelId !== undefined) {
+    row = await db
+      .prepare("SELECT id FROM read_markers WHERE user_id = ? AND channel_id = ?")
+      .bind(userId, scope.channelId)
+      .first<Row>();
+  } else if (scope.conversationId !== undefined) {
+    row = await db
+      .prepare("SELECT id FROM read_markers WHERE user_id = ? AND conversation_id = ?")
+      .bind(userId, scope.conversationId)
+      .first<Row>();
+  }
+  return row ? Number(row.id) : null;
+}
+
+export async function sendChannelMessage(
   channelId: number,
   authorId: number,
   body: string,
-): MessageRecord {
-  const db = getDb();
-  if (!getChannelById(channelId)) throw new ApiError(404, "Channel not found");
+): Promise<MessageRecord> {
+  const db = await getDb();
+  if (!(await getChannelById(channelId))) throw new ApiError(404, "Channel not found");
   const now = new Date().toISOString();
-  const messageId = withTransaction(db, () => {
-    const result = db
+  const existingMarker = await existingReadMarkerId(authorId, { channelId });
+  const messageIdExpr =
+    "(SELECT id FROM messages WHERE channel_id = ? AND author_id = ? AND body = ? AND created_at = ? ORDER BY id DESC LIMIT 1)";
+  const markerParams: SqlValue[] = [channelId, authorId, body, now];
+  let markerStatement: SqlStatement;
+  if (existingMarker !== null) {
+    markerStatement = db
+      .prepare(
+        `UPDATE read_markers SET last_read_message_id = ${messageIdExpr}, last_read_at = ?, updated_at = ? WHERE id = ?`,
+      )
+      .bind(...markerParams, now, now, existingMarker);
+  } else {
+    markerStatement = db
+      .prepare(
+        `INSERT INTO read_markers (user_id, channel_id, conversation_id, last_read_message_id, last_read_at, updated_at)
+         VALUES (?, ?, NULL, ${messageIdExpr}, ?, ?)`,
+      )
+      .bind(authorId, channelId, ...markerParams, now, now);
+  }
+  await db.batch([
+    db
       .prepare(
         `INSERT INTO messages (channel_id, conversation_id, author_id, body, created_at, updated_at)
          VALUES (?, NULL, ?, ?, ?, ?)`,
       )
-      .run(channelId, authorId, body, now, now);
-    const id = Number(result.lastInsertRowid);
-    db.prepare("UPDATE channels SET updated_at = ? WHERE id = ?").run(now, channelId);
-    upsertReadMarker(authorId, { channelId }, id, now);
-    return id;
-  });
-  return getMessageById(messageId)!;
+      .bind(channelId, authorId, body, now, now),
+    db.prepare("UPDATE channels SET updated_at = ? WHERE id = ?").bind(now, channelId),
+    markerStatement,
+  ]);
+  const created = await db
+    .prepare(
+      "SELECT id FROM messages WHERE channel_id = ? AND author_id = ? AND body = ? AND created_at = ? ORDER BY id DESC LIMIT 1",
+    )
+    .bind(channelId, authorId, body, now)
+    .first<Row>();
+  return (await getMessageById(Number(created!.id)))!;
 }
 
-function upsertReadMarker(
-  userId: number,
-  scope: { channelId?: number; conversationId?: number },
-  lastReadMessageId: number | null,
-  now: string,
-): void {
-  const db = getDb();
-  let existing: Row | undefined;
+async function maxMessageId(scope: {
+  channelId?: number;
+  conversationId?: number;
+}): Promise<number | null> {
+  const db = await getDb();
+  let row: Row | null = null;
   if (scope.channelId !== undefined) {
-    existing = db
-      .prepare("SELECT id FROM read_markers WHERE user_id = ? AND channel_id = ?")
-      .get(userId, scope.channelId) as Row | undefined;
-  } else if (scope.conversationId !== undefined) {
-    existing = db
-      .prepare("SELECT id FROM read_markers WHERE user_id = ? AND conversation_id = ?")
-      .get(userId, scope.conversationId) as Row | undefined;
-  }
-  if (existing) {
-    db.prepare(
-      "UPDATE read_markers SET last_read_message_id = ?, last_read_at = ?, updated_at = ? WHERE id = ?",
-    ).run(lastReadMessageId, now, now, Number(existing.id));
-    return;
-  }
-  db.prepare(
-    `INSERT INTO read_markers (user_id, channel_id, conversation_id, last_read_message_id, last_read_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?)`,
-  ).run(
-    userId,
-    scope.channelId ?? null,
-    scope.conversationId ?? null,
-    lastReadMessageId,
-    now,
-    now,
-  );
-}
-
-function maxMessageId(scope: { channelId?: number; conversationId?: number }): number | null {
-  const db = getDb();
-  let row: Row | undefined;
-  if (scope.channelId !== undefined) {
-    row = db
+    row = await db
       .prepare("SELECT MAX(id) AS max_id FROM messages WHERE channel_id = ?")
-      .get(scope.channelId) as Row | undefined;
+      .bind(scope.channelId)
+      .first<Row>();
   } else if (scope.conversationId !== undefined) {
-    row = db
+    row = await db
       .prepare("SELECT MAX(id) AS max_id FROM messages WHERE conversation_id = ?")
-      .get(scope.conversationId) as Row | undefined;
+      .bind(scope.conversationId)
+      .first<Row>();
   }
   if (!row || row.max_id === null || row.max_id === undefined) return null;
   return Number(row.max_id);
 }
 
-export function markChannelRead(
+export async function markChannelRead(
   userId: number,
   channelId: number,
-): { read: true; channelId: number; lastReadMessageId: number | null; lastReadAt: string } {
-  const db = getDb();
-  if (!getChannelById(channelId)) throw new ApiError(404, "Channel not found");
+): Promise<{ read: true; channelId: number; lastReadMessageId: number | null; lastReadAt: string }> {
+  const db = await getDb();
+  if (!(await getChannelById(channelId))) throw new ApiError(404, "Channel not found");
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    upsertReadMarker(userId, { channelId }, maxMessageId({ channelId }), now);
-  });
+  const lastReadMessageId = await maxMessageId({ channelId });
+  const existingMarker = await existingReadMarkerId(userId, { channelId });
+  await db.batch([
+    readMarkerStatement(db, userId, { channelId }, existingMarker, lastReadMessageId, now),
+  ]);
   return {
     read: true,
     channelId,
-    lastReadMessageId: maxMessageId({ channelId }),
+    lastReadMessageId: await maxMessageId({ channelId }),
     lastReadAt: now,
   };
 }
 
-export function sendConversationMessage(
+export async function sendConversationMessage(
   conversationId: number,
   authorId: number,
   body: string,
-): MessageRecord {
-  const db = getDb();
-  const conversation = db
+): Promise<MessageRecord> {
+  const db = await getDb();
+  const conversation = await db
     .prepare("SELECT id FROM conversations WHERE id = ?")
-    .get(conversationId) as Row | undefined;
+    .bind(conversationId)
+    .first<Row>();
   if (!conversation) throw new ApiError(404, "Conversation not found");
-  const participant = db
+  const participant = await db
     .prepare(
       "SELECT conversation_id FROM conversation_participants WHERE conversation_id = ? AND user_id = ?",
     )
-    .get(conversationId, authorId) as Row | undefined;
+    .bind(conversationId, authorId)
+    .first<Row>();
   if (!participant) {
     throw new ApiError(403, "You are not a participant in this conversation");
   }
-  const otherParticipants = db
+  const otherParticipants = await db
     .prepare(
       `SELECT u.active FROM conversation_participants cp
        JOIN users u ON u.id = cp.user_id
        WHERE cp.conversation_id = ? AND cp.user_id != ?`,
     )
-    .all(conversationId, authorId) as Row[];
+    .bind(conversationId, authorId)
+    .all<Row>();
   if (otherParticipants.some((row) => Number(row.active) !== 1)) {
     throw new ApiError(400, "The other participant is inactive");
   }
   const now = new Date().toISOString();
-  const messageId = withTransaction(db, () => {
-    const result = db
+  const existingMarker = await existingReadMarkerId(authorId, { conversationId });
+  const messageIdExpr =
+    "(SELECT id FROM messages WHERE conversation_id = ? AND author_id = ? AND body = ? AND created_at = ? ORDER BY id DESC LIMIT 1)";
+  const markerParams: SqlValue[] = [conversationId, authorId, body, now];
+  let markerStatement: SqlStatement;
+  if (existingMarker !== null) {
+    markerStatement = db
+      .prepare(
+        `UPDATE read_markers SET last_read_message_id = ${messageIdExpr}, last_read_at = ?, updated_at = ? WHERE id = ?`,
+      )
+      .bind(...markerParams, now, now, existingMarker);
+  } else {
+    markerStatement = db
+      .prepare(
+        `INSERT INTO read_markers (user_id, channel_id, conversation_id, last_read_message_id, last_read_at, updated_at)
+         VALUES (?, NULL, ?, ${messageIdExpr}, ?, ?)`,
+      )
+      .bind(authorId, conversationId, ...markerParams, now, now);
+  }
+  await db.batch([
+    db
       .prepare(
         `INSERT INTO messages (channel_id, conversation_id, author_id, body, created_at, updated_at)
          VALUES (NULL, ?, ?, ?, ?, ?)`,
       )
-      .run(conversationId, authorId, body, now, now);
-    const id = Number(result.lastInsertRowid);
-    db.prepare("UPDATE conversations SET updated_at = ? WHERE id = ?").run(now, conversationId);
-    upsertReadMarker(authorId, { conversationId }, id, now);
-    return id;
-  });
-  return getMessageById(messageId)!;
+      .bind(conversationId, authorId, body, now, now),
+    db.prepare("UPDATE conversations SET updated_at = ? WHERE id = ?").bind(now, conversationId),
+    markerStatement,
+  ]);
+  const created = await db
+    .prepare(
+      "SELECT id FROM messages WHERE conversation_id = ? AND author_id = ? AND body = ? AND created_at = ? ORDER BY id DESC LIMIT 1",
+    )
+    .bind(conversationId, authorId, body, now)
+    .first<Row>();
+  return (await getMessageById(Number(created!.id)))!;
 }
 
-export function markConversationRead(
+export async function markConversationRead(
   userId: number,
   conversationId: number,
-): {
+): Promise<{
   read: true;
   conversationId: number;
   lastReadMessageId: number | null;
   lastReadAt: string;
-} {
-  const db = getDb();
-  const conversation = db
+}> {
+  const db = await getDb();
+  const conversation = await db
     .prepare("SELECT id FROM conversations WHERE id = ?")
-    .get(conversationId) as Row | undefined;
+    .bind(conversationId)
+    .first<Row>();
   if (!conversation) throw new ApiError(404, "Conversation not found");
-  const participant = db
+  const participant = await db
     .prepare(
       "SELECT conversation_id FROM conversation_participants WHERE conversation_id = ? AND user_id = ?",
     )
-    .get(conversationId, userId) as Row | undefined;
+    .bind(conversationId, userId)
+    .first<Row>();
   if (!participant) {
     throw new ApiError(403, "You are not a participant in this conversation");
   }
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    upsertReadMarker(userId, { conversationId }, maxMessageId({ conversationId }), now);
-  });
+  const lastReadMessageId = await maxMessageId({ conversationId });
+  const existingMarker = await existingReadMarkerId(userId, { conversationId });
+  await db.batch([
+    readMarkerStatement(db, userId, { conversationId }, existingMarker, lastReadMessageId, now),
+  ]);
   return {
     read: true,
     conversationId,
-    lastReadMessageId: maxMessageId({ conversationId }),
+    lastReadMessageId: await maxMessageId({ conversationId }),
     lastReadAt: now,
   };
 }
 
-export function listActiveUsers(excludeUserId: number): ActiveUserOption[] {
-  const rows = getDb()
+export async function listActiveUsers(excludeUserId: number): Promise<ActiveUserOption[]> {
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `SELECT u.id, p.preferred_name, p.first_name, p.last_name, u.email
        FROM users u
@@ -645,6 +753,7 @@ export function listActiveUsers(excludeUserId: number): ActiveUserOption[] {
        WHERE u.active = 1 AND u.id != ?
        ORDER BY COALESCE(NULLIF(trim(p.preferred_name), ''), trim(p.first_name || ' ' || p.last_name), u.email) COLLATE NOCASE ASC, u.id ASC`,
     )
-    .all(excludeUserId) as Row[];
+    .bind(excludeUserId)
+    .all<Row>();
   return rows.map((row) => ({ id: Number(row.id), name: displayNameRow(row) }));
 }

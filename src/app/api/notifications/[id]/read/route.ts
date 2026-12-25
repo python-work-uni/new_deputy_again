@@ -15,6 +15,6 @@ export async function POST(_request: Request, context: IdContext) {
     const user = await requireApiUser();
     const { id: rawId } = await context.params;
     const notificationId = parseIdParam(rawId);
-    return NextResponse.json(markNotificationRead(notificationId, user.id));
+    return NextResponse.json(await markNotificationRead(notificationId, user.id));
   });
 }

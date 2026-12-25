@@ -15,6 +15,6 @@ export async function POST(_request: Request, context: IdContext) {
     const user = await requireApiUser();
     const { id: rawId } = await context.params;
     const offerId = parseIdParam(rawId);
-    return NextResponse.json(acceptOffer(offerId, user));
+    return NextResponse.json(await acceptOffer(offerId, user));
   });
 }

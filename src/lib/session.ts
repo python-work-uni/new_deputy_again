@@ -38,16 +38,18 @@ function hashSessionToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-export function createSession(userId: number): string {
+export async function createSession(userId: number): Promise<string> {
   const token = randomBytes(32).toString("base64url");
   const tokenHash = hashSessionToken(token);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SESSION_MAX_AGE_SECONDS * 1000).toISOString();
-  getDb()
+  const db = await getDb();
+  await db
     .prepare(
       "INSERT INTO sessions (token_hash, user_id, expires_at, revoked_at, created_at) VALUES (?, ?, ?, NULL, ?)",
     )
-    .run(tokenHash, userId, expiresAt, now.toISOString());
+    .bind(tokenHash, userId, expiresAt, now.toISOString())
+    .run();
   return token;
 }
 
@@ -62,28 +64,30 @@ function sessionExpired(value: unknown): boolean {
   return !Number.isFinite(parsed) || parsed <= Date.now();
 }
 
-export function getSessionUser(token: string | null | undefined): SessionUser | null {
+export async function getSessionUser(token: string | null | undefined): Promise<SessionUser | null> {
   if (!token) return null;
   const tokenHash = hashSessionToken(token);
-  const row = getDb()
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT user_id, expires_at, revoked_at FROM sessions WHERE token_hash = ?")
-    .get(tokenHash) as
-    | { user_id: number; expires_at: unknown; revoked_at: unknown }
-    | undefined;
+    .bind(tokenHash)
+    .first<{ user_id: number; expires_at: unknown; revoked_at: unknown }>();
   if (!row) return null;
   if (row.revoked_at !== null && row.revoked_at !== undefined && String(row.revoked_at).length > 0) {
     return null;
   }
   if (sessionExpired(row.expires_at)) return null;
-  const user = getAuthUserById(Number(row.user_id));
+  const user = await getAuthUserById(Number(row.user_id));
   if (!user || !user.active) return null;
   return { id: user.id, email: user.email, role: user.role, active: user.active };
 }
 
-export function revokeSession(token: string | null | undefined): void {
+export async function revokeSession(token: string | null | undefined): Promise<void> {
   if (!token) return;
   const tokenHash = hashSessionToken(token);
-  getDb()
+  const db = await getDb();
+  await db
     .prepare("UPDATE sessions SET revoked_at = ? WHERE token_hash = ? AND revoked_at IS NULL")
-    .run(new Date().toISOString(), tokenHash);
+    .bind(new Date().toISOString(), tokenHash)
+    .run();
 }

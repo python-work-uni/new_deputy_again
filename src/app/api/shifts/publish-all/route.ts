@@ -20,13 +20,13 @@ export async function POST(request: Request) {
     if (typeof body.weekStart !== "string") {
       throw new ApiError(400, "weekStart is required");
     }
-    const weekStart = parseWeekStartParam(body.weekStart);
+    const weekStart = await parseWeekStartParam(body.weekStart);
     let locationId: number | undefined;
     if (hasOwn(body, "locationId") && body.locationId !== null && body.locationId !== undefined) {
       locationId = expectInteger(body.locationId, "locationId", { min: 1 });
-      if (!locationExists(locationId)) throw new ApiError(400, "Location does not exist");
+      if (!await locationExists(locationId)) throw new ApiError(400, "Location does not exist");
     }
-    const result = publishAllDrafts({ weekStart, locationId });
+    const result = await publishAllDrafts({ weekStart, locationId });
     return NextResponse.json(result);
   });
 }

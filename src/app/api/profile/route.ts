@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export async function GET() {
   return withApi(async () => {
     const user = await requireApiUser();
-    const profile = getStaffById(user.id);
+    const profile = await getStaffById(user.id);
     if (!profile) throw new ApiError(404, "Profile not found");
     return NextResponse.json({ profile });
   });
@@ -25,7 +25,7 @@ export async function PATCH(request: Request) {
     const body = await parseJsonBody(request);
     rejectUnknownKeys(body, ["preferredName", "phone"]);
 
-    const current = getStaffById(user.id);
+    const current = await getStaffById(user.id);
     if (!current) throw new ApiError(404, "Profile not found");
 
     let preferredName = current.preferredName;
@@ -40,7 +40,7 @@ export async function PATCH(request: Request) {
       phone = expectString(body.phone, "phone", { allowEmpty: true, maxLength: 40 });
     }
 
-    const profile = updateProfileFields(user.id, preferredName, phone);
+    const profile = await updateProfileFields(user.id, preferredName, phone);
     return NextResponse.json({ profile });
   });
 }

@@ -4,8 +4,8 @@ import { getBusinessSettings, getStaffById } from "@/lib/store";
 
 export default async function AuthenticatedLayout({ children }: { children: React.ReactNode }) {
   const user = await requirePageUser();
-  const profile = getStaffById(user.id);
-  const settings = getBusinessSettings();
+  const profile = await getStaffById(user.id);
+  const settings = await getBusinessSettings();
 
   return (
     <AppShell

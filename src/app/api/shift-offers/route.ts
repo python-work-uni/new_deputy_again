@@ -19,7 +19,7 @@ export async function GET(request: Request) {
     if (rawStatus !== null && rawStatus.trim() !== "") {
       status = expectEnum(rawStatus, "status", OFFER_STATUSES) as OfferStatus;
     }
-    return NextResponse.json({ offers: listOffers(user, { status }) });
+    return NextResponse.json({ offers: await listOffers(user, { status }) });
   });
 }
 
@@ -41,7 +41,7 @@ export async function POST(request: Request) {
       throw new ApiError(400, "targetEmployeeId must be omitted for a whole-location offer");
     }
     const note = parseOptionalText(body.note, "note");
-    const result = createOffer(user, { shiftId, targetType, targetEmployeeId, note });
+    const result = await createOffer(user, { shiftId, targetType, targetEmployeeId, note });
     return NextResponse.json({ offer: result.offer }, { status: 201 });
   });
 }

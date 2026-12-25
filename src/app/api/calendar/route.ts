@@ -10,8 +10,8 @@ export async function GET(request: Request) {
   return withApi(async () => {
     const user = await requireApiUser();
     const url = new URL(request.url);
-    const weekStart = parseWeekStartParam(url.searchParams.get("weekStart"));
-    const data = listCalendar(user.id, weekStart);
+    const weekStart = await parseWeekStartParam(url.searchParams.get("weekStart"));
+    const data = await listCalendar(user.id, weekStart);
     return NextResponse.json(data);
   });
 }

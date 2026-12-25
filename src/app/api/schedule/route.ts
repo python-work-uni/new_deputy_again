@@ -12,15 +12,15 @@ export async function GET(request: Request) {
   return withApi(async () => {
     const user = await requireApiUser();
     const url = new URL(request.url);
-    const weekStart = parseWeekStartParam(url.searchParams.get("weekStart"));
+    const weekStart = await parseWeekStartParam(url.searchParams.get("weekStart"));
     const locationId = parseQueryId(url.searchParams.get("locationId"), "locationId");
     const employeeId = parseQueryId(url.searchParams.get("employeeId"), "employeeId");
     const areaId = parseQueryId(url.searchParams.get("areaId"), "areaId");
-    if (locationId !== undefined && !locationExists(locationId)) {
+    if (locationId !== undefined && !await locationExists(locationId)) {
       throw new ApiError(400, "Location does not exist");
     }
     const q = url.searchParams.get("q") ?? undefined;
-    const data = listSchedule({
+    const data = await listSchedule({
       role: user.role,
       weekStart,
       locationId,

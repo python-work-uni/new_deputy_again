@@ -14,7 +14,7 @@ export const runtime = "nodejs";
 export async function GET() {
   return withApi(async () => {
     await requireApiUser();
-    return NextResponse.json({ locations: listLocations() });
+    return NextResponse.json({ locations: await listLocations() });
   });
 }
 
@@ -30,7 +30,7 @@ export async function POST(request: Request) {
     const state = hasOwn(body, "state")
       ? expectOptionalString(body.state, "state", { maxLength: 50, allowEmpty: true })
       : "";
-    const location = createLocation({ name, address, state });
+    const location = await createLocation({ name, address, state });
     return NextResponse.json({ location }, { status: 201 });
   });
 }

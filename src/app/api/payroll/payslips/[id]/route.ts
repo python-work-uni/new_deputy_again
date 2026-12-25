@@ -15,7 +15,7 @@ export async function GET(_request: Request, context: IdContext) {
     const user = await requireApiUser();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const payslip = getPayslipDetail(id);
+    const payslip = await getPayslipDetail(id);
     if (!payslip) throw new ApiError(404, "Payslip not found");
     if (user.role !== "manager" && payslip.employeeId !== user.id) {
       throw new ApiError(403, "You can only view your own payslips");

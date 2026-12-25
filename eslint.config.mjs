@@ -7,6 +7,10 @@ export default defineConfig([
   ...nextTs,
   globalIgnores([
     ".next/**",
+    ".cloudflare/**",
+    ".vinext/**",
+    ".wrangler/**",
+    "dist/**",
     "out/**",
     "build/**",
     "node_modules/**",

@@ -14,7 +14,7 @@ export async function GET(_request: Request, context: IdContext) {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const { runNumber, csv } = buildPayRunCsv(id);
+    const { runNumber, csv } = await buildPayRunCsv(id);
     return new Response(csv, {
       status: 200,
       headers: {

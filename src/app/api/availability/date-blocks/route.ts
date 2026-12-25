@@ -18,7 +18,7 @@ export async function POST(request: Request) {
       }
     }
     const date = expectDateString(body.date, "date");
-    const dateBlock = addDateBlock(user.id, date);
+    const dateBlock = await addDateBlock(user.id, date);
     return NextResponse.json({ dateBlock }, { status: 201 });
   });
 }

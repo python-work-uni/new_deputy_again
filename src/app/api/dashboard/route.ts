@@ -9,7 +9,7 @@ export async function GET() {
   return withApi(async () => {
     const user = await requireApiUser();
     return NextResponse.json(
-      getDashboardForUser({ id: user.id, role: user.role }),
+      await getDashboardForUser({ id: user.id, role: user.role }),
     );
   });
 }

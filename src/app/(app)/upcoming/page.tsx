@@ -26,10 +26,10 @@ function durationText(minutes: number): string {
 
 export default async function UpcomingShiftsPage() {
   const user = await requirePageUser();
-  const settings = getBusinessSettings();
+  const settings = await getBusinessSettings();
   const timezone = settings.timezone || "Australia/Sydney";
   const today = todayInTimezone(timezone);
-  const shifts = listUpcomingShiftsForUser(user.id, today);
+  const shifts = await listUpcomingShiftsForUser(user.id, today);
   const thisWeekStart = weekBounds(today, "monday").startDate;
   const nextWeekStart = addDays(thisWeekStart, 7);
   const groups = new Map<string, typeof shifts>();

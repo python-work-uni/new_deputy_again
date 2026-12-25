@@ -1,7 +1,6 @@
-import type { SQLOutputValue } from "node:sqlite";
-import { getDb, withTransaction } from "./db";
+import { getDb } from "./db";
 import { ApiError } from "./errors";
-import { createNotification } from "./notifications-store";
+import { notificationStatement } from "./notifications-store";
 import { getBusinessSettings, getStaffById, listAreas, listLocations, locationExists, areaExists } from "./store";
 import { addDays, DEFAULT_TIMEZONE, todayInTimezone, validateShiftTiming } from "./rostering";
 import { listPublishedAssignedShiftsForEmployeeOnDate } from "./schedule-store";
@@ -21,11 +20,12 @@ import type {
   TimesheetEntryRecord,
   TimesheetWeekGroup,
 } from "./timesheet-types";
+import type { SqlStatement } from "./sql";
 
-type Row = Record<string, SQLOutputValue>;
+type Row = Record<string, unknown>;
 
-export function timesheetTimezone(): string {
-  return getBusinessSettings().timezone || DEFAULT_TIMEZONE;
+export async function timesheetTimezone(): Promise<string> {
+  return (await getBusinessSettings()).timezone || DEFAULT_TIMEZONE;
 }
 
 function round2(value: number): number {
@@ -78,7 +78,12 @@ function mapBreakRow(row: Row, asOf: string): ClockBreakRecord {
   };
 }
 
-function mapClockSessionRow(row: Row, breakRows: Row[], asOf: string): ClockSessionRecord {
+function mapClockSessionRow(
+  row: Row,
+  breakRows: Row[],
+  asOf: string,
+  timezone: string,
+): ClockSessionRecord {
   const startedAt = String(row.started_at);
   const endedAt = row.ended_at === null || row.ended_at === undefined ? null : String(row.ended_at);
   const breaks = breakRows.map((breakRow) => mapBreakRow(breakRow, asOf));
@@ -95,7 +100,7 @@ function mapClockSessionRow(row: Row, breakRows: Row[], asOf: string): ClockSess
     endedAt,
     breaks: metricBreaks,
     asOf,
-    timezone: timesheetTimezone(),
+    timezone,
   });
   const activeBreak =
     metrics.activeBreakId === null
@@ -133,62 +138,79 @@ const CLOCK_SESSION_SELECT = `
   JOIN areas a ON a.id = cs.area_id
 `;
 
-function getClockSessionRowById(sessionId: number): Row | undefined {
-  return getDb().prepare(`${CLOCK_SESSION_SELECT} WHERE cs.id = ?`).get(sessionId) as Row | undefined;
+async function getClockSessionRowById(sessionId: number): Promise<Row | null> {
+  const db = await getDb();
+  return db
+    .prepare(`${CLOCK_SESSION_SELECT} WHERE cs.id = ?`)
+    .bind(sessionId)
+    .first<Row>();
 }
 
-function getActiveClockSessionRow(employeeId: number): Row | undefined {
-  return getDb()
+async function getActiveClockSessionRow(employeeId: number): Promise<Row | null> {
+  const db = await getDb();
+  return db
     .prepare(`${CLOCK_SESSION_SELECT} WHERE cs.employee_id = ? AND cs.ended_at IS NULL LIMIT 1`)
-    .get(employeeId) as Row | undefined;
+    .bind(employeeId)
+    .first<Row>();
 }
 
-function listBreakRows(sessionId: number): Row[] {
-  return getDb()
+async function listBreakRows(sessionId: number): Promise<Row[]> {
+  const db = await getDb();
+  return db
     .prepare(
       `SELECT id, clock_session_id, started_at, ended_at, created_at
        FROM clock_breaks WHERE clock_session_id = ? ORDER BY id ASC`,
     )
-    .all(sessionId) as Row[];
+    .bind(sessionId)
+    .all<Row>();
 }
 
-function mapSessionById(sessionId: number): ClockSessionRecord | null {
-  const row = getClockSessionRowById(sessionId);
+async function mapSessionById(sessionId: number): Promise<ClockSessionRecord | null> {
+  const row = await getClockSessionRowById(sessionId);
   if (!row) return null;
-  return mapClockSessionRow(row, listBreakRows(sessionId), new Date().toISOString());
+  const timezone = await timesheetTimezone();
+  return mapClockSessionRow(row, await listBreakRows(sessionId), new Date().toISOString(), timezone);
 }
 
-export function getActiveClockSessionForEmployee(employeeId: number): ClockSessionRecord | null {
-  const row = getActiveClockSessionRow(employeeId);
+export async function getActiveClockSessionForEmployee(
+  employeeId: number,
+): Promise<ClockSessionRecord | null> {
+  const row = await getActiveClockSessionRow(employeeId);
   if (!row) return null;
-  return mapClockSessionRow(row, listBreakRows(Number(row.id)), new Date().toISOString());
+  const timezone = await timesheetTimezone();
+  return mapClockSessionRow(
+    row,
+    await listBreakRows(Number(row.id)),
+    new Date().toISOString(),
+    timezone,
+  );
 }
 
-export function getClockContextForUser(employeeId: number): {
+export async function getClockContextForUser(employeeId: number): Promise<{
   serverNow: string;
   activeSession: ClockSessionRecord | null;
-  scheduledShifts: ReturnType<typeof listPublishedAssignedShiftsForEmployeeOnDate>;
+  scheduledShifts: Awaited<ReturnType<typeof listPublishedAssignedShiftsForEmployeeOnDate>>;
   locations: Array<{ id: number; name: string }>;
   areas: Array<{ id: number; name: string }>;
-} {
-  const timezone = timesheetTimezone();
+}> {
+  const timezone = await timesheetTimezone();
   const today = todayInTimezone(timezone);
   return {
     serverNow: new Date().toISOString(),
-    activeSession: getActiveClockSessionForEmployee(employeeId),
-    scheduledShifts: listPublishedAssignedShiftsForEmployeeOnDate(employeeId, today),
-    locations: listLocations().map((location) => ({ id: location.id, name: location.name })),
-    areas: listAreas().map((area) => ({ id: area.id, name: area.name })),
+    activeSession: await getActiveClockSessionForEmployee(employeeId),
+    scheduledShifts: await listPublishedAssignedShiftsForEmployeeOnDate(employeeId, today),
+    locations: (await listLocations()).map((location) => ({ id: location.id, name: location.name })),
+    areas: (await listAreas()).map((area) => ({ id: area.id, name: area.name })),
   };
 }
 
-function requireActiveProfile(employeeId: number): void {
-  const staff = getStaffById(employeeId);
+async function requireActiveProfile(employeeId: number): Promise<void> {
+  const staff = await getStaffById(employeeId);
   if (!staff) throw new ApiError(403, "Employee profile required");
   if (!staff.active) throw new ApiError(403, "Employee is inactive");
 }
 
-export function clockInEmployee(
+export async function clockInEmployee(
   employeeId: number,
   input: {
     shiftId?: number;
@@ -196,10 +218,10 @@ export function clockInEmployee(
     areaId?: number;
     notes: string;
   },
-): ClockSessionRecord {
-  requireActiveProfile(employeeId);
-  const db = getDb();
-  if (getActiveClockSessionRow(employeeId)) {
+): Promise<ClockSessionRecord> {
+  await requireActiveProfile(employeeId);
+  const db = await getDb();
+  if (await getActiveClockSessionRow(employeeId)) {
     throw new ApiError(409, "You already have an active clock session");
   }
 
@@ -208,12 +230,13 @@ export function clockInEmployee(
   let areaId: number;
 
   if (input.shiftId !== undefined) {
-    const shift = db
+    const shift = await db
       .prepare(
         `SELECT id, employee_id, location_id, area_id, work_date, start_time, end_time, break_minutes, status
          FROM shifts WHERE id = ?`,
       )
-      .get(input.shiftId) as Row | undefined;
+      .bind(input.shiftId)
+      .first<Row>();
     if (!shift || String(shift.status) !== "published") {
       throw new ApiError(404, "Shift not found");
     }
@@ -224,7 +247,7 @@ export function clockInEmployee(
     ) {
       throw new ApiError(403, "This shift is not assigned to you");
     }
-    const today = todayInTimezone(timesheetTimezone());
+    const today = todayInTimezone(await timesheetTimezone());
     if (String(shift.work_date) !== today) {
       throw new ApiError(400, "Only today's scheduled shifts can be clocked in");
     }
@@ -235,25 +258,23 @@ export function clockInEmployee(
     if (input.locationId === undefined || input.areaId === undefined) {
       throw new ApiError(400, "Location and area are required");
     }
-    if (!locationExists(input.locationId)) throw new ApiError(400, "Location does not exist");
-    if (!areaExists(input.areaId)) throw new ApiError(400, "Area does not exist");
+    if (!(await locationExists(input.locationId))) throw new ApiError(400, "Location does not exist");
+    if (!(await areaExists(input.areaId))) throw new ApiError(400, "Area does not exist");
     locationId = input.locationId;
     areaId = input.areaId;
   }
 
   const now = new Date().toISOString();
   try {
-    withTransaction(db, () => {
-      const existing = db
-        .prepare("SELECT id FROM clock_sessions WHERE employee_id = ? AND ended_at IS NULL")
-        .get(employeeId);
-      if (existing) throw new ApiError(409, "You already have an active clock session");
-      db.prepare(
-        `INSERT INTO clock_sessions (
-           employee_id, shift_id, location_id, area_id, started_at, ended_at, notes, created_at, updated_at
-         ) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
-      ).run(employeeId, shiftId, locationId, areaId, now, input.notes, now, now);
-    });
+    await db.batch([
+      db
+        .prepare(
+          `INSERT INTO clock_sessions (
+             employee_id, shift_id, location_id, area_id, started_at, ended_at, notes, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, NULL, ?, ?, ?)`,
+        )
+        .bind(employeeId, shiftId, locationId, areaId, now, input.notes, now, now),
+    ]);
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (/unique|constraint/i.test(String((error as Error)?.message ?? ""))) {
@@ -262,39 +283,40 @@ export function clockInEmployee(
     throw error;
   }
 
-  const session = getActiveClockSessionForEmployee(employeeId);
+  const session = await getActiveClockSessionForEmployee(employeeId);
   if (!session) throw new ApiError(500, "Could not start clock session");
   return session;
 }
 
-export function startClockBreak(employeeId: number): {
+export async function startClockBreak(employeeId: number): Promise<{
   session: ClockSessionRecord;
   break: ClockBreakRecord;
-} {
-  requireActiveProfile(employeeId);
-  const active = getActiveClockSessionRow(employeeId);
+}> {
+  await requireActiveProfile(employeeId);
+  const active = await getActiveClockSessionRow(employeeId);
   if (!active) throw new ApiError(409, "You are not clocked in");
   const sessionId = Number(active.id);
-  const existingBreak = getDb()
+  const db = await getDb();
+  const existingBreak = await db
     .prepare(
       "SELECT id FROM clock_breaks WHERE clock_session_id = ? AND ended_at IS NULL LIMIT 1",
     )
-    .get(sessionId);
+    .bind(sessionId)
+    .first();
   if (existingBreak) throw new ApiError(409, "You already have an active break");
 
-  const db = getDb();
   const now = new Date().toISOString();
   let breakId: number;
   try {
-    breakId = withTransaction(db, () => {
-      const result = db
+    const results = await db.batch([
+      db
         .prepare(
           "INSERT INTO clock_breaks (clock_session_id, started_at, ended_at, created_at) VALUES (?, ?, NULL, ?)",
         )
-        .run(sessionId, now, now);
-      db.prepare("UPDATE clock_sessions SET updated_at = ? WHERE id = ?").run(now, sessionId);
-      return Number(result.lastInsertRowid);
-    });
+        .bind(sessionId, now, now),
+      db.prepare("UPDATE clock_sessions SET updated_at = ? WHERE id = ?").bind(now, sessionId),
+    ]);
+    breakId = results[0].lastInsertRowid;
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (/unique|constraint/i.test(String((error as Error)?.message ?? ""))) {
@@ -303,54 +325,62 @@ export function startClockBreak(employeeId: number): {
     throw error;
   }
 
-  const session = mapSessionById(sessionId);
+  const session = await mapSessionById(sessionId);
   if (!session) throw new ApiError(500, "Clock session not found");
   const clockBreak = session.breaks.find((item) => item.id === breakId) ?? null;
   if (!clockBreak) throw new ApiError(500, "Clock break not found");
   return { session, break: clockBreak };
 }
 
-export function endClockBreak(employeeId: number): {
+export async function endClockBreak(employeeId: number): Promise<{
   session: ClockSessionRecord;
   break: ClockBreakRecord;
-} {
-  requireActiveProfile(employeeId);
-  const active = getActiveClockSessionRow(employeeId);
+}> {
+  await requireActiveProfile(employeeId);
+  const active = await getActiveClockSessionRow(employeeId);
   if (!active) throw new ApiError(409, "You are not clocked in");
   const sessionId = Number(active.id);
-  const db = getDb();
-  const activeBreak = db
+  const db = await getDb();
+  const activeBreak = await db
     .prepare(
       `SELECT id, clock_session_id, started_at, ended_at, created_at
        FROM clock_breaks WHERE clock_session_id = ? AND ended_at IS NULL LIMIT 1`,
     )
-    .get(sessionId) as Row | undefined;
+    .bind(sessionId)
+    .first<Row>();
   if (!activeBreak) throw new ApiError(409, "No active break to end");
   const now = new Date().toISOString();
   if (Date.parse(now) < Date.parse(String(activeBreak.started_at))) {
     throw new ApiError(400, "Break end cannot be before break start");
   }
   const breakId = Number(activeBreak.id);
-  withTransaction(db, () => {
-    db.prepare("UPDATE clock_breaks SET ended_at = ? WHERE id = ? AND ended_at IS NULL").run(now, breakId);
-    db.prepare("UPDATE clock_sessions SET updated_at = ? WHERE id = ?").run(now, sessionId);
-  });
-  const session = mapSessionById(sessionId);
+  await db.batch([
+    db
+      .prepare("UPDATE clock_breaks SET ended_at = ? WHERE id = ? AND ended_at IS NULL")
+      .bind(now, breakId),
+    db.prepare("UPDATE clock_sessions SET updated_at = ? WHERE id = ?").bind(now, sessionId),
+  ]);
+  const session = await mapSessionById(sessionId);
   if (!session) throw new ApiError(500, "Clock session not found");
   const clockBreak = session.breaks.find((item) => item.id === breakId) ?? null;
   if (!clockBreak) throw new ApiError(500, "Clock break not found");
   return { session, break: clockBreak };
 }
 
-export function updateClockNotes(employeeId: number, notes: string): ClockSessionRecord {
-  requireActiveProfile(employeeId);
-  const active = getActiveClockSessionRow(employeeId);
+export async function updateClockNotes(
+  employeeId: number,
+  notes: string,
+): Promise<ClockSessionRecord> {
+  await requireActiveProfile(employeeId);
+  const active = await getActiveClockSessionRow(employeeId);
   if (!active) throw new ApiError(409, "You are not clocked in");
   const now = new Date().toISOString();
-  getDb()
+  const db = await getDb();
+  await db
     .prepare("UPDATE clock_sessions SET notes = ?, updated_at = ? WHERE id = ? AND ended_at IS NULL")
-    .run(notes, now, Number(active.id));
-  const session = mapSessionById(Number(active.id));
+    .bind(notes, now, Number(active.id))
+    .run();
+  const session = await mapSessionById(Number(active.id));
   if (!session) throw new ApiError(500, "Clock session not found");
   return session;
 }
@@ -362,19 +392,21 @@ interface ShiftSnapshot {
   payableMinutes: number;
 }
 
-function getScheduledSnapshot(shiftId: number): ShiftSnapshot | null {
-  const shift = getDb()
+async function getScheduledSnapshot(shiftId: number): Promise<ShiftSnapshot | null> {
+  const db = await getDb();
+  const shift = await db
     .prepare(
       `SELECT id, work_date, start_time, end_time, break_minutes FROM shifts WHERE id = ?`,
     )
-    .get(shiftId) as Row | undefined;
+    .bind(shiftId)
+    .first<Row>();
   if (!shift) return null;
   const timing = validateShiftTiming({
     date: String(shift.work_date),
     startTime: String(shift.start_time),
     endTime: String(shift.end_time),
     breakMinutes: Number(shift.break_minutes),
-    timezone: timesheetTimezone(),
+    timezone: await timesheetTimezone(),
   });
   if (!timing.ok || !timing.startAt || !timing.endAt || timing.durationMinutes === undefined) {
     return null;
@@ -387,12 +419,12 @@ function getScheduledSnapshot(shiftId: number): ShiftSnapshot | null {
   };
 }
 
-export function clockOutEmployee(
+export async function clockOutEmployee(
   employeeId: number,
   notesOverride?: string,
-): { session: ClockSessionRecord; entry: TimesheetEntryRecord } {
-  requireActiveProfile(employeeId);
-  const active = getActiveClockSessionRow(employeeId);
+): Promise<{ session: ClockSessionRecord; entry: TimesheetEntryRecord }> {
+  await requireActiveProfile(employeeId);
+  const active = await getActiveClockSessionRow(employeeId);
   if (!active) throw new ApiError(409, "You are not clocked in");
   const sessionId = Number(active.id);
   const startedAt = String(active.started_at);
@@ -402,80 +434,80 @@ export function clockOutEmployee(
   }
   const notes = notesOverride !== undefined ? notesOverride : String(active.notes ?? "");
   const shiftId = optionalNumber(active.shift_id);
-  const snapshot = shiftId !== null ? getScheduledSnapshot(shiftId) : null;
-  const db = getDb();
-  const timezone = timesheetTimezone();
+  const snapshot = shiftId !== null ? await getScheduledSnapshot(shiftId) : null;
+  const db = await getDb();
+  const timezone = await timesheetTimezone();
 
-  let entryId: number;
-  try {
-    entryId = withTransaction(db, () => {
-      db.prepare(
-        "UPDATE clock_breaks SET ended_at = ? WHERE clock_session_id = ? AND ended_at IS NULL",
-      ).run(now, sessionId);
-      db.prepare(
-        "UPDATE clock_sessions SET ended_at = ?, notes = ?, updated_at = ? WHERE id = ? AND ended_at IS NULL",
-      ).run(now, notes, now, sessionId);
-
-      const breakRows = db
-        .prepare(
-          "SELECT id, started_at, ended_at FROM clock_breaks WHERE clock_session_id = ? ORDER BY id ASC",
-        )
-        .all(sessionId) as Row[];
-      const breaks = breakRows.map((row) => ({
-        id: Number(row.id),
-        startedAt: String(row.started_at),
-        endedAt:
-          row.ended_at === null || row.ended_at === undefined ? null : String(row.ended_at),
-      }));
-      const breakMinutes = sumBreakMinutes(breaks);
-      const validation = validateTimesheetInput({
-        startedAt,
-        endedAt: now,
-        breakMinutes,
-        notes,
-        timezone,
-      });
-      if (!validation.ok) {
-        throw new ApiError(400, validation.errors.join("; ") || "Invalid timesheet timing");
-      }
-      const result = db
-        .prepare(
-          `INSERT INTO timesheet_entries (
-             employee_id, shift_id, location_id, area_id, work_date,
-             started_at, ended_at, break_minutes, payable_minutes,
-             scheduled_start_at, scheduled_end_at, scheduled_break_minutes, scheduled_payable_minutes,
-             notes, status, rejection_reason, approved_by, approved_at, rejected_by, rejected_at,
-             edited_by, edited_at, resubmitted_at, pay_run_id, source, created_by, created_at, updated_at
-           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'clock', ?, ?, ?)`,
-        )
-        .run(
-          employeeId,
-          shiftId,
-          Number(active.location_id),
-          Number(active.area_id),
-          validation.workDate ?? "",
-          startedAt,
-          now,
-          validation.breakMinutes ?? 0,
-          validation.payableMinutes ?? 0,
-          snapshot?.startAt ?? null,
-          snapshot?.endAt ?? null,
-          snapshot?.breakMinutes ?? null,
-          snapshot?.payableMinutes ?? null,
-          notes,
-          employeeId,
-          now,
-          now,
-        );
-      return Number(result.lastInsertRowid);
-    });
-  } catch (error) {
-    if (error instanceof ApiError) throw error;
-    throw error;
+  const breakRows = await db
+    .prepare(
+      "SELECT id, started_at, ended_at FROM clock_breaks WHERE clock_session_id = ? ORDER BY id ASC",
+    )
+    .bind(sessionId)
+    .all<Row>();
+  const breaks = breakRows.map((row) => ({
+    id: Number(row.id),
+    startedAt: String(row.started_at),
+    endedAt:
+      row.ended_at === null || row.ended_at === undefined ? now : String(row.ended_at),
+  }));
+  const breakMinutes = sumBreakMinutes(breaks);
+  const validation = validateTimesheetInput({
+    startedAt,
+    endedAt: now,
+    breakMinutes,
+    notes,
+    timezone,
+  });
+  if (!validation.ok) {
+    throw new ApiError(400, validation.errors.join("; ") || "Invalid timesheet timing");
   }
 
-  const session = mapSessionById(sessionId);
-  const entry = getTimesheetEntryById(entryId);
+  const statements: SqlStatement[] = [
+    db
+      .prepare(
+        "UPDATE clock_breaks SET ended_at = ? WHERE clock_session_id = ? AND ended_at IS NULL",
+      )
+      .bind(now, sessionId),
+    db
+      .prepare(
+        "UPDATE clock_sessions SET ended_at = ?, notes = ?, updated_at = ? WHERE id = ? AND ended_at IS NULL",
+      )
+      .bind(now, notes, now, sessionId),
+    db
+      .prepare(
+        `INSERT INTO timesheet_entries (
+           employee_id, shift_id, location_id, area_id, work_date,
+           started_at, ended_at, break_minutes, payable_minutes,
+           scheduled_start_at, scheduled_end_at, scheduled_break_minutes, scheduled_payable_minutes,
+           notes, status, rejection_reason, approved_by, approved_at, rejected_by, rejected_at,
+           edited_by, edited_at, resubmitted_at, pay_run_id, source, created_by, created_at, updated_at
+         ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'clock', ?, ?, ?)`,
+      )
+      .bind(
+        employeeId,
+        shiftId,
+        Number(active.location_id),
+        Number(active.area_id),
+        validation.workDate ?? "",
+        startedAt,
+        now,
+        validation.breakMinutes ?? 0,
+        validation.payableMinutes ?? 0,
+        snapshot?.startAt ?? null,
+        snapshot?.endAt ?? null,
+        snapshot?.breakMinutes ?? null,
+        snapshot?.payableMinutes ?? null,
+        notes,
+        employeeId,
+        now,
+        now,
+      ),
+  ];
+  const results = await db.batch(statements);
+  const entryId = results[2].lastInsertRowid;
+
+  const session = await mapSessionById(sessionId);
+  const entry = await getTimesheetEntryById(entryId);
   if (!session || !entry) throw new ApiError(500, "Could not complete clock out");
   return { session, entry };
 }
@@ -519,8 +551,7 @@ const ENTRY_SELECT = `
   LEFT JOIN employee_profiles edp ON edp.user_id = te.edited_by
 `;
 
-function mapTimesheetEntryRow(row: Row): TimesheetEntryRecord {
-  const timezone = timesheetTimezone();
+function mapTimesheetEntryRow(row: Row, timezone: string): TimesheetEntryRecord {
   const shiftId = optionalNumber(row.shift_id);
   const startedAt = optionalText(row.started_at);
   const endedAt = optionalText(row.ended_at);
@@ -628,24 +659,31 @@ function mapTimesheetEntryRow(row: Row): TimesheetEntryRecord {
   };
 }
 
-export function getTimesheetEntryById(entryId: number): TimesheetEntryRecord | null {
-  const row = getDb().prepare(`${ENTRY_SELECT} WHERE te.id = ?`).get(entryId) as Row | undefined;
-  return row ? mapTimesheetEntryRow(row) : null;
+export async function getTimesheetEntryById(
+  entryId: number,
+): Promise<TimesheetEntryRecord | null> {
+  const db = await getDb();
+  const row = await db
+    .prepare(`${ENTRY_SELECT} WHERE te.id = ?`)
+    .bind(entryId)
+    .first<Row>();
+  if (!row) return null;
+  return mapTimesheetEntryRow(row, await timesheetTimezone());
 }
 
-export function listTimesheetEntries(filters: {
+export async function listTimesheetEntries(filters: {
   employeeId?: number;
   weekStart?: string;
   date?: string;
   locationId?: number;
   status?: TimesheetStatus;
   q?: string;
-}): {
+}): Promise<{
   entries: TimesheetEntryRecord[];
   weeks: TimesheetWeekGroup[];
   totalPayableMinutes: number;
   totalPayableHours: number;
-} {
+}> {
   const clauses: string[] = [];
   const params: Array<string | number> = [];
   if (filters.employeeId !== undefined) {
@@ -676,13 +714,16 @@ export function listTimesheetEntries(filters: {
     params.push(pattern);
   }
   const where = clauses.length > 0 ? `WHERE ${clauses.join(" AND ")}` : "";
-  const rows = getDb()
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `${ENTRY_SELECT} ${where}
        ORDER BY te.work_date DESC, te.started_at DESC, te.id DESC`,
     )
-    .all(...params) as Row[];
-  const entries = rows.map(mapTimesheetEntryRow);
+    .bind(...params)
+    .all<Row>();
+  const timezone = await timesheetTimezone();
+  const entries = rows.map((row) => mapTimesheetEntryRow(row, timezone));
   const totalPayableMinutes = entries.reduce((sum, entry) => sum + entry.payableMinutes, 0);
   return {
     entries,
@@ -692,7 +733,7 @@ export function listTimesheetEntries(filters: {
   };
 }
 
-export function updateTimesheetEntryTiming(
+export async function updateTimesheetEntryTiming(
   entryId: number,
   input: {
     startedAt: string;
@@ -703,17 +744,17 @@ export function updateTimesheetEntryTiming(
     notes: string;
     editorId: number;
   },
-): TimesheetEntryRecord {
-  const db = getDb();
+): Promise<TimesheetEntryRecord> {
+  const db = await getDb();
   const now = new Date().toISOString();
-  const result = db
+  const result = await db
     .prepare(
       `UPDATE timesheet_entries SET
          started_at = ?, ended_at = ?, break_minutes = ?, payable_minutes = ?, work_date = ?,
          notes = ?, edited_by = ?, edited_at = ?, updated_at = ?
        WHERE id = ? AND status IN ('pending', 'rejected') AND pay_run_id IS NULL`,
     )
-    .run(
+    .bind(
       input.startedAt,
       input.endedAt,
       input.breakMinutes,
@@ -724,20 +765,21 @@ export function updateTimesheetEntryTiming(
       now,
       now,
       entryId,
-    );
+    )
+    .run();
   if (Number(result.changes) !== 1) {
     throw new ApiError(409, "Approved timesheet entries cannot be edited");
   }
-  const entry = getTimesheetEntryById(entryId);
+  const entry = await getTimesheetEntryById(entryId);
   if (!entry) throw new ApiError(404, "Timesheet entry not found");
   return entry;
 }
 
-export function resubmitTimesheetEntry(
+export async function resubmitTimesheetEntry(
   entryId: number,
   actor: { id: number; role: string },
-): TimesheetEntryRecord {
-  const existing = getTimesheetEntryById(entryId);
+): Promise<TimesheetEntryRecord> {
+  const existing = await getTimesheetEntryById(entryId);
   if (!existing) throw new ApiError(404, "Timesheet entry not found");
   if (actor.role !== "manager" && existing.employeeId !== actor.id) {
     throw new ApiError(403, "You can only resubmit your own timesheet entries");
@@ -745,154 +787,158 @@ export function resubmitTimesheetEntry(
   const transition = canTransitionTimesheetStatus(existing.status, "resubmit");
   if (!transition.ok) throw new ApiError(409, transition.error ?? "Cannot resubmit entry");
   const now = new Date().toISOString();
-  const result = getDb()
+  const db = await getDb();
+  const result = await db
     .prepare(
       `UPDATE timesheet_entries SET
          status = 'pending', resubmitted_at = ?, rejection_reason = NULL, updated_at = ?
        WHERE id = ? AND status = 'rejected'`,
     )
-    .run(now, now, entryId);
+    .bind(now, now, entryId)
+    .run();
   if (Number(result.changes) !== 1) {
     throw new ApiError(409, transition.error ?? "Cannot resubmit entry");
   }
-  return getTimesheetEntryById(entryId)!;
+  return (await getTimesheetEntryById(entryId))!;
 }
 
-export function approveTimesheetEntry(
+export async function approveTimesheetEntry(
   entryId: number,
   managerId: number,
-): TimesheetEntryRecord {
-  const existing = getTimesheetEntryById(entryId);
+): Promise<TimesheetEntryRecord> {
+  const existing = await getTimesheetEntryById(entryId);
   if (!existing) throw new ApiError(404, "Timesheet entry not found");
   const transition = canTransitionTimesheetStatus(existing.status, "approve");
   if (!transition.ok) throw new ApiError(409, transition.error ?? "Cannot approve entry");
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    const result = db
+  await db.batch([
+    db
       .prepare(
         `UPDATE timesheet_entries SET
            status = 'approved', approved_by = ?, approved_at = ?, updated_at = ?
          WHERE id = ? AND status = 'pending'`,
       )
-      .run(managerId, now, now, entryId);
-    if (Number(result.changes) !== 1) {
-      throw new ApiError(409, transition.error ?? "Cannot approve entry");
-    }
-    createNotification({
+      .bind(managerId, now, now, entryId),
+    notificationStatement(db, {
       userId: existing.employeeId,
       type: "timesheet_approved",
       title: "Timesheet approved",
       body: `Your timesheet entry for ${existing.workDate} (${existing.payableHours} h) was approved.`,
       entityType: "timesheet_entry",
       entityId: entryId,
-    });
-  });
-  return getTimesheetEntryById(entryId)!;
+    }),
+  ]);
+  return (await getTimesheetEntryById(entryId))!;
 }
 
-export function rejectTimesheetEntry(
+export async function rejectTimesheetEntry(
   entryId: number,
   managerId: number,
   reason: string,
-): TimesheetEntryRecord {
-  const existing = getTimesheetEntryById(entryId);
+): Promise<TimesheetEntryRecord> {
+  const existing = await getTimesheetEntryById(entryId);
   if (!existing) throw new ApiError(404, "Timesheet entry not found");
   const transition = canTransitionTimesheetStatus(existing.status, "reject");
   if (!transition.ok) throw new ApiError(409, transition.error ?? "Cannot reject entry");
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    const result = db
+  await db.batch([
+    db
       .prepare(
         `UPDATE timesheet_entries SET
            status = 'rejected', rejection_reason = ?, rejected_by = ?, rejected_at = ?, updated_at = ?
          WHERE id = ? AND status = 'pending'`,
       )
-      .run(reason, managerId, now, now, entryId);
-    if (Number(result.changes) !== 1) {
-      throw new ApiError(409, transition.error ?? "Cannot reject entry");
-    }
-    createNotification({
+      .bind(reason, managerId, now, now, entryId),
+    notificationStatement(db, {
       userId: existing.employeeId,
       type: "timesheet_rejected",
       title: "Timesheet rejected",
       body: `Your timesheet entry for ${existing.workDate} was rejected: ${reason}`,
       entityType: "timesheet_entry",
       entityId: entryId,
-    });
-  });
-  return getTimesheetEntryById(entryId)!;
+    }),
+  ]);
+  return (await getTimesheetEntryById(entryId))!;
 }
 
-export function reopenTimesheetEntry(
+export async function reopenTimesheetEntry(
   entryId: number,
   managerId: number,
-): TimesheetEntryRecord {
-  const existing = getTimesheetEntryById(entryId);
+): Promise<TimesheetEntryRecord> {
+  const existing = await getTimesheetEntryById(entryId);
   if (!existing) throw new ApiError(404, "Timesheet entry not found");
   const transition = canTransitionTimesheetStatus(existing.status, "reopen", {
     payRunId: existing.payRunId,
   });
   if (!transition.ok) throw new ApiError(409, transition.error ?? "Cannot reopen entry");
   const now = new Date().toISOString();
-  const result = getDb()
+  const db = await getDb();
+  const result = await db
     .prepare(
       `UPDATE timesheet_entries SET
          status = 'pending', approved_by = NULL, approved_at = NULL, rejection_reason = NULL,
          edited_by = ?, edited_at = ?, updated_at = ?
        WHERE id = ? AND status = 'approved' AND pay_run_id IS NULL`,
     )
-    .run(managerId, now, now, entryId);
+    .bind(managerId, now, now, entryId)
+    .run();
   if (Number(result.changes) !== 1) {
     throw new ApiError(409, transition.error ?? "Cannot reopen entry");
   }
-  return getTimesheetEntryById(entryId)!;
+  return (await getTimesheetEntryById(entryId))!;
 }
 
-export function bulkApproveTimesheetEntries(
+export async function bulkApproveTimesheetEntries(
   entryIds: number[],
   managerId: number,
-): { entries: TimesheetEntryRecord[]; approvedCount: number } {
-  const entries = entryIds.map((id) => getTimesheetEntryById(id));
-  if (entries.some((entry) => entry === null)) {
+): Promise<{ entries: TimesheetEntryRecord[]; approvedCount: number }> {
+  const loaded: Array<TimesheetEntryRecord | null> = [];
+  for (const id of entryIds) {
+    loaded.push(await getTimesheetEntryById(id));
+  }
+  if (loaded.some((entry) => entry === null)) {
     throw new ApiError(404, "Timesheet entry not found");
   }
-  const existing = entries as TimesheetEntryRecord[];
+  const existing = loaded as TimesheetEntryRecord[];
   if (existing.some((entry) => entry.status !== "pending")) {
     throw new ApiError(409, "Only pending timesheet entries can be approved");
   }
-  const db = getDb();
+  const db = await getDb();
   const now = new Date().toISOString();
-  withTransaction(db, () => {
-    for (const entry of existing) {
-      const result = db
+  const statements: SqlStatement[] = [];
+  for (const entry of existing) {
+    statements.push(
+      db
         .prepare(
           `UPDATE timesheet_entries SET
              status = 'approved', approved_by = ?, approved_at = ?, updated_at = ?
            WHERE id = ? AND status = 'pending'`,
         )
-        .run(managerId, now, now, entry.id);
-      if (Number(result.changes) !== 1) {
-        throw new ApiError(409, "Only pending timesheet entries can be approved");
-      }
-      createNotification({
+        .bind(managerId, now, now, entry.id),
+      notificationStatement(db, {
         userId: entry.employeeId,
         type: "timesheet_approved",
         title: "Timesheet approved",
         body: `Your timesheet entry for ${entry.workDate} (${entry.payableHours} h) was approved.`,
         entityType: "timesheet_entry",
         entityId: entry.id,
-      });
-    }
-  });
+      }),
+    );
+  }
+  await db.batch(statements);
+  const entries: TimesheetEntryRecord[] = [];
+  for (const id of entryIds) {
+    entries.push((await getTimesheetEntryById(id))!);
+  }
   return {
-    entries: entryIds.map((id) => getTimesheetEntryById(id)!),
+    entries,
     approvedCount: entryIds.length,
   };
 }
 
-export function createManualTimesheetEntry(input: {
+export async function createManualTimesheetEntry(input: {
   employeeId: number;
   locationId: number;
   areaId: number;
@@ -903,10 +949,10 @@ export function createManualTimesheetEntry(input: {
   workDate: string;
   notes: string;
   createdBy: number;
-}): TimesheetEntryRecord {
-  const db = getDb();
+}): Promise<TimesheetEntryRecord> {
+  const db = await getDb();
   const now = new Date().toISOString();
-  const result = db
+  const result = await db
     .prepare(
       `INSERT INTO timesheet_entries (
          employee_id, shift_id, location_id, area_id, work_date,
@@ -916,7 +962,7 @@ export function createManualTimesheetEntry(input: {
          edited_by, edited_at, resubmitted_at, pay_run_id, source, created_by, created_at, updated_at
        ) VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, NULL, NULL, ?, 'pending', NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'manual', ?, ?, ?)`,
     )
-    .run(
+    .bind(
       input.employeeId,
       input.locationId,
       input.areaId,
@@ -929,29 +975,30 @@ export function createManualTimesheetEntry(input: {
       input.createdBy,
       now,
       now,
-    );
-  return getTimesheetEntryById(Number(result.lastInsertRowid))!;
+    )
+    .run();
+  return (await getTimesheetEntryById(Number(result.lastInsertRowid)))!;
 }
 
-export function validateEntryTiming(input: {
+export async function validateEntryTiming(input: {
   startedAt: unknown;
   endedAt: unknown;
   breakMinutes: unknown;
   notes: unknown;
-}): {
+}): Promise<{
   startedAt: string;
   endedAt: string;
   breakMinutes: number;
   payableMinutes: number;
   workDate: string;
   notes: string;
-} {
+}> {
   const validation = validateTimesheetInput({
     startedAt: input.startedAt,
     endedAt: input.endedAt,
     breakMinutes: input.breakMinutes,
     notes: input.notes,
-    timezone: timesheetTimezone(),
+    timezone: await timesheetTimezone(),
   });
   if (!validation.ok) {
     throw new ApiError(400, validation.errors.join("; ") || "Invalid timesheet entry");

@@ -20,7 +20,7 @@ export async function GET(_request: Request, context: IdContext) {
     const user = await requireApiUser();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const entry = getTimesheetEntryById(id);
+    const entry = await getTimesheetEntryById(id);
     if (!entry) throw new ApiError(404, "Timesheet entry not found");
     if (user.role !== "manager" && entry.employeeId !== user.id) {
       throw new ApiError(403, "You can only view your own timesheet entries");
@@ -36,7 +36,7 @@ export async function PATCH(request: Request, context: IdContext) {
     const user = await requireApiUser();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const existing = getTimesheetEntryById(id);
+    const existing = await getTimesheetEntryById(id);
     if (!existing) throw new ApiError(404, "Timesheet entry not found");
     if (user.role !== "manager" && existing.employeeId !== user.id) {
       throw new ApiError(403, "You can only edit your own timesheet entries");
@@ -56,13 +56,13 @@ export async function PATCH(request: Request, context: IdContext) {
       throw new ApiError(400, "At least one editable field is required");
     }
 
-    const timing = validateEntryTiming({
+    const timing = await validateEntryTiming({
       startedAt: hasOwn(body, "startedAt") ? body.startedAt : existing.startedAt,
       endedAt: hasOwn(body, "endedAt") ? body.endedAt : existing.endedAt,
       breakMinutes: hasOwn(body, "breakMinutes") ? body.breakMinutes : existing.breakMinutes,
       notes: hasOwn(body, "notes") ? body.notes : existing.notes,
     });
-    const entry = updateTimesheetEntryTiming(id, {
+    const entry = await updateTimesheetEntryTiming(id, {
       startedAt: timing.startedAt,
       endedAt: timing.endedAt,
       breakMinutes: timing.breakMinutes,

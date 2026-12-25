@@ -22,7 +22,7 @@ export default async function SchedulePage({
 }) {
   const user = await requirePageUser();
   const params = await searchParams;
-  const settings = getBusinessSettings();
+  const settings = await getBusinessSettings();
   const today = todayInTimezone(settings.timezone || "Australia/Sydney");
   const defaultWeek = weekBounds(today, "monday").startDate;
   const rawWeek = firstParam(params.weekStart).trim();
@@ -30,11 +30,11 @@ export default async function SchedulePage({
     formatsValidDate(rawWeek) && weekdayIndexMondayFirst(rawWeek) === 0 ? rawWeek : defaultWeek;
   const rawLocation = firstParam(params.locationId).trim();
   const locationId = /^[1-9]\d*$/.test(rawLocation) ? rawLocation : "";
-  const locations = listLocations();
-  const areas = listAreas();
+  const locations = await listLocations();
+  const areas = await listAreas();
   const staff =
     user.role === "manager"
-      ? listStaff().map((person) => ({
+      ? (await listStaff()).map((person) => ({
           id: person.id,
           role: person.role,
           active: person.active,

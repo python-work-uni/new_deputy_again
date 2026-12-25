@@ -8,6 +8,6 @@ export const runtime = "nodejs";
 export async function GET() {
   return withApi(async () => {
     const user = await requireApiUser();
-    return NextResponse.json({ unreadCount: getUnreadNotificationCount(user.id) });
+    return NextResponse.json({ unreadCount: await getUnreadNotificationCount(user.id) });
   });
 }

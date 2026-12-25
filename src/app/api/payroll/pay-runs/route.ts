@@ -9,7 +9,7 @@ export const runtime = "nodejs";
 export async function GET() {
   return withApi(async () => {
     await requireApiManager();
-    return NextResponse.json({ payRuns: listPayRuns() });
+    return NextResponse.json({ payRuns: await listPayRuns() });
   });
 }
 
@@ -20,7 +20,7 @@ export async function POST(request: Request) {
     rejectUnknownKeys(body, ["periodStart", "periodEnd"]);
     const periodStart = expectDateString(body.periodStart, "periodStart");
     const periodEnd = expectDateString(body.periodEnd, "periodEnd");
-    const payRun = createPayRunDraft({ periodStart, periodEnd, createdBy: manager.id });
+    const payRun = await createPayRunDraft({ periodStart, periodEnd, createdBy: manager.id });
     return NextResponse.json({ payRun }, { status: 201 });
   });
 }

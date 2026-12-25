@@ -23,7 +23,7 @@ export async function POST(request: Request) {
       seen.add(raw);
       ids.push(raw);
     }
-    const result = bulkApproveTimesheetEntries(ids, manager.id);
+    const result = await bulkApproveTimesheetEntries(ids, manager.id);
     return NextResponse.json(result);
   });
 }

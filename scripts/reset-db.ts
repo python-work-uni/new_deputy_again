@@ -1,7 +1,7 @@
 import { resetDatabase } from "../src/lib/db";
 
 try {
-  const dbPath = resetDatabase();
+  const dbPath = await resetDatabase();
   console.log(`Seeded harbourline database at ${dbPath}`);
 } catch (error) {
   console.error("Failed to reset harbourline database:", error);

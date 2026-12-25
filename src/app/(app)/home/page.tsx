@@ -83,7 +83,7 @@ function Stat({
 function UpcomingShifts({
   shifts,
 }: {
-  shifts: ReturnType<typeof listUpcomingShiftsForUser>;
+  shifts: Awaited<ReturnType<typeof listUpcomingShiftsForUser>>;
 }) {
   return (
     <section
@@ -154,13 +154,13 @@ function UpcomingShifts({
 
 export default async function HomePage() {
   const user = await requirePageUser();
-  const profile = getStaffById(user.id);
-  const settings = getBusinessSettings();
+  const profile = await getStaffById(user.id);
+  const settings = await getBusinessSettings();
   const displayName = profile?.preferredName || profile?.firstName || "there";
   const timezone = settings.timezone || "Australia/Sydney";
   const today = todayInTimezone(timezone);
-  const upcoming = listUpcomingShiftsForUser(user.id, today);
-  const dashboard = getDashboardForUser({ id: user.id, role: user.role });
+  const upcoming = await listUpcomingShiftsForUser(user.id, today);
+  const dashboard = await getDashboardForUser({ id: user.id, role: user.role });
 
   if (dashboard.role === "manager") {
     const m = dashboard.manager;

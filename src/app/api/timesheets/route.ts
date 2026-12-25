@@ -37,7 +37,7 @@ export async function GET(request: Request) {
     let employeeId: number | undefined;
     if (user.role === "manager") {
       if (employeeIdParam !== undefined) {
-        if (!getStaffById(employeeIdParam)) throw new ApiError(400, "Employee does not exist");
+        if (!await getStaffById(employeeIdParam)) throw new ApiError(400, "Employee does not exist");
       }
       employeeId = employeeIdParam;
     } else {
@@ -57,7 +57,7 @@ export async function GET(request: Request) {
     }
 
     const locationId = parseOptionalQueryInt(url.searchParams.get("locationId"), "locationId");
-    if (locationId !== undefined && !locationExists(locationId)) {
+    if (locationId !== undefined && !await locationExists(locationId)) {
       throw new ApiError(400, "Location does not exist");
     }
 
@@ -74,7 +74,7 @@ export async function GET(request: Request) {
     const qRaw = url.searchParams.get("q");
     const q = qRaw !== null && qRaw.trim() !== "" ? qRaw.trim() : undefined;
 
-    const result = listTimesheetEntries({ employeeId, weekStart, date, locationId, status, q });
+    const result = await listTimesheetEntries({ employeeId, weekStart, date, locationId, status, q });
     return NextResponse.json(result);
   });
 }
@@ -96,23 +96,23 @@ export async function POST(request: Request) {
     rejectUnknownKeys(body, MANUAL_FIELDS);
 
     const employeeId = expectInteger(body.employeeId, "employeeId", { min: 1 });
-    const employee = getStaffById(employeeId);
+    const employee = await getStaffById(employeeId);
     if (!employee) throw new ApiError(400, "Employee does not exist");
     if (!employee.active) throw new ApiError(400, "Employee is inactive");
 
     const locationId = expectInteger(body.locationId, "locationId", { min: 1 });
-    if (!locationExists(locationId)) throw new ApiError(400, "Location does not exist");
+    if (!await locationExists(locationId)) throw new ApiError(400, "Location does not exist");
     const areaId = expectInteger(body.areaId, "areaId", { min: 1 });
-    if (!areaExists(areaId)) throw new ApiError(400, "Area does not exist");
+    if (!await areaExists(areaId)) throw new ApiError(400, "Area does not exist");
 
-    const timing = validateEntryTiming({
+    const timing = await validateEntryTiming({
       startedAt: hasOwn(body, "startedAt") ? body.startedAt : undefined,
       endedAt: hasOwn(body, "endedAt") ? body.endedAt : undefined,
       breakMinutes: hasOwn(body, "breakMinutes") ? body.breakMinutes : 0,
       notes: hasOwn(body, "notes") ? body.notes : "",
     });
 
-    const entry = createManualTimesheetEntry({
+    const entry = await createManualTimesheetEntry({
       employeeId,
       locationId,
       areaId,

@@ -6,9 +6,9 @@ export const metadata = { title: "Staff" };
 
 export default async function StaffPage() {
   await requireManagerPage();
-  const staff = listStaff();
-  const locations = listLocations();
-  const areas = listAreas();
+  const staff = await listStaff();
+  const locations = await listLocations();
+  const areas = await listAreas();
 
   return <StaffClient initialStaff={staff} initialLocations={locations} initialAreas={areas} />;
 }

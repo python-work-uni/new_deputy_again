@@ -1,9 +1,9 @@
-import type { SQLOutputValue } from "node:sqlite";
 import { getDb } from "./db";
 import { ApiError } from "./errors";
 import type { NotificationRecord } from "./rostering-types";
+import type { SqlDatabase, SqlStatement } from "./sql";
 
-type Row = Record<string, SQLOutputValue>;
+type Row = Record<string, unknown>;
 
 function mapNotificationRow(row: Row): NotificationRecord {
   return {
@@ -18,20 +18,23 @@ function mapNotificationRow(row: Row): NotificationRecord {
   };
 }
 
-export function createNotification(input: {
+export interface NotificationInput {
   userId: number;
   type: string;
   title: string;
   body: string;
   entityType?: string | null;
   entityId?: number | null;
-}): void {
-  getDb()
+}
+
+/** Build a parameterised notification insert statement for atomic batches. */
+export function notificationStatement(db: SqlDatabase, input: NotificationInput): SqlStatement {
+  return db
     .prepare(
       `INSERT INTO notifications (user_id, type, title, body, entity_type, entity_id, read_at, created_at)
        VALUES (?, ?, ?, ?, ?, ?, NULL, ?)`,
     )
-    .run(
+    .bind(
       input.userId,
       input.type,
       input.title,
@@ -42,70 +45,83 @@ export function createNotification(input: {
     );
 }
 
-export function listNotifications(
+export async function createNotification(input: NotificationInput): Promise<void> {
+  const db = await getDb();
+  await notificationStatement(db, input).run();
+}
+
+export async function listNotifications(
   userId: number,
   opts: { unreadOnly?: boolean } = {},
-): { notifications: NotificationRecord[]; unreadCount: number } {
-  const db = getDb();
-  const rows = db
+): Promise<{ notifications: NotificationRecord[]; unreadCount: number }> {
+  const db = await getDb();
+  const rows = await db
     .prepare(
       `SELECT id, type, title, body, entity_type, entity_id, read_at, created_at
        FROM notifications
        WHERE user_id = ? ${opts.unreadOnly ? "AND read_at IS NULL" : ""}
        ORDER BY created_at DESC, id DESC`,
     )
-    .all(userId) as Row[];
-  const countRow = db
+    .bind(userId)
+    .all<Row>();
+  const countRow = await db
     .prepare("SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL")
-    .get(userId) as Row;
+    .bind(userId)
+    .first<Row>();
   return {
     notifications: rows.map(mapNotificationRow),
-    unreadCount: Number(countRow.count),
+    unreadCount: Number(countRow?.count ?? 0),
   };
 }
 
-export function getUnreadNotificationCount(userId: number): number {
-  const row = getDb()
+export async function getUnreadNotificationCount(userId: number): Promise<number> {
+  const db = await getDb();
+  const row = await db
     .prepare("SELECT COUNT(*) AS count FROM notifications WHERE user_id = ? AND read_at IS NULL")
-    .get(userId) as Row;
-  return Number(row.count);
+    .bind(userId)
+    .first<Row>();
+  return Number(row?.count ?? 0);
 }
 
-export function markNotificationRead(
+export async function markNotificationRead(
   notificationId: number,
   userId: number,
-): { notification: NotificationRecord; unreadCount: number } {
-  const db = getDb();
-  const existing = db
+): Promise<{ notification: NotificationRecord; unreadCount: number }> {
+  const db = await getDb();
+  const existing = await db
     .prepare(
       `SELECT id, user_id, type, title, body, entity_type, entity_id, read_at, created_at
        FROM notifications WHERE id = ?`,
     )
-    .get(notificationId) as Row | undefined;
+    .bind(notificationId)
+    .first<Row>();
   if (!existing || Number(existing.user_id) !== userId) {
     throw new ApiError(404, "Notification not found");
   }
   if (existing.read_at === null || existing.read_at === undefined) {
-    db.prepare("UPDATE notifications SET read_at = ? WHERE id = ? AND read_at IS NULL").run(
-      new Date().toISOString(),
-      notificationId,
-    );
+    await db
+      .prepare("UPDATE notifications SET read_at = ? WHERE id = ? AND read_at IS NULL")
+      .bind(new Date().toISOString(), notificationId)
+      .run();
   }
-  const updated = db
+  const updated = await db
     .prepare(
       `SELECT id, type, title, body, entity_type, entity_id, read_at, created_at
        FROM notifications WHERE id = ?`,
     )
-    .get(notificationId) as Row;
+    .bind(notificationId)
+    .first<Row>();
   return {
-    notification: mapNotificationRow(updated),
-    unreadCount: getUnreadNotificationCount(userId),
+    notification: mapNotificationRow(updated!),
+    unreadCount: await getUnreadNotificationCount(userId),
   };
 }
 
-export function markAllNotificationsRead(userId: number): { unreadCount: number } {
-  getDb()
+export async function markAllNotificationsRead(userId: number): Promise<{ unreadCount: number }> {
+  const db = await getDb();
+  await db
     .prepare("UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL")
-    .run(new Date().toISOString(), userId);
-  return { unreadCount: getUnreadNotificationCount(userId) };
+    .bind(new Date().toISOString(), userId)
+    .run();
+  return { unreadCount: await getUnreadNotificationCount(userId) };
 }

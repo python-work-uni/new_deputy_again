@@ -81,6 +81,6 @@ export async function PUT(request: Request) {
     if (seen.size !== 7) {
       throw new ApiError(400, "weekly must include every weekday exactly once");
     }
-    return NextResponse.json(replaceWeeklyAvailability(user.id, parsed));
+    return NextResponse.json(await replaceWeeklyAvailability(user.id, parsed));
   });
 }
