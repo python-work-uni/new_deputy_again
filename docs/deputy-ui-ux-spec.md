@@ -375,7 +375,7 @@ Root Tab Bar (Floating Bottom Pill)
 - **Layout Hierarchy:**
   1. **Top App Bar** (`#1E1836`): `←` back arrow, `Leave Request`.
   2. **Centered Empty State Canvas** (`#140C2C`): Vertically and horizontally centered two-line muted text (`15 sp`, `#B4B0B8`):
-     > `You haven't requested any leave.`  
+     > `You haven't requested any leave.`<br>
      > `Tap '+' to do so.`
   3. **Floating Action Button (Bottom-Right):** `56 × 56 dp` circular purple FAB (`#6048C0`) with white `+` icon.
 
@@ -787,4 +787,3 @@ Root Tab Bar (Floating Bottom Pill)
 | **Inline Expandable Month Calendar** | Full-width 7-column calendar (`M T W T F S S`, 5 rows) embedded directly beneath Top App Bar on `#1E1836` surface. | Collapsed (hidden behind date stepper / week header) ↔ Expanded (smooth vertical reveal). Distinguishes Today (light lavender circle) vs. Selected date (dark purple circle). | `Schedule` (both Day List & Week Grid) |
 | **Elevated Dropdown Popup** | Anchored `#282240` card (`8 dp` radius, elevation shadow) with `48 dp` single-line option rows and leading `✓` for active selection. | Single-select list. | `Edit availability` (`Repeat`, `End date`) |
 | **Modal Dialogs** | Centered `#231E3A` card over `rgba(0,0,0,0.55)` scrim with bottom-right text action buttons. | 1) Material 3 Date Picker (`24 dp` radius, `Cancel`/`OK`)<br>2) Confirmation Alert (`12 dp` radius, `CANCEL`/`SAVE CHANGES`) | `Edit availability`, `Edit Profile` |
-
