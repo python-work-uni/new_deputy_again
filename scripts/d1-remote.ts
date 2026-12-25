@@ -29,6 +29,11 @@ interface RemoteStatementLike {
   run(): Promise<{ success: boolean; meta?: Record<string, unknown> }>;
 }
 
+interface RemoteD1BatchEntry {
+  sql: string;
+  params: unknown[];
+}
+
 function requireRemoteEnv(): { accountId: string; apiToken: string } {
   const apiToken = process.env.CLOUDFLARE_API_TOKEN?.trim();
   const accountId = process.env.CLOUDFLARE_ACCOUNT_ID?.trim();
@@ -109,6 +114,17 @@ class RemoteD1Statement implements RemoteStatementLike {
     return new RemoteD1Statement(this.client, this.sql, values);
   }
 
+  belongsTo(client: RemoteD1Client): boolean {
+    return this.client === client;
+  }
+
+  toBatchEntry(): RemoteD1BatchEntry {
+    return {
+      sql: this.sql,
+      params: this.values.map(normalizeRemoteValue),
+    };
+  }
+
   async first<T = unknown>(): Promise<T | null> {
     const result = await this.client.query(this.sql, this.values);
     const rows = Array.isArray(result.results) ? result.results : [];
@@ -149,25 +165,57 @@ class RemoteD1Client {
   }
 
   async batch(statements: RemoteStatementLike[]): Promise<Array<{ success: boolean; meta?: Record<string, unknown> }>> {
-    const results: Array<{ success: boolean; meta?: Record<string, unknown> }> = [];
-    for (const statement of statements) {
-      results.push(await statement.run());
+    if (statements.length === 0) return [];
+    const entries = statements.map((statement) => {
+      if (!(statement instanceof RemoteD1Statement) || !statement.belongsTo(this)) {
+        throw new Error("Remote D1 batch requires statements created by the same remote D1 adapter");
+      }
+      return statement.toBatchEntry();
+    });
+    // Cloudflare D1's REST /query endpoint accepts a single `{ batch: [...] }`
+    // request and executes the statements as one atomic SQL batch, rolling back
+    // every statement if any of them fails.
+    const results = await this.queryBatch(entries);
+    if (!Array.isArray(results) || results.length !== entries.length) {
+      throw new Error("Cloudflare D1 batch returned an unexpected result count");
     }
-    return results;
+    if (results.some((result) => result?.success === false)) {
+      throw new Error("Cloudflare D1 batch statement failed");
+    }
+    return results.map((result) => ({
+      success: true,
+      meta: result?.meta as Record<string, unknown> | undefined,
+    }));
   }
 
   async query(sql: string, values: unknown[]): Promise<D1QueryResult> {
+    const result = await this.queryRequest({
+      sql,
+      params: values.map(normalizeRemoteValue),
+    });
+    if (Array.isArray(result)) return result[0] ?? {};
+    return result ?? {};
+  }
+
+  private async queryBatch(entries: RemoteD1BatchEntry[]): Promise<D1QueryResult[]> {
+    const result = await this.queryRequest({ batch: entries });
+    if (!Array.isArray(result)) {
+      throw new Error("Cloudflare D1 batch returned an unexpected response");
+    }
+    return result;
+  }
+
+  private async queryRequest(
+    body: { sql: string; params: unknown[] } | { batch: RemoteD1BatchEntry[] },
+  ): Promise<D1QueryResult | D1QueryResult[]> {
     const url = `${CLOUDFLARE_API_BASE}/accounts/${encodeURIComponent(this.accountId)}/d1/database/${encodeURIComponent(this.databaseId)}/query`;
     const result = await cloudflareJson<D1QueryResult | D1QueryResult[]>(url, this.apiToken, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        sql,
-        params: values.map(normalizeRemoteValue),
-      }),
+      body: JSON.stringify(body),
     });
-    if (Array.isArray(result)) return result[0] ?? {};
-    return result ?? {};
+    if (result === null || result === undefined) return [];
+    return result;
   }
 }
 
