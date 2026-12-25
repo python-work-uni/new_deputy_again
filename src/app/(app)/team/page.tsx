@@ -1,36 +1,40 @@
 import { requirePageUser } from "@/lib/auth";
+import { getBusinessSettings } from "@/lib/store";
+import {
+  listActiveUsers,
+  listConversationsForUser,
+  listNewsPosts,
+} from "@/lib/team-store";
+import { TeamClient } from "@/components/TeamClient";
 
 export const metadata = { title: "Team" };
 
 export default async function TeamPage() {
-  await requirePageUser();
+  const user = await requirePageUser();
+  const settings = getBusinessSettings();
+  const timezone = settings.timezone || "Australia/Sydney";
+  const news = listNewsPosts();
+  const conversations = listConversationsForUser(user.id, "all");
+  const activeUsers = listActiveUsers(user.id);
+
   return (
-    <div className="hl-page">
+    <div className="hl-page" data-testid="team-page">
       <div className="hl-page-head">
         <div className="hl-page-head-copy">
           <span className="hl-page-kicker">Communications</span>
           <h1>Team</h1>
-          <p className="hl-subtitle">News from Kestrel Pavilion and team conversations.</p>
+          <p className="hl-subtitle">
+            News from {settings.businessName} and team conversations.
+          </p>
         </div>
       </div>
-      <div className="hl-grid">
-        <section className="hl-card" aria-labelledby="team-news-title">
-          <h2 id="team-news-title" className="hl-card-title">
-            News
-          </h2>
-          <p className="hl-meta hl-muted">
-            Welcome to harbourline. Manager announcements will appear here newest-first in Phase 5.
-          </p>
-        </section>
-        <section className="hl-card" aria-labelledby="team-messages-title">
-          <h2 id="team-messages-title" className="hl-card-title">
-            Messages
-          </h2>
-          <p className="hl-meta hl-muted">
-            The Team channel and direct messages will be available here with unread counts and filters in Phase 5.
-          </p>
-        </section>
-      </div>
+      <TeamClient
+        role={user.role}
+        timezone={timezone}
+        initialNews={news}
+        initialConversations={conversations}
+        activeUsers={activeUsers}
+      />
     </div>
   );
 }
