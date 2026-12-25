@@ -2,15 +2,75 @@
 
 ## Current phase
 
-**Phase 1 — Foundation, authentication, staff/HR and design shell**
-(planned 2026-12-24, awaiting Board approval of `SPEC.md` and this phase plan;
-target phase branch `factory/phase-1-foundation` from the planning base commit on
-`main`).
+**Phase 5 — Team messaging, news feed, offline PWA, dashboard and accessibility polish**
+(completed 2026-12-25 after Phase 4 verified PASS; executed on phase branch
+`factory/phase-5-team-offline-polish` from Phase 4 branch HEAD on
+`factory/phase-4-payroll`).
 
-Phase 1 is detailed below (P1-T1–P1-T9). Later phases are described only in
-`ROADMAP.md` and will be detailed here after the previous phase receives an
-independent verified `PASS`. Tasks are marked complete only from verified PASS
-evidence, never from an implementer report alone.
+**Phase 1 status:** VERIFIED PASS at commit `cdf4251` on
+`factory/phase-1-foundation` (Independent Verifier report
+`.pipeline/verify-cdf4251.md`; RYA-29 → RYA-30 → RYA-31). Covers AC-1..AC-8,
+AC-33, AC-34. Docs hygiene follow-ups: `37a03e7` (generated `AGENTS.md` block),
+`0f6e477` (Phase 1 completion + Phase 2 tasks).
+
+**Phase 2 status:** VERIFIED PASS at commit `ae4d949` on
+`factory/phase-2-rostering` (Independent Verifier round-2 report
+`.pipeline/verify-ae4d949.md`; RYA-32 → RYA-33 → RYA-34 FAIL → RYA-35
+acceptance correction → RYA-36 fix round 1 → RYA-37 PASS). Covers AC-9..AC-18
+plus Phase 1 regression; 0 open findings, 0 gaps. 1 verify ⇄ fix round used of
+the 3-round cap. Board approved `SPEC.md` and the roadmap/Phase 1 plan on
+2026-12-24 via interaction `52acfc60-b1bd-42b0-a1d2-892f861b61ef`.
+Advisories (non-blocking): assigned-shift UI Duplicate button surfaces AC-11
+overlap for same-slot copies (open shifts duplicate; API overrides supported);
+manual taste review remains manual.
+
+**Phase 3 status:** VERIFIED PASS at commit `60eaaf0` on
+`factory/phase-3-timesheets` (Independent Verifier round-2 report
+`.pipeline/verify-60eaaf0.md`; RYA-38 → RYA-39 → RYA-40 FAIL → RYA-41
+acceptance correction → RYA-42 fix round 1 → RYA-43 PASS). Covers AC-19..AC-23
+plus Phase 1/2 regression; 0 open findings, 0 gaps. 1 verify ⇄ fix round used
+of the 3-round cap. Round-1 findings resolved: forced-60s/min-1 sub-minute
+clock-out bypass removed (payable = duration − breaks, consistent variance) and
+explicit `End date` controls added to edit/manual-entry dialogs for overnight
+entries. Non-blocking advisories: manual subjective taste review remains manual.
+
+**Phase 4 status:** VERIFIED PASS at commit `d72d051` on
+`factory/phase-4-payroll` (Independent Verifier report
+`.pipeline/verify-d72d051.md`; RYA-44 → RYA-45 → RYA-46 PASS, 0 verify ⇄ fix
+rounds used of the 3-round cap). Covers AC-24..AC-28 plus Phase 1–3 regression;
+0 open findings, 0 gaps. Board-authorized acceptance correction `d72d051`
+aligned three contradictory test expectations (frozen adjustment count, Tessa
+draft preview net, CSV export content-type assertion) with no production-code
+change; verifier confirmed them spec-correct. Non-blocking advisories: manual
+subjective taste/print/CSV-spreadsheet review remains manual; `getPeriodDays`
+relies on API calendar-date validation; adjustments-only employees may appear
+in drafts with zero minutes; settings/holiday edits apply on next
+Recalculate/refetch; PAYG/superannuation remain estimates only.
+
+**Phase 5 status:** VERIFIED PASS at commit `f78f9a8` on
+`factory/phase-5-team-offline-polish` (Independent Verifier report
+`.pipeline/verify-f78f9a8.md`; RYA-47 → RYA-48 → RYA-49 PASS, 0 verify ⇄ fix
+rounds used of the 3-round cap). Covers AC-29..AC-32, AC-35 plus Phase 1–4
+regression; 0 open findings, 0 gaps. Non-blocking advisories: manual subjective
+visual/taste review of `/team` and `/home` remains manual; installed-PWA
+handset walkthrough and human keyboard-only walkthrough remain manual; messaging
+is not real-time (refresh on navigation/action); simultaneous duplicate channel
+create race could surface a generic 500 rather than 409; service-worker
+cacheable responses arriving before the user-set hook are held in memory and
+flushed when it arrives (no mutation queue exists).
+
+Execution chain for Phase 5 (Paperclip sub-issues): Acceptance Engineer →
+Implementer (blocked by Acceptance) → Independent Verifier (blocked by
+Implementer); RYA-47 → RYA-48 → RYA-49 all done (PASS). Local-only; no push,
+merge or PR without explicit Board approval; assessment-only PR-readiness review
+follows the verified PASS on the final HEAD.
+
+Phase 5 is detailed below (P5-T1–P5-T5). This is the final phase of the
+roadmap (5 of 5 in this autonomous Zone 2 batch); after the independent verified
+`PASS`, the Factory Lead launched assessment-only PR-readiness and presents the
+result to the Board for explicit approval before any push, PR or merge. Tasks
+are marked complete from verified PASS evidence, never from an implementer
+report alone.
 
 ## Approved Zone 1 decisions (Board answers, 2026-12-24)
 
@@ -47,7 +107,2524 @@ and `Q-010` in `ANSWERS.md`):
   `maya@kestrel.test` and eight seeded employee accounts, all password
   `demo1234` documented in `README.md`.
 
-## Phase 1 tasks (planned 2026-12-24)
+## Phase 5 tasks (completed — verified PASS at f78f9a8)
+
+Phase 5 builds on verified Phase 4 (migrations `001`–`004`, `AppShell.tsx`,
+`/team` placeholder and `/home` clock/upcoming route, Phase 2 notification
+store, Phase 3 clock card and timesheets, Phase 4 payroll, `public/sw.js` shell
+precache, `ServiceWorkerRegister.tsx`, existing Phase 1–4 auth/RBAC/validation
+conventions and tests). All Phase 5 work stays local on
+`factory/phase-5-team-offline-polish`. Dates/timestamps are UTC ISO in SQLite
+and rendered/grouped in the business timezone (`Australia/Sydney` default).
+Messaging is not real-time: refresh on navigation/action/explicit refresh only;
+no websockets/push. Keep Phase 1–4 tests, acceptance contracts, schema and
+behaviour intact (additive migration `005` only). Offline caching is read-only
+for schedule/timesheets; **no offline mutation queue/sync** — every write must
+fail cleanly with an online-only message. Do not push, open a PR or merge.
+
+### P5-T1 Migration 005, team/news schema, seed and pure helpers
+
+- **Scope:** add additive migration `005_phase5_team` (keep Phase 1–4 schema/
+  tests intact):
+  - `news_posts`: `id, title, body, author_id` (FK users), `created_at,
+    updated_at`; seeded deterministic welcome post authored by the seeded
+    manager (no random seed IDs).
+  - `channels`: `id, name` (non-empty, unique case-insensitively), `created_by`
+    (nullable FK users), `created_at, updated_at`; seeded deterministic
+    company channel `Team`, accessible to all active users.
+  - `channel_members` (optional/auxiliary membership table if needed for
+    company-channel access/new users; otherwise contract pins implicit active-
+    user access — keep schema/seed compatible with seeded channel) and
+    `conversations` (DM 1:1: `id, type` default `'direct'`, unique canonical
+    participant pair, `created_at, updated_at`) + `conversation_participants`
+    (`conversation_id, user_id`, unique pair, FKs).
+  - `messages`: `id, channel_id` (nullable FK), `conversation_id` (nullable
+    FK), `author_id` (FK users), `body` (non-empty trimmed text), `created_at,
+    updated_at`; CHECK exactly one of channel_id/conversation_id is non-null;
+    indexes for channel/conversation + created_at ordering.
+  - `read_markers` (per-user per-channel/conversation last read timestamp or
+    message id, unique per user+scope, `updated_at`) used to derive unread
+    counts.
+  - Deterministic seed: welcome news post, `Team` channel with seeded messages
+    from seeded users, and a seeded 1:1 DM conversation with seeded messages
+    (per SPEC seed requirements); idempotent on reset/re-open; no Phase 1–4
+    seed/test breakage.
+- **Pure helpers (testable, no DB/React imports — e.g. `src/lib/team.ts`):**
+  conversation list filter/count/sort logic (All/Unread/Direct/Channels), unread
+  count from messages after a read marker excluding own messages, canonical DM
+  pair ordering/lookup helper, news newest-first ordering/validation helpers.
+  Exact exported names/interfaces pinned by the Phase 5 acceptance contract.
+- **Acceptance criteria:** AC-29, AC-30, AC-33.
+- **Automated validation:** `npm test` (migration idempotence/upgrade from
+  Phase 4 DB, deterministic seed checks, pure helper unit tests, existing
+  Phase 1–4 tests); `npm run db:reset`; `npm run gate`.
+- **Manual validation:** `npm run db:reset` clean on existing Phase 4 DB and
+  fresh DB; no DB files tracked.
+- **Dependencies or blockers:** verified Phase 4 HEAD (`d72d051`).
+- **Rollback:** revert P5-T1 commits; migration additive and `db:reset`
+  restores baseline.
+
+### P5-T2 News feed and team messaging APIs + Team UI (desktop + mobile)
+
+- **Scope:** authenticated APIs with Phase 1–4 auth/validation/error
+  conventions (exact paths pinned in the Phase 5 acceptance contract):
+  - News feed: `GET` list newest-first (`author` name, timestamp, title, body);
+    manager-only create/edit/delete with non-empty trimmed title/body validation
+    (max lengths per contract), employee mutations `403`, unknown id `404`,
+    invalid body `400` no partial writes; edits/deletes reflect immediately on
+    next fetch; seeded welcome post visible.
+  - Messaging: list caller-accessible conversations (all company channels
+    visible to active users + caller's own DMs) with last message preview/time
+    and per-caller unread counts; filter support for All/Unread/Direct/Channels
+    (server or client per contract); manager-only create channel with unique
+    non-empty name validation (employee `403`, duplicate `409`); create 1:1 DM
+    with another active user (self/inactive rejected, canonical pair reuse or
+    `409` per contract); list thread messages ordered oldest-first/newest per
+    contract with author/avatar/timestamp; send message (non-empty trimmed body
+    max length, persists, updates list/unread, `400`/`403`/`404` as contract);
+    mark conversation read/unread reset when opening a thread (persists, own
+    only); strict participant/visibility authorization on every read/write —
+    DMs inaccessible to non-participants (`403`/`404` without leaking content),
+    channels only existing ones, unknown conversation `404`, unauth `401`;
+    inactive users rejected as appropriate; no offline write queue.
+  - UI: `/team` (desktop) and mobile Team tab — news feed newest-first with
+    author/timestamp and manager create/edit/delete controls (forms/dialogs,
+    validation errors `role="alert"`, accessible names); messaging
+    conversation list with last message/time/unread badge and filter chips
+    `All`, `Unread`, `Direct`, `Channels`; thread view with messages
+    author/avatar/timestamp, composer send, DM creation with active users,
+    manager channel creation; opening resets unread; responsive two-pane
+    desktop and stacked mobile; no horizontal overflow 1280px/390px; accessible
+    labels/focus/Escape/backdrop; touch targets >=40px.
+- **Acceptance criteria:** AC-29, AC-30, AC-3, AC-33, AC-35.
+- **Automated validation:** `npm test` (validation, uniqueness, participant/
+  role authorization, unread/read persistence, deterministic ordering);
+  `npm run test:e2e` (manager news create/edit/delete + employee read-only;
+  seeded channel/DM send/read/unread/filter; DM create; non-participant denied;
+  employee forbidden manager actions; reload persistence; desktop 1280px +
+  mobile 390px no overflow); `npm run gate`.
+- **Manual validation:** Team news + messaging desktop two-pane and 390px
+  stacked visual review against `deputy_extract_taste/`; keyboard focus/Escape
+  dialog checks.
+- **Dependencies or blockers:** P5-T1.
+- **Rollback:** revert P5-T2 commits; `/team` reverts to placeholder/read-only
+  state; seeded rows remain inert.
+
+### P5-T3 Role-aware dashboards/Home for manager and employee
+
+- **Scope:** server-side dashboard aggregations (pure/DB helpers, integer
+  cents/minutes) and `/home` UI for both roles (exact data shape pinned in the
+  Phase 5 acceptance contract):
+  - Manager Home: today's on-shift and scheduled counts (current local day in
+    business timezone, published assigned shifts), open shifts count, pending
+    approvals breakdown (leave requests pending; accepted offers/swaps awaiting
+    manager decision; timesheets pending), current-week (Mon–Sun local week)
+    scheduled hours and labour cost = published shifts' payable hours ×
+    employee base hourly rate (integer AUD cents, manager profile rate if
+    assigned; deterministic rounding), quick links to Schedule, Timesheets,
+    Payroll, Leave/Team where role-appropriate; values match underlying data
+    and refresh after actions.
+  - Employee Home: existing current clock time/clock-in-out card
+    (`[data-testid="clock-card"]`) and upcoming published shifts
+    (`[data-testid="upcoming-shifts"]`) retained, plus current-week scheduled/
+    worked total and pending actions/items for the signed-in employee (own
+    pending timesheets/leave/offers/swaps/notifications per contract); manager
+    may have both role capabilities where contract specifies; no leakage of
+    other employees' private data to employees.
+  - Ensure dashboard updates after clock in/out, approval, publish,
+    leave/swap decisions on next load/action; no caching of mutation responses.
+- **UI:** replace `/home` content for manager and employee with role-aware
+  dashboard cards/sections matching desktop/mobile taste; responsive 1280px/
+  390px no overflow; accessible headings/labels/keyboard; keep Phase 2/3 Home
+  test contracts (clock card, upcoming shifts) intact.
+- **Acceptance criteria:** AC-31, AC-12, AC-19, AC-33, AC-35.
+- **Automated validation:** `npm test` (aggregation math, today/week bounds
+  in timezone, labour cost cents, role scoping/isolation); `npm run test:e2e`
+  (manager dashboard counts/costs vs seeded/live data and updates after
+  actions; employee dashboard clock card/upcoming/weekly total/pending actions;
+  RBAC isolation; desktop/mobile no overflow); `npm run gate`.
+- **Manual validation:** Home desktop + 390px visual review against taste;
+  confirm dashboard arithmetic against schedule/timesheet data.
+- **Dependencies or blockers:** P5-T1, P5-T2 (Team quick links/data); Phase 1–4
+  data.
+- **Rollback:** revert P5-T3 commits; `/home` reverts to prior Phase 3
+  clock/upcoming content.
+
+### P5-T4 Offline PWA caching, offline indicator and write blocking
+
+- **Scope:** upgrade `public/sw.js` (version bump, e.g. shell v2) and client
+  integration for AC-32:
+  - Precache app shell/manifest/icons/offline fallback as now; keep `/sw.js`
+    root-scope service worker registration in production build and dev-safe
+    behaviour.
+  - Network-first caching of authenticated schedule and timesheet GET responses
+    (schedule/calendar/timesheet APIs per contract) — successful online
+    responses refresh cache; offline/fetch failure falls back to cached data;
+    never cache mutation requests (`POST/PUT/PATCH/DELETE`), auth/login, or
+    unrelated API responses; network-first for navigations with offline
+    fallback as today.
+  - Per-user cache namespacing/isolation: cache keys/names include a per-user
+    identifier; caches cleared on logout/session change/version bump so a
+    subsequent user never sees prior user's cached schedule/timesheets. Pin
+    exact mechanism in contract (e.g. user-namespaced cache prefix + clear
+    hook on logout).
+  - Offline indicator/banner visible in app shell/views when offline (online/
+    offline event handling + initial state), with clear read-only/online-only
+    message; cached schedule/timesheet views render last cached data while
+    offline.
+  - Block/deny write actions while offline across clock in/out/breaks/notes,
+    timesheet edits/approvals/manual entries/reopen, payroll mutations, news/
+    messaging sends/composer: visible online-only/network error
+    (`role="alert"`/message matching `/online|network|offline/i`), no optimistic
+    local state mutation, no queued replay after reconnect; existing Phase 3
+    offline clock checks remain green.
+  - Playwright tests in production build context (`context.setOffline(true)` /
+    route abort simulation) covering: online load caches schedule + timesheets;
+    offline navigation/views show cached data + offline indicator; offline
+    writes fail visibly and mutate nothing/queue nothing; online refresh updates
+    cache; logout clears user cache and another user sees no cached data.
+- **Acceptance criteria:** AC-32, AC-8, AC-19 (offline writes), AC-33, AC-35.
+- **Automated validation:** `npm test` (SW/cache-helper logic where pure,
+  existing PWA tests updated compatibly); `npm run test:e2e`
+  (offline production-build cache/read-only/write-block/isolation/logout-clear
+  flows); `npm run gate`.
+- **Manual validation:** install/load PWA in Chromium, go offline after viewing
+  schedule/timesheets, verify cached read-only views + indicator + failed
+  writes; confirm cache cleared on logout and online refresh.
+- **Dependencies or blockers:** P5-T1–P5-T3 (Team/dashboard writes included in
+  online-only blocking); Phase 1–4 pages/APIs.
+- **Rollback:** revert P5-T4 commits; service worker returns to shell-only
+  precache; no offline mutation queue exists at any point.
+
+### P5-T5 Accessibility hardening, final regression, docs and PR-readiness evidence
+
+- **Scope:** final Phase 5 quality gate for the whole app:
+  - Accessibility pass (AC-35) across main flows — login, schedule, clock,
+    timesheet, payroll, messaging/news, dashboards, dialogs/popovers: labels,
+    keyboard reachability, visible `:focus-visible`, dialog/popover focus trap/
+    Escape/backdrop/restore, reduced-motion, non-colour status cues, mobile
+    primary touch targets >=40px; fix gaps found; add automated accessible-name
+    and keyboard checks on main flows including messaging/news.
+  - Consolidate/extend unit + E2E coverage for AC-29..AC-32, AC-35 (desktop
+    1280px + mobile 390px); explicit auth/RBAC/participant/own-resource tests
+    on every new endpoint/page; verify offline write blocking has no queue;
+    verify all Phase 1–4 tests/contracts unchanged and green.
+  - Update `README.md` (Team news/messaging usage, dashboard overview, offline
+    PWA behavior/online-only writes and cache isolation, demo accounts,
+    payroll estimate-only disclaimers, walkthrough) and `AGENTS.md` if commands
+    or notes change; `git diff --check`; no secrets/generated DBs/`.pipeline`/
+    taste files tracked.
+  - Full local gate from clean state: `npm run db:reset`, `npm run gate`,
+    `npm run test:e2e`, `git diff --check`, `git status --short`; record
+    manual validation evidence and prepare the PR-readiness summary for the
+    assessment-only Independent Verifier review on the final phase HEAD (no
+    push/PR/merge; explicit Board approval required before release actions).
+- **Acceptance criteria:** AC-29, AC-30, AC-31, AC-32, AC-35 + regression
+  AC-1..AC-28, AC-33, AC-34.
+- **Automated validation:** `npm run db:reset`; `npm run gate`;
+  `npm run test:e2e`; `git diff --check`; `git status --short`.
+- **Manual validation:** manager + employee walkthrough from fresh `db:reset`
+  (news CRUD, channel/DM messaging/unread/filters/authorization, dashboards,
+  offline PWA read-only + online-only writes + logout cache clear, payroll
+  spot-check, accessibility keyboard pass); desktop 1280px + handset 390px
+  visual/taste review; confirm no horizontal overflow or untracked junk.
+- **Dependencies or blockers:** P5-T1–P5-T4.
+- **Rollback:** revert specific task commits; final Phase 5 rollback is
+  reverting all `factory/phase-5-team-offline-polish` commits locally.
+
+## Phase 5 acceptance contract (adopted at /acceptance, 2026-12-25)
+
+These are the exact test-harness interfaces addressed by the Phase 5 red
+acceptance tests in `tests/acceptance/ac-29-to-32-schema.test.mjs`,
+`tests/acceptance/ac-29-to-32-domain.test.mjs` and `e2e/24`–`e2e/28` (plus
+shared `e2e/support/phase5.ts`). They derive from `SPEC.md` AC-29..AC-32 and
+AC-35 (plus AC-3/AC-18/AC-33 and Phase 1–4 regression) and P5-T1..P5-T5; the
+Implementer must wire the app to them without changing product scope. Dates
+are local `Australia/Sydney` calendar dates `YYYY-MM-DD`; timestamps stored
+and returned as UTC ISO-8601 strings (`...Z`); money is integer AUD cents and
+durations integer minutes. All API errors use the Phase 1 consistent
+`{ "error": string }` JSON shape with `400/401/403/404/409` and never leak
+stacks/hashes/tokens/passwords. Unknown keys in mutation bodies are rejected
+`400`; malformed JSON `400`; malformed path ids `400`; unknown numeric ids
+`404`. Phase 1–4 schema, seed, pages, APIs, testids and acceptance contracts
+remain intact; changes are additive.
+
+### Schema (migration `005_phase5_team`)
+
+`npm run db:reset` on a fresh DB or an existing Phase 4 DB must apply
+`005_phase5_team` additively (row in `migrations`) without changing existing
+Phase 1–4 tables/seed/counts (`business` 1, `locations` 2, `areas` 4, `users`
+9, `employee_profiles` 9, `payroll_settings` 1, `public_holidays` 11,
+`tax_brackets` 5). Opening a Phase 4 DB via `getDb()`/`db:reset` must upgrade
+and seed Phase 5 rows idempotently (no duplicate users or seeded rows on
+repeat open/reset). New tables/columns/constraints/indexes (extra columns/
+indexes allowed; required elements pinned):
+
+- `news_posts`: `id INTEGER PRIMARY KEY AUTOINCREMENT`, `title TEXT NOT NULL`
+  (CHECK `length(trim(title)) > 0`), `body TEXT NOT NULL` (CHECK
+  `length(trim(body)) > 0`), `author_id INTEGER NOT NULL REFERENCES users(id)`,
+  `created_at TEXT NOT NULL`, `updated_at TEXT NOT NULL`.
+- `channels`: `id INTEGER PRIMARY KEY AUTOINCREMENT`, `name TEXT NOT NULL`
+  (non-empty trimmed CHECK; unique case-insensitively via `COLLATE NOCASE`
+  unique constraint/index), `created_by INTEGER REFERENCES users(id)`,
+  `created_at TEXT NOT NULL`, `updated_at TEXT NOT NULL`. Company-channel
+  access is implicit for all active users; no membership table is required.
+- `conversations`: `id INTEGER PRIMARY KEY AUTOINCREMENT`, `type TEXT NOT NULL
+  DEFAULT 'direct' CHECK (type IN ('direct'))`, `user_low_id INTEGER NOT NULL
+  REFERENCES users(id)`, `user_high_id INTEGER NOT NULL REFERENCES users(id)`,
+  `created_at TEXT NOT NULL`, `updated_at TEXT NOT NULL`, CHECK
+  `user_low_id < user_high_id`, and a unique index/constraint on
+  `(user_low_id, user_high_id)` (canonical 1:1 DM pair).
+- `conversation_participants`: `conversation_id INTEGER NOT NULL REFERENCES
+  conversations(id) ON DELETE CASCADE`, `user_id INTEGER NOT NULL REFERENCES
+  users(id)`, unique `(conversation_id, user_id)` (PK or unique index).
+- `messages`: `id INTEGER PRIMARY KEY AUTOINCREMENT`, `channel_id INTEGER
+  REFERENCES channels(id) ON DELETE CASCADE`, `conversation_id INTEGER
+  REFERENCES conversations(id) ON DELETE CASCADE`, `author_id INTEGER NOT NULL
+  REFERENCES users(id)`, `body TEXT NOT NULL` (CHECK `length(trim(body)) > 0`),
+  `created_at TEXT NOT NULL`, `updated_at TEXT NOT NULL`, CHECK exactly one of
+  `channel_id`/`conversation_id` is non-null. Indexes on
+  `(channel_id, created_at)` and `(conversation_id, created_at)`.
+- `read_markers`: `id INTEGER PRIMARY KEY AUTOINCREMENT`, `user_id INTEGER NOT
+  NULL REFERENCES users(id) ON DELETE CASCADE`, `channel_id INTEGER REFERENCES
+  channels(id) ON DELETE CASCADE`, `conversation_id INTEGER REFERENCES
+  conversations(id) ON DELETE CASCADE`, `last_read_message_id INTEGER`,
+  `last_read_at TEXT NOT NULL`, `updated_at TEXT NOT NULL`, CHECK exactly one
+  of `channel_id`/`conversation_id` is non-null, unique `(user_id, channel_id)`
+  and unique `(user_id, conversation_id)`.
+- Cascade behavior: deleting a channel/conversation cascades its
+  messages/participants/read markers (tests open SQLite with
+  `PRAGMA foreign_keys = ON`).
+- **Deterministic seed** (fresh reset and Phase 4 upgrade alike; timestamps
+  exact, no random IDs):
+  - `news_posts` id `1`: title `"Welcome to the Kestrel Pavilion team hub"`,
+    body `"Share updates, announcements and team news here. Say hello in the
+    Team channel."`, `author_id = 1` (seeded manager Maya), `created_at =
+    updated_at = "2026-12-24T00:00:00.000Z"`.
+  - `channels` id `1`: name `"Team"`, `created_by = 1`, `created_at =
+    updated_at = "2026-12-24T00:00:00.000Z"`.
+  - Channel messages (channel id `1`):
+    - id `1`, `author_id = 1`, body `"Welcome to the Team channel — share
+      shift notes and updates here."`, created/updated
+      `"2026-12-24T00:00:01.000Z"`;
+    - id `2`, `author_id = 2` (Owen), body `"Thanks Maya — ready for the
+      weekend roster."`, created/updated `"2026-12-24T00:00:02.000Z"`.
+  - Seeded DM conversation (conversation id `1`, `type = 'direct'`,
+    `user_low_id = 1`, `user_high_id = 2`, created/updated
+    `"2026-12-24T00:00:00.000Z"`) with participants `(1, 1)` and `(1, 2)`
+    and DM messages:
+    - id `3`, `author_id = 2`, body `"Hi Maya, can you confirm my Friday
+      shift?"`, created/updated `"2026-12-24T00:00:03.000Z"`;
+    - id `4`, `author_id = 1`, body `"Confirmed — see you Friday at 9:00 am."`,
+      created/updated `"2026-12-24T00:00:04.000Z"`.
+  - `read_markers` is empty after seed (unread counts derive deterministically
+    from seeded messages).
+
+### Pure helpers
+
+**`src/lib/team.ts`** (no DB/React imports) exports:
+
+- Constants `NEWS_TITLE_MAX_LENGTH = 120`, `NEWS_BODY_MAX_LENGTH = 5000`,
+  `CHANNEL_NAME_MAX_LENGTH = 80`, `MESSAGE_BODY_MAX_LENGTH = 2000`,
+  `CONVERSATION_FILTERS = ["all", "unread", "direct", "channels"]`.
+- `canonicalDmPair(userA: number, userB: number): { lowUserId: number;
+  highUserId: number }` — validates both are positive safe integers and
+  distinct (throws `Error` otherwise); returns min/max in `lowUserId`/
+  `highUserId`.
+- `countUnreadMessages(messages: Array<{ id: number; authorId: number }>,
+  options: { userId: number; lastReadMessageId?: number | null }): number` —
+  counts messages with `authorId !== userId` and `id > (lastReadMessageId ??
+  0)`; own messages never unread.
+- `filterConversations<T extends { kind: "channel" | "direct"; unreadCount:
+  number }>(conversations: T[], filter: "all" | "unread" | "direct" |
+  "channels"): T[]` — returns a new array, never mutates input; `all` returns
+  all, `unread` keeps `unreadCount > 0`, `direct` keeps `kind === "direct"`,
+  `channels` keeps `kind === "channel"`; unknown filter throws `Error`.
+- `sortConversations<T extends { lastMessageAt: string; id: number }>(items:
+  T[]): T[]` — new array sorted `lastMessageAt DESC, id DESC`.
+- `sortNewsPosts<T extends { createdAt: string; id: number }>(posts: T[]): T[]`
+  — new array sorted `createdAt DESC, id DESC` (newest-first).
+- `sortMessages<T extends { createdAt: string; id: number }>(messages: T[]):
+  T[]` — new array sorted `createdAt ASC, id ASC` (oldest-first).
+- `normalizeNewsPostInput(input: { title: unknown; body: unknown }): { title:
+  string; body: string }` — trims, requires non-empty strings within max
+  lengths, throws `Error` otherwise.
+- `normalizeChannelName(value: unknown): string` — trims, non-empty, max 80,
+  throws `Error` otherwise.
+- `normalizeMessageBody(value: unknown): string` — trims, non-empty, max 2000,
+  throws `Error` otherwise.
+
+**`src/lib/dashboard.ts`** (pure; no DB/React imports; may import pure
+`./rostering`) exports:
+
+- `getDashboardDateBounds(today: string, weekStart?: string): { today,
+  weekStart, weekEnd }` — returns `today` plus inclusive Mon–Sun (or configured
+  week-start weekday) week bounds using local calendar dates; e.g.
+  `("2026-12-25")` → `{ today: "2026-12-25", weekStart: "2026-12-21", weekEnd:
+  "2026-12-27" }`; optional `"sunday"` → `2026-12-20`..`2026-12-26`.
+- `calculateManagerShiftMetrics({ shifts, today, nowTime, weekStart })` where
+  `shifts` is `Array<{ id?: number; employeeId: number | null; status:
+  "draft" | "published"; workDate: string; startTime: string; endTime:
+  string; breakMinutes: number; hourlyRateCents: number | null }>` and
+  `nowTime` is local `HH:MM` (default may be current local time). Returns
+  `{ onShiftToday, scheduledToday, openShifts, week: { scheduledMinutes,
+  labourCostCents, publishedShiftCount } }`; never mutates input:
+  - `scheduledToday` = count of published, assigned (`employeeId !== null`)
+    shifts with `workDate === today`.
+  - `onShiftToday` = count of those same today shifts whose local time window
+    contains `nowTime`: for `endTime > startTime`, `start <= now < end`; for
+    overnight (`endTime < startTime`) on its work date, `now >= start`
+    (end-exclusive normal window; `nowTime === endTime` is not on shift).
+  - `openShifts` = published shifts with `employeeId === null` and `workDate
+    >= today`.
+  - `week` covers `weekStart .. weekStart + 6` inclusive; includes only
+    published, assigned shifts: `publishedShiftCount` = count;
+    `scheduledMinutes` = sum of payable minutes (`shiftSpanMinutes(start,
+    end) - breakMinutes`, clamped non-negative, overnight spans wrap past
+    midnight); `labourCostCents` = sum over shifts of half-up
+    `payableMinutes × (hourlyRateCents ?? 0) / 60` using
+    `floor((2 * numerator + denominator) / (2 * denominator))` per shift.
+- `calculateEmployeeWeekSummary({ employeeId, weekStart, shifts, entries })`
+  where `entries` are `{ id?: number; employeeId: number; workDate: string;
+  payableMinutes: number; status: "pending" | "approved" | "rejected" }`;
+  returns `{ scheduledMinutes, workedMinutes }` — scheduled = payable minutes
+  of the employee's published assigned shifts in the week; worked = sum of
+  `payableMinutes` of the employee's `pending`/`approved` entries in the week
+  (`rejected`/out-of-week/other-employee excluded).
+
+**`src/lib/offline.ts`** (pure, no DB/React imports) exports:
+
+- `SHELL_CACHE_NAME = "harbourline-shell-v2"`, `USER_CACHE_PREFIX =
+  "harbourline-user-"`, `USER_CACHE_VERSION = "v2"`,
+  `CACHEABLE_API_PATHS = ["/api/schedule", "/api/calendar", "/api/timesheets"]`,
+  `ONLINE_ONLY_MESSAGE` matching `/offline/i` and `/online/i` (pinned:
+  `"You are offline. This action requires an online connection."`).
+- `userCacheName(userId: number): string` → `"harbourline-user-<id>-v2"`;
+  validates positive integer, throws `Error` otherwise.
+- `isUserCacheName(name: string): boolean` — true only for
+  `harbourline-user-<digits>-v2` (case-sensitive).
+- `isCacheableApiRequest(method: string, pathname: string): boolean` — true
+  only when `method.toUpperCase() === "GET"` and `pathname` is exactly one of
+  `CACHEABLE_API_PATHS`; all other API paths/mutations false.
+
+### HTTP/API contract
+
+All endpoints require the Phase 1 session cookie (`harbourline_session`);
+unauthenticated calls return `401` JSON. Inactive users cannot authenticate
+(session invalid `401`). Manager-only mutations return `403` to employees
+without changing data. All errors use `{ error: string }`; invalid payloads
+make no partial writes. Every message/news/channel/conversation endpoint rejects
+unknown body keys `400`, malformed JSON `400`, malformed numeric ids `400`.
+
+**News JSON**: `{ id, title, body, authorId, authorName, createdAt, updatedAt }`
+where `authorName` = profile preferredName if non-empty else `firstName
+lastName`.
+
+- `GET /api/news` (auth) → `200 { posts: NewsPost[] }` sorted
+  `createdAt DESC, id DESC` (newest-first); seeded welcome post visible.
+- `POST /api/news` (manager only) body `{ title, body }` — trimmed non-empty
+  title max 120, body max 5000 → `201 { post }` (author = session user,
+  `createdAt`/`updatedAt` UTC ISO).
+- `PATCH /api/news/[id]` (manager only) body non-empty subset of `{ title?,
+  body? }`; same validation; unknown id `404` → `200 { post }` with updated
+  fields persisted immediately.
+- `DELETE /api/news/[id]` (manager only) → `200 { deleted: true, id }`;
+  unknown id `404`; next `GET /api/news` omits it.
+
+**Conversation summary JSON** (returned by list and DM create):
+`{ id, kind: "channel" | "direct", name, otherUserId: number | null,
+otherUserName: string | null, lastMessage: { id, body, authorId, authorName,
+createdAt } | null, lastMessageAt, unreadCount }`.
+- `kind = "channel"` uses channel `id` as `id`, channel name as `name`,
+  `otherUserId = null`, `otherUserName = null`; all active users see every
+  company channel.
+- `kind = "direct"` uses conversation `id` as `id`, the other participant's
+  display name (`preferredName || "First Last"`) as `name`, that user's id as
+  `otherUserId`/name as `otherUserName`.
+- `lastMessage` is the newest message in the scope (or null if none);
+  `lastMessageAt` is `lastMessage.createdAt` or the channel/conversation
+  `createdAt`; `unreadCount` uses `countUnreadMessages` with the caller's
+  `read_markers.last_read_message_id` for that scope (own messages never
+  unread).
+
+- `GET /api/team/conversations` (auth) optional query `filter=all|unread|direct|channels`
+  (default `all`; invalid `400`) → `200 { conversations: ConversationSummary[]
+  }` containing all company channels plus only the caller's own DMs, filtered
+  and sorted `lastMessageAt DESC, id DESC` (`sortConversations` +
+  `filterConversations`).
+- `POST /api/team/channels` (manager only) body `{ name }` (trimmed non-empty
+  max 80; duplicate case-insensitive incl. `Team` → `409`; employee `403`) →
+  `201 { channel: { id, name, createdBy, createdAt, updatedAt } }`. New
+  channel immediately appears for all active users in conversation lists with
+  `lastMessage: null`, `unreadCount: 0`, `lastMessageAt: createdAt`.
+- `GET /api/team/channels/[id]/messages` (auth) → `200 { channel: { id, name
+  }, messages: Message[] }` ordered `createdAt ASC, id ASC`; unknown/malformed
+  channel id → `404`/`400`.
+- `POST /api/team/channels/[id]/messages` (auth) body `{ body }` trimmed
+  non-empty max 2000 → `201 { message }` (author = session user); unknown
+  channel `404`; invalid `400` no write.
+- `POST /api/team/channels/[id]/read` (auth) body `{}` → `200 { read: true,
+  channelId, lastReadMessageId, lastReadAt }`; upserts the caller's
+  `read_markers` row for that channel to the maximum message id currently in
+  the channel (null when empty) and server time; unknown channel `404`.
+- `POST /api/team/conversations` (auth) body `{ userId }` (target positive
+  integer): self, unknown user, or inactive user → `400`;
+  canonical pair `canonicalDmPair`; if an existing direct conversation for the
+  pair exists return `200 { conversation: ConversationSummary, created: false
+  }` reusing the same id with no new rows; otherwise create conversation +
+  both `conversation_participants` rows atomically and return `201 {
+  conversation, created: true }`.
+- `GET /api/team/conversations/[id]/messages` (auth, participant only) →
+  `200 { conversation: { id, kind: "direct", name, otherUserId,
+  otherUserName }, messages: Message[] }` ordered `createdAt ASC, id ASC`;
+  existing DM for non-participant → `403` or `404` with no message content
+  leaked; unknown conversation `404`; malformed id `400`.
+- `POST /api/team/conversations/[id]/messages` (auth, participant only) body
+  `{ body }` trimmed non-empty max 2000; inactive other participant rejected
+  `400`; → `201 { message }`; non-participant `403`/`404`; unknown `404`;
+  invalid `400` no write.
+- `POST /api/team/conversations/[id]/read` (auth, participant only) body `{}`
+  → `200 { read: true, conversationId, lastReadMessageId, lastReadAt }`;
+  non-participant `403`/`404`; unknown `404`.
+
+**Message JSON**: `{ id, channelId: number | null, conversationId: number |
+null, authorId, authorName, body, createdAt, updatedAt }`. Sending updates the
+conversation list last message/time and increments unread for other
+participants (not the author); opening/marking read resets caller unread to 0
+and persists across reloads. Messaging is not real-time (no websockets/push;
+refresh on navigation/action).
+
+**Dashboard API** — `GET /api/dashboard` (auth) → `200` role-scoped payload for
+the signed-in user (server derives `role/today/weekBounds` in business
+timezone, default `Australia/Sydney` Monday week start):
+- Manager: `{ role: "manager", today, weekStart, weekEnd, manager: {
+  onShiftToday, scheduledToday, openShifts, pendingApprovals: { leave, offers,
+  swaps, timesheets, total }, week: { scheduledMinutes, labourCostCents,
+  publishedShiftCount } } }` (no `employee` property).
+- Employee: `{ role: "employee", today, weekStart, weekEnd, employee: { week: {
+  scheduledMinutes, workedMinutes }, pendingActions: { timesheets, leave,
+  offers, swaps, notifications, total } } }` (no `manager` property).
+- Manager aggregation definitions: `onShiftToday`/`scheduledToday`/
+  `openShifts`/`week` exactly as `calculateManagerShiftMetrics` over the
+  `shifts` table with employee base rate from `employee_profiles.hourly_rate_cents`
+  (manager profile rate used when a manager is assigned; missing profile rate
+  contributes 0 cents); `pendingApprovals.leave` = `leave_requests` status
+  `pending`; `.offers` = `shift_offers` status `accepted`; `.swaps` =
+  `shift_swaps` status `accepted`; `.timesheets` = `timesheet_entries` status
+  `pending`; `.total` = sum of the four categories.
+- Employee aggregation definitions: `week.scheduledMinutes`/`workedMinutes`
+  as `calculateEmployeeWeekSummary` for only the signed-in employee;
+  `pendingActions.timesheets` = own `timesheet_entries` status `pending`;
+  `.leave` = own `leave_requests` status `pending`; `.offers` = `shift_offers`
+  where (`original_employee_id = user` OR `target_employee_id = user`) AND
+  status IN (`pending`, `accepted`); `.swaps` = `shift_swaps` where
+  (`requester_id = user` OR `target_employee_id = user`) AND status IN
+  (`pending`, `accepted`); `.notifications` = own `notifications` with
+  `read_at IS NULL`; `.total` = sum of the five categories. Values are live on
+  each request/navigation (no cached mutation responses) and update after
+  clock in/out, approvals, shift publish and leave/swap decisions.
+
+### UI, responsive and accessibility contract (AC-29..AC-32, AC-35)
+
+All authenticated pages retain the Phase 1–4 shell (`h1`, role nav,
+focus-visible, accessible dialogs/popovers, `role="alert"` errors, no
+horizontal overflow at 1280px/390px, mobile primary touch targets >= 40px).
+Existing `/home` testids `[data-testid="clock-card"]` (including
+`clock-now`), radios `Scheduled shift`/`Unscheduled shift`, `Clock in` button,
+`[data-testid="upcoming-shifts"]`/`[data-testid="upcoming-shift"]` must remain
+on both roles (Phase 2/3 regression).
+
+**`/team` (desktop 1280px + mobile 390px):** root `[data-testid="team-page"]`
+with `h1` including `Team`.
+- **News** `[data-testid="news-feed"]`: posts `[data-testid="news-post"]
+  [data-news-id]` rendered newest-first with `[data-testid="news-title"]`,
+  `[data-testid="news-body"]`, `[data-testid="news-author"]` (author name),
+  `[data-testid="news-timestamp"]` (`<time dateTime>` with readable text).
+  Empty state `[data-testid="news-empty"]` matching `/no news|no
+  announcements/i`. Manager only: button `[data-testid="news-new-button"]`
+  accessible name `New announcement`, and per-post buttons `Edit` / `Delete`;
+  employees must not see these controls. `New announcement` / `Edit` open a
+  `role="dialog"` `aria-modal="true"` accessible name `New announcement` /
+  `Edit announcement` with labelled `Title` input and `Body` textarea, buttons
+  `Save announcement` and `Cancel`, error element `[data-testid="news-error"]`
+  `role="alert"` inside the dialog (blank/too-long input keeps dialog open,
+  shows visible alert, writes nothing). Valid save closes dialog and updates
+  the feed immediately; reload persists. `Delete` deletes directly (no
+  confirmation dialog) and removes the post; API failure shows
+  `[data-testid="news-error"]` role="alert" without optimistic deletion.
+- **Messaging** `[data-testid="messaging"]`: filter chips in a group
+  (`aria-label` including `filter`) with buttons `[data-testid="filter-chip"]
+  [data-filter="all|unread|direct|channels"]` accessible names `All`,
+  `Unread`, `Direct`, `Channels` and `aria-pressed` reflecting selection;
+  clicking refetches/filters the list. Conversation list
+  `[data-testid="conversation-list"]` rows `[data-testid="conversation-item"]
+  [data-conversation-kind="channel|direct"][data-conversation-id]` (ordered as
+  API) showing `[data-testid="conversation-name"]`,
+  `[data-testid="conversation-preview"]` (last message body or
+  `No messages yet`), `[data-testid="conversation-time"]` (`<time dateTime>`)
+  and `[data-testid="conversation-unread"]` with visible numeric badge text
+  when `unreadCount > 0` (absent when 0); active row has `data-active="true"`.
+  Empty filtered list `[data-testid="conversation-empty"]` matching `/no
+  conversations/i`. Thread `[data-testid="thread"]` with
+  `[data-testid="thread-title"]` (conversation name), messages
+  `[data-testid="thread-messages"]` items `[data-testid="message"]
+  [data-message-id][data-author-id]` ordered oldest-first with
+  `[data-testid="message-author"]`, `[data-testid="message-avatar"]` (visible
+  non-empty initials), `[data-testid="message-timestamp"]` (`<time
+  dateTime>`), `[data-testid="message-body"]`. Composer: labelled textarea
+  `[data-testid="message-input"]` accessible name `Message`, button
+  `[data-testid="message-send"]` accessible name `Send` (desktop + mobile;
+  >= 40px on mobile). Sending empty/whitespace shows
+  `[data-testid="messaging-error"]` role="alert" with no write; valid send
+  clears input, appends to thread, updates list preview/time/order, persists
+  reload. Opening a thread calls the read endpoint and resets its unread badge
+  to 0 (persists reload). Button `New direct message` (all roles) opens
+  dialog accessible name `New direct message` with labelled select `Teammate`
+  (option values = active user ids, excluding self) and buttons `Start
+  conversation` / `Cancel`; valid selection creates/reuses DM, closes dialog,
+  opens/shows conversation; validation error `role="alert"` inside dialog.
+  Manager only button `New channel` opens dialog accessible name `New
+  channel` with labelled input `Channel name` and buttons `Create channel` /
+  `Cancel`; duplicate/blank name shows `role="alert"` inside dialog and writes
+  nothing; success adds/selects channel. Employees never see `New channel`.
+  Messaging errors use `[data-testid="messaging-error"]` `role="alert"`.
+  Desktop uses a two-pane list/thread layout; mobile 390px stacks without
+  horizontal overflow. Non-participant DMs never appear in another user's
+  list and direct URL/API access is denied without content.
+
+**`/home` (desktop 1280px + mobile 390px):**
+- Manager root `[data-testid="manager-dashboard"]` (no
+  `[data-testid="employee-dashboard"]`) with labelled stats: today's
+  `[data-testid="dashboard-onshift-count"]`,
+  `[data-testid="dashboard-scheduled-count"]`,
+  `[data-testid="dashboard-open-shifts-count"]`; pending approvals
+  `[data-testid="dashboard-pending-leave"]`,
+  `[data-testid="dashboard-pending-offers"]`,
+  `[data-testid="dashboard-pending-swaps"]`,
+  `[data-testid="dashboard-pending-timesheets"]`,
+  `[data-testid="dashboard-pending-total"]`; current-week
+  `[data-testid="dashboard-week-hours"][data-minutes="<int>"]` showing hours
+  text and `[data-testid="dashboard-labour-cost"][data-cents="<int>"]`
+  showing `$X.XX`; quick links `[data-testid="dashboard-quick-links"]`
+  containing links Schedule (`/schedule`), Timesheets (`/timesheets`),
+  Payroll (`/payroll`), Leave (`/leave`), Team (`/team`). Values match
+  `GET /api/dashboard` and update on next load/action.
+- Employee root `[data-testid="employee-dashboard"]` (no
+  `[data-testid="manager-dashboard"]`) retaining `[data-testid="clock-card"]`
+  and `[data-testid="upcoming-shifts"]`, plus
+  `[data-testid="dashboard-employee-week-scheduled"][data-minutes]`,
+  `[data-testid="dashboard-employee-week-worked"][data-minutes]`, pending
+  actions `[data-testid="dashboard-employee-pending-timesheets"]`,
+  `...-leave`, `...-offers`, `...-swaps`, `...-notifications`,
+  `...-pending-total` with visible numeric text; upcoming published shifts
+  only (drafts excluded) matching underlying data and updated after actions.
+- Role isolation: manager Home exposes only manager dashboard data; employee
+  Home exposes only own employee dashboard data and never other employees'
+  counts/timesheets/leave.
+
+**Accessibility and interaction (AC-35):** all new inputs have visible/
+associated labels or accessible names; filter chips use `aria-pressed`;
+dialogs/popovers (`New announcement`, `Edit announcement`, `New channel`,
+`New direct message`) move focus inside, trap Tab, close on Escape and backdrop
+click, and restore focus to the trigger; controls are keyboard reachable with
+visible `:focus-visible` outline (not removed); status/unread/error states
+carry text (not colour only); `prefers-reduced-motion: reduce` reduces
+transition/animation durations (<= 0.01ms) on interactive elements; mobile
+primary controls/chips/new/send/dialog buttons are at least 40px tall/wide;
+no horizontal overflow at 1280px or 390px on `/team` and `/home`; existing
+Phase 1–4 pages keep their accessible names and behaviours.
+
+### Offline PWA contract (AC-32)
+
+- **Service worker + caches:** `public/sw.js` is served at scope `/`, bumps
+  the shell cache to `harbourline-shell-v2`, precaches the existing shell
+  assets (offline fallback, manifest, icons) and on `activate` deletes stale
+  `harbourline-*` caches (including old `harbourline-shell-v1`) while claiming
+  clients. Authenticated data caches are named per user
+  `harbourline-user-<userId>-v2` via `userCacheName`. Registration behavior
+  stays Phase 1-compatible: production keeps registering `/sw.js` at scope `/`
+  (`ServiceWorkerRegister` / `navigator.serviceWorker.ready` without console
+  errors), while local dev remains dev-safe and must not break `npm run dev`
+  or tests.
+- **Current-user hook:** authenticated pages sync the signed-in user id to the
+  service worker (postMessage `{ type: "harbourline:set-user", userId }` or
+  equivalent persisted mechanism) so cacheable responses are stored under that
+  user's cache; when the user changes, stale `harbourline-user-*` caches for
+  other users are deleted. On logout (`AppShell.handleLogout`), client code
+  deletes all `harbourline-user-*` caches (Cache API) and clears the SW's
+  current user, then calls `/api/auth/logout` and navigates to `/login`; the
+  shell cache remains.
+- **Network-first caching:** only authenticated `GET` requests whose pathname
+  is exactly `/api/schedule`, `/api/calendar` or `/api/timesheets` are cached
+  (`isCacheableApiRequest`). Strategy is network-first: successful online
+  responses (`response.ok`) refresh the cache entry keyed by request URL
+  (path+query); on offline/network failure the SW returns the cached response
+  if present, else `503` JSON `{ "error": "Offline and no cached data
+  available" }`. Mutation methods (`POST/PUT/PATCH/DELETE`), `/api/auth/*`,
+  login and all other API paths are never cached or queued. Navigations remain
+  network-first with cached/offline fallback (`/offline` as today).
+- **Offline indicator/banner:** authenticated app shell renders
+  `[data-testid="offline-banner"]` with `role="status"` visible only when
+  offline (`navigator.onLine === false`, reacting to `online`/`offline`
+  events), containing visible text matching `/offline/i` and
+  `/read-only|online-only|connection/i`; hidden when online. Cached
+  schedule/timesheet views remain visible read-only while offline (schedule
+  shift blocks / timesheet entries already loaded/cached; offline SW fetches
+  of cached endpoints return cached JSON).
+- **Online-only writes:** every write surface (clock in/out, breaks, notes;
+  employee/manager timesheet edits, resubmit, approve, reject, bulk approve,
+  reopen, manual entries; payroll settings, holidays, pay runs, adjustments,
+  finalise, deletes; news create/edit/delete; channel/DM creation and
+  message send) blocks when offline with a visible error matching
+  `/online|offline|network/i` in its existing error element with
+  `role="alert"` (`clock-error`, `timesheet-error`,
+  `payroll-settings-error`, `payroll-holiday-error`, `pay-run-error`,
+  `news-error`, `messaging-error`) OR an equivalent visible `role="alert"`
+  message; it makes no optimistic local mutation and no queued write. No
+  offline mutation queue/sync exists (no localStorage/IndexedDB queue, no
+  replay after reconnect/reload); DB rows remain unchanged.
+- **Tests simulate offline** in the production build via Playwright
+  `context.setOffline(true/false)` after `navigator.serviceWorker.ready` and
+  controller activation; cache state is inspected via `caches.keys()` and
+  `cache.keys()` in `page.evaluate`, and DB state via existing e2e DB helpers.
+  Online refresh of a cacheable endpoint after reconnect updates the cached
+  response; logout clears `harbourline-user-*` caches and a subsequent user
+  never receives another user's cached data (cache miss/503/offline error, no
+  prior user's content).
+
+### Manual validation (Phase 5 acceptance)
+
+Inherently subjective/manual checks recorded here instead of brittle
+automated assertions:
+
+- Visual taste review of `/team` (news feed + two-pane messaging desktop,
+  stacked mobile Team tab) and `/home` manager/employee dashboards against
+  `deputy_extract_taste/` desktop + mobile screens: typography, spacing,
+  colour tokens, cards, unread badge/avatar styling, quick-link layout,
+  clock card, no pure-black text/heavy shadows/pill primary CTAs.
+- Install/load the production PWA in Chromium/handset browser: online load
+  schedule + timesheets, go offline, verify cached read-only views +
+  indicator, attempt writes and confirm visible online-only messages, reconnect
+  and verify online refresh updates cache, log out/in and confirm no prior
+  user's cached schedule/timesheets appear; confirm no queued writes replay.
+- Full fresh `db:reset` manager + employee walkthrough: news CRUD read-only
+  employee view; seeded Team channel/DM unread/filter chips/read reset;
+  create DM and manager channel; non-participant denial; dashboard counts/cost
+  match underlying schedule/leave/timesheet data and update after actions;
+  desktop 1280px + 390px no horizontal overflow / touch sizing.
+- Keyboard-only accessibility pass through login, schedule, clock, timesheets,
+  payroll, messaging/news dialogs: labels, focus-visible outlines, focus
+  trap/Escape/backdrop/restore, reduced-motion, non-colour status cues.
+
+## Phase 4 tasks (completed — verified PASS at d72d051)
+
+Phase 4 builds on verified Phase 3 (`timesheet_entries` approved/pending/
+rejected states with nullable `pay_run_id` lock hook, `/payroll` placeholder
+route, desktop/mobile shell, notification store, Phase 1 staff pay rates and
+RBAC, `src/lib/rostering.ts` timezone helpers and business settings). All
+Phase 4 work stays local on `factory/phase-4-payroll`. Money is stored,
+computed and returned as integer AUD cents and durations as integer minutes;
+no floating-point money is persisted. Payroll calculations are deterministic
+pure functions in `src/lib/payroll.ts` (no DB/React imports) using the
+business timezone from settings (`Australia/Sydney` default). PAYG and
+superannuation are explicitly **estimates only** — label them in the UI and
+exclude STP/ATO lodgement and bank payments. Keep Phase 1–3 tests, acceptance
+contracts and timesheet approval/reopen semantics intact.
+
+### P4-T1 Migration 004, payroll schema/seed and pure calculation engine
+
+- **Scope:** add additive migration `004_phase4_payroll` (keep Phase 3 schema/
+  tests intact):
+  - `payroll_settings`: single-row config with integer units — super rate
+    (basis points; default 12%), daily overtime threshold minutes (default
+    480), overtime multiplier (basis points; default 1.5×), weekday/Saturday/
+    Sunday/public-holiday penalty multipliers (defaults 1.0/1.25/1.5/2.5×),
+    timestamps. Seed deterministic defaults; validation bounds in contract.
+  - `public_holidays`: id, date (`YYYY-MM-DD`, unique), name non-empty,
+    created_at/updated_at; seed deterministic Australian (NSW) public holidays;
+    no random seed IDs.
+  - `tax_brackets`: seeded 2025–26 resident brackets (nil to $18,200; 16% over
+    $18,200; $4,288 + 30% over $45,000; $31,288 + 37% over $135,000; $51,638 +
+    45% over $190,000) plus 2% Medicare levy, stored as integer cents
+    thresholds/rate basis points; surfaced read-only in payroll settings/PAYG
+    UI and used by the estimator.
+  - `pay_runs`: id, date range start/end, status `draft|finalised`, nullable
+    unique sequential `run_number` (assigned on finalise), created_by/at,
+    updated_at, finalised_by/at, frozen settings/totals snapshot columns,
+    period-day count; draft rows never linked to timesheets until finalise.
+  - `pay_run_adjustments`: id, pay_run_id (FK), employee_id (FK users), type
+    `allowance|deduction`, label non-empty, amount_cents positive integer,
+    created_by/at, updated_at.
+  - `payslips`: id, pay_run_id, employee_id, pay_period_start/end, run_number,
+    ordinary/overtime minutes, hourly rate cents, ordinary/overtime/allowance
+    earnings, deductions, gross/taxable gross, super, PAYG estimate, net (all
+    integer cents), created_at; unique `(pay_run_id, employee_id)`.
+  - `payslip_lines`: id, payslip_id, ordered line/date/day-type/minutes/rate/
+    multiplier/amount_cents/description snapshot rows (ordinary, overtime,
+    penalty/day split lines, super/PAYG/deduction reference lines as pinned in
+    contract).
+  - Link `timesheet_entries.pay_run_id` (already added in 003) to `pay_runs`
+    for finalise locking; indexes for pay_run, employee, date range and
+    finalised inclusion.
+- **Pure calculation module (`src/lib/payroll.ts`):** implement AC-24/25/26
+  rules exactly:
+  - allocate each approved entry's payable time (duration − unpaid break)
+    sequentially from its local start across local midnights into per-day
+    segments in `Australia/Sydney`, DST-aware; day type priority public
+    holiday > Saturday > Sunday > weekday; daily ordinary minutes =
+    min(day minutes, threshold) and overtime = remainder (aggregation per
+    employee/local day as pinned in the Phase 4 acceptance contract; never
+    split break/segment minutes inconsistently);
+  - ordinary pay = rounded(ordinaryMinutes / 60 × hourlyRate × dayMultiplier),
+    overtime pay = rounded(overtimeMinutes / 60 × hourlyRate ×
+    overtimeMultiplier × dayMultiplier) in cents; deterministic cent rounding
+    documented/tested with no float leakage into persisted values;
+  - allowances add to gross/taxable gross; deductions subtract post-tax from
+    net only; superannuation = rounded(super rate × ordinary-time earnings
+    excluding overtime and allowances); PAYG estimate = annualise taxable
+    gross by periodDays (taxableGross × 365 / periodDays), apply seeded
+    brackets + 2% Medicare levy, de-annualise by periodDays / 365, round to
+    cents; net = taxableGross − PAYG estimate − deductions; totals across
+    employees;
+  - golden-vector unit tests for weekday, Saturday, Sunday, public holiday,
+    weekday overtime, weekend overtime, overnight split, multiple entries per
+    day/employee, allowances/deductions, super base exclusion, PAYG
+    annualise/de-annualise, cent rounding and DST-boundary periods.
+- **Acceptance criteria:** AC-24, AC-25, AC-26 (groundwork), AC-33.
+- **Automated validation:** `npm test` (new golden vectors for AC-25/AC-26,
+  settings/tax/holiday seed checks, migration idempotence, existing Phase 1–3
+  tests); `npm run db:reset`; `npm run gate`.
+- **Manual validation:** `npm run db:reset` clean on existing Phase 3 DB and
+  fresh DB; no DB files tracked.
+- **Dependencies or blockers:** verified Phase 3 HEAD (`60eaaf0`).
+- **Rollback:** revert P4-T1 commits; migrations additive and `db:reset`
+  restores baseline.
+
+### P4-T2 Payroll settings, tax/PAYG display and public holiday management APIs + UI
+
+- **Scope:** manager-owned payroll configuration APIs with Phase 1–3 auth/
+  validation/error conventions (exact paths pinned in the Phase 4 acceptance
+  contract):
+  - read/update payroll settings: superannuation rate, daily overtime
+    threshold hours, overtime multiplier and weekday/Saturday/Sunday/public
+    holiday penalty multipliers, integer/range validation, all-or-nothing
+    `400` JSON errors, manager-only mutations (`403` employees), authenticated
+    reads, no floats; invalid payloads make no partial writes; audit/update
+    timestamps;
+  - public holidays CRUD: list (auth), manager create/edit/delete; date
+    `YYYY-MM-DD` and name non-empty validation; duplicate date `409`;
+    unknown `404`; employee mutations `403`; deleting/editing only affects
+    future draft recalculation and never mutates finalised payslip snapshots;
+  - display seeded PAYG estimator brackets, Medicare levy and a clear
+    "estimate only — not statutory payroll/STP" disclaimer.
+- **UI:** manager `/payroll` configuration area (tabs/sections per contract)
+  with labelled settings inputs, Save action, validation/error `role="alert"`,
+  public holiday list with Add/Edit/Remove dialogs/rows, seeded NSW holidays
+  shown, PAYG rules/estimate-only disclaimer visible; responsive desktop
+  1280px and mobile 390px with no horizontal overflow, accessible labels/
+  focus/Escape/backdrop.
+- **Acceptance criteria:** AC-24, AC-33, AC-35.
+- **Automated validation:** `npm test` (validation, uniqueness, RBAC, no
+  partial writes, finalised snapshot isolation); `npm run test:e2e` (manager
+  edits settings/holidays, reload persists, employee forbidden, mobile/
+  desktop no overflow); `npm run gate`.
+- **Manual validation:** settings/holidays visual review desktop + 390px;
+  confirm finalised payslip arithmetic unaffected by later settings/holiday
+  edits.
+- **Dependencies or blockers:** P4-T1.
+- **Rollback:** revert P4-T2 commits; `/payroll` configuration reverts to
+  placeholder while seeded settings/holidays remain inert.
+
+### P4-T3 Pay-run draft builder, preview, adjustments and manager history UI/APIs
+
+- **Scope:** manager-only pay-run APIs (employee callers `403`; unauthenticated
+  `401`):
+  - list pay runs (draft/finalised) and get pay-run detail with frozen/live
+    preview; create draft for a date range (default/selected Mon–Sun local
+    week), rejecting invalid/reversed/over-24h-style ranges `400`;
+  - draft preview includes all **approved** timesheet entries whose local
+    `work_date` falls in the range and whose `pay_run_id` is NULL (not already
+    included in a finalised run), grouped per employee with per-day/penalty
+    ordinary/overtime line breakdown, hourly rate, adjustments, super, PAYG
+    estimate, gross, deductions, net and run totals; draft preview never
+    mutates timesheets or locks entries;
+  - add/edit/delete per-employee adjustment lines (allowance/deduction, label
+    and positive integer amount cents, employee must have included approved
+    entries or valid employee per contract; validation `400`, unknown `404`);
+    recalculate preview after adjustments/settings/holiday changes;
+  - delete draft only (cascades its adjustments; never touches timesheets);
+    finalised runs reject edits/deletes/recalculation with `409` JSON and no
+    state change; draft creation/history must not duplicate finalised runs
+    and must exclude already-included timesheets when re-running a period.
+  - all multi-row writes transactional; deterministic totals ordering.
+- **UI:** manager `/payroll` pay-run builder/history: date range inputs,
+  Create draft, grouped per-employee preview cards/tables with ordinary/
+  overtime/penalty lines, hours, rate, adjustments add/remove, recalculate,
+  delete draft, draft/finalised status and run number in history, empty/
+  error states; variance/estimate labels clear; responsive 1280px/390px no
+  overflow; accessible dialogs/labels/focus/alert.
+- **Acceptance criteria:** AC-25, AC-26, AC-27, AC-33, AC-35.
+- **Automated validation:** `npm test` (preview inclusion/exclusion,
+  adjustments math/validation, draft-only delete, recalc, RBAC, duplicates);
+  `npm run test:e2e` (create draft, preview spot-check ordinary/overtime/
+  penalty/super/PAYG/net, add allowance/deduction and recalc, delete draft,
+  employee denied, mobile/desktop no overflow); `npm run gate`.
+- **Manual validation:** compare a seeded-week preview against manual SPEC
+  formula arithmetic; desktop + 390px builder/history visual review.
+- **Dependencies or blockers:** P4-T1, P4-T2.
+- **Rollback:** revert P4-T3 commits; drafts/adjustments become inert and
+  `/payroll` reverts to completed config/history placeholder.
+
+### P4-T4 Finalise/immutability, timesheet locking, payslips, CSV export and notifications
+
+- **Scope:** finalisation and employee-facing outputs (manager mutation/
+  export only; own payslip only for employees):
+  - `finalise` pay run atomically inside a transaction: validate draft,
+    recompute/snapshot from current approved unlinked entries + settings +
+    public holidays + adjustments, assign next sequential unique run number,
+    freeze payslips/payslip lines/totals/settings snapshot, set
+    `timesheet_entries.pay_run_id` for included entries, mark finalised,
+    store finalised_by/at; idempotent against double submission/races (only
+    one finalise succeeds; second `409` and never duplicates run number/
+    payslips/links); any validation/conflict rolls back all-or-nothing;
+  - finalised immutability: reject edit/delete/adjust/recalculate/finalise
+    again `409`; re-running the same/overlapping period excludes already
+    included timesheets and does not duplicate payslips; settings/holiday
+    changes never alter frozen snapshots; duplicate-period protection per
+    contract;
+  - timesheet lock integration: approved entry linked to a finalised pay run
+    cannot be reopened/edited/deleted (manager reopen returns `409` JSON; no
+    state change); existing Phase 3 non-finalised reopen semantics remain;
+  - payslip APIs: list/detail for own employee only, manager all; payslip
+    view exposes pay period, hours, hourly rate, line/penalty breakdown,
+    allowances, deductions, gross, super, PAYG estimate (labelled estimate),
+    net; cross-user access `403`/`404` with no data leak; unauthenticated
+    `401`; manager payslip detail for any employee; employee never sees
+    another employee's data;
+  - manager CSV export of a finalised pay run with stable columns: employee,
+    email, period start, period end, ordinary hours, overtime hours, ordinary
+    pay, overtime pay, allowances, deductions, gross, super, payg, net; exact
+    2-decimal AUD values from frozen cents, proper CSV escaping, auth/role
+    enforced (`403` employees for run export; unknown `404`); export headers
+    and deterministic row order;
+  - issuance notification per included employee on finalise (type pinned in
+    contract e.g. `payslip_issued`, own-only, related pay run/payslip), visible
+    in notification bell/list;
+  - payslip UI for employees and managers, printing-friendly/responsive
+    390px/1280px no overflow; payslip list/detail reachable from `/payroll`
+    and/or account for employee per contract.
+- **Acceptance criteria:** AC-26, AC-27, AC-28, AC-18 (notification),
+  AC-33, AC-35.
+- **Automated validation:** `npm test` (atomic finalise/double-submit,
+  sequential run number, snapshot immutability, lock/ reopen `409`,
+  re-run exclusion, payslip own-only RBAC, CSV value/cents formatting,
+  notifications); `npm run test:e2e` (draft → finalise, locked timesheet
+  reopen denied, immutability after settings edits, duplicate-period
+  protection, manager/employee payslip access, CSV download contents,
+  notifications, mobile/desktop no overflow); `npm run gate`.
+- **Manual validation:** review a finalised payslip against manual SPEC
+  arithmetic; open exported CSV and verify headers/2-decimal values; check
+  payslip layout handset/desktop; confirm employee sees only own payslips.
+- **Dependencies or blockers:** P4-T1–P4-T3.
+- **Rollback:** revert P4-T4 commits; existing drafts remain, but no
+  finalised outputs or links are created.
+
+### P4-T5 Phase 4 authorization, offline-write, regression, docs and gate hardening
+
+- **Scope:** consolidate/extend unit + E2E coverage for AC-24..AC-28 (desktop
+  + 390px); explicit auth/RBAC/own-resource tests on every new payroll route/
+  page/export; verify offline payroll/pay-run write attempts fail cleanly and
+  no offline mutation queue/cache is introduced (Phase 5 adds offline read
+  caching); verify all Phase 1–3 tests/contracts unchanged and green; update
+  `README.md` (payroll settings/holidays, draft pay run, adjustments,
+  finalise/lock, payslips, CSV, estimate-only disclaimer, demo accounts) and
+  `AGENTS.md` if commands change; `git diff --check`; no secrets/generated
+  DBs/`.pipeline`/taste files tracked.
+- **Acceptance criteria:** AC-24, AC-25, AC-26, AC-27, AC-28 + regression
+  AC-1..AC-23, AC-33, AC-34, AC-35.
+- **Automated validation:** `npm run db:reset`; `npm run gate`; `npm run
+  test:e2e`; `git diff --check`; `git status --short`.
+- **Manual validation:** end-to-end manager + employee walkthrough from fresh
+  `db:reset`: approve a timesheet week, configure payroll/holidays, create
+  draft, add allowance/deduction, recalc, finalise, verify immutable/locked
+  timesheet, view payslip, download CSV, employee views only own payslip and
+  notification; desktop + 390px visual/taste check; no horizontal overflow.
+- **Dependencies or blockers:** P4-T1–P4-T4.
+- **Rollback:** revert specific task commits; final Phase 4 rollback is
+  reverting all `factory/phase-4-payroll` commits locally.
+
+## Phase 4 acceptance contract (adopted at /acceptance, 2026-12-25)
+
+These are the exact test-harness interfaces the Phase 4 red acceptance tests in
+`tests/acceptance/` and `e2e/` address. They are derived from `SPEC.md`
+AC-24..AC-28 (plus AC-3/AC-18/AC-33/AC-35 and Phase 1–3 regression) and
+P4-T1..P4-T5; the Implementer must wire the app to them without changing product
+scope. All dates are local `Australia/Sydney` calendar dates `YYYY-MM-DD`; API
+timestamps are UTC ISO-8601 strings (`...Z`). Money is stored, computed and
+returned as integer AUD cents; durations/thresholds are integer minutes; rates
+and multipliers are stored as integer basis points (`10000` bps = `1.0`). All
+API errors use the Phase 1 consistent `{ "error": string }` JSON shape with
+`400/401/403/404/409` and never leak stacks/hashes/tokens/passwords. Unknown
+fields in mutation bodies are rejected `400` (consistent with
+`rejectUnknownKeys`); malformed JSON `400`; malformed path ids `400`; unknown
+numeric path ids `404`. PAYG and superannuation are **estimates only** and the
+UI/API must label them as such.
+
+### Schema (migration `004_phase4_payroll`)
+
+`npm run db:reset` on an empty or existing Phase 1/2/3 DB must apply
+`004_phase4_payroll` (row in `migrations`) additively without breaking the
+Phase 1–3 tables/seed/tests, and repeated `db:reset` must stay deterministic.
+New tables/columns (snake_case; extra columns/indexes allowed; required columns
+and seeded values below are pinned):
+
+- `payroll_settings`: single-row config (`id INTEGER PRIMARY KEY CHECK (id = 1)`)
+  columns `id, super_rate_bps, overtime_threshold_minutes, overtime_multiplier_bps,
+  weekday_multiplier_bps, saturday_multiplier_bps, sunday_multiplier_bps,
+  public_holiday_multiplier_bps, medicare_levy_bps, updated_at`. Seeded row
+  (`id = 1`): `super_rate_bps = 1200`, `overtime_threshold_minutes = 480`,
+  `overtime_multiplier_bps = 15000`, `weekday_multiplier_bps = 10000`,
+  `saturday_multiplier_bps = 12500`, `sunday_multiplier_bps = 15000`,
+  `public_holiday_multiplier_bps = 25000`, `medicare_levy_bps = 200`.
+- `public_holidays`: `id, date` (`YYYY-MM-DD`, UNIQUE), `name` (non-empty),
+  `created_at, updated_at`. Seed deterministic Australian (NSW) public holidays
+  for 2026 at minimum, with no random IDs: `2026-01-01` New Year's Day,
+  `2026-01-26` Australia Day, `2026-04-03` Good Friday, `2026-04-04` Easter
+  Saturday, `2026-04-05` Easter Sunday, `2026-04-06` Easter Monday, `2026-04-25`
+  Anzac Day, `2026-06-08` King's Birthday, `2026-10-05` Labour Day,
+  `2026-12-25` Christmas Day, `2026-12-26` Boxing Day. Additional years/rows are
+  allowed.
+- `tax_brackets`: `id, tax_year, lower_bound_cents, upper_bound_cents` (nullable
+  for top bracket), `base_tax_cents, rate_bps, created_at, updated_at`. Seed
+  deterministic `tax_year = '2025-26'` resident brackets (5 rows):
+  `(0, 1820000, 0, 0)`, `(1820000, 4500000, 0, 1600)`,
+  `(4500000, 13500000, 428800, 3000)`, `(13500000, 19000000, 3128800, 3700)`,
+  `(19000000, NULL, 5163800, 4500)`. Medicare levy is `2%` /
+  `medicare_levy_bps = 200` seeded on `payroll_settings`.
+- `pay_runs`: `id, period_start, period_end, status` (`draft|finalised`,
+  default `'draft'`), nullable UNIQUE `run_number`, `period_days`,
+  `created_by, created_at, updated_at, finalised_by` (nullable), `finalised_at`
+  (nullable), `settings_snapshot` (nullable TEXT JSON), `totals_snapshot`
+  (nullable TEXT JSON). Draft rows have `run_number/finalised_by/finalised_at/
+  *_snapshot = NULL`.
+- `pay_run_adjustments`: `id, pay_run_id` (FK `pay_runs` ON DELETE CASCADE),
+  `employee_id` (FK `users`), `type` (`allowance|deduction`), `label` (non-empty),
+  `amount_cents` (positive integer CHECK > 0), `created_by, created_at,
+  updated_at`.
+- `payslips`: `id, pay_run_id, employee_id, pay_period_start, pay_period_end,
+  run_number, ordinary_minutes, overtime_minutes, hourly_rate_cents,
+  ordinary_pay_cents, overtime_pay_cents, allowances_cents, deductions_cents,
+  gross_cents, taxable_gross_cents, super_cents, payg_cents, net_cents,
+  created_at`; UNIQUE `(pay_run_id, employee_id)`.
+- `payslip_lines`: `id, payslip_id` (FK `payslips` ON DELETE CASCADE),
+  `line_order, line_type` (`ordinary|overtime|allowance|deduction|super|payg`),
+  nullable `work_date, day_type, minutes, hourly_rate_cents,
+  day_multiplier_bps, overtime_multiplier_bps`, `amount_cents` (integer),
+  `description` (non-empty). Frozen snapshot rows for each payslip.
+- `timesheet_entries.pay_run_id` (already added in `003_phase3_timesheets`)
+  remains nullable and is the lock link to `pay_runs`; do **not** add an
+  enforcing FK/table rebuild that breaks existing Phase 2 minimal inserts or
+  Phase 3 acceptance fixtures that directly seed arbitrary `pay_run_id` values.
+  Indexes for `timesheet_entries(pay_run_id)`, `pay_runs(status, period_start,
+  period_end)` and `payslips(employee_id)` are expected.
+- `db:reset` on an existing Phase 3 DB and on a fresh DB must succeed; no DB
+  files are tracked.
+
+### Pure calculation module (`src/lib/payroll.ts`, P4-T1)
+
+`src/lib/payroll.ts` must exist and export these pure functions/values (no DB/
+React imports; may import pure helpers from `./rostering`), exercised by
+`tests/acceptance/ac-24-to-28-domain.test.mjs`:
+
+- **Constants** —
+  `DEFAULT_PAYROLL_SETTINGS` = `{ superRateBps: 1200, overtimeThresholdMinutes:
+  480, overtimeMultiplierBps: 15000, weekdayMultiplierBps: 10000,
+  saturdayMultiplierBps: 12500, sundayMultiplierBps: 15000,
+  publicHolidayMultiplierBps: 25000, medicareLevyBps: 200 }`.
+  `DEFAULT_TAX_BRACKETS` = five entries with `{ taxYear: "2025-26",
+  lowerBoundCents, upperBoundCents, baseTaxCents, rateBps }` matching the seeded
+  rows `(0,1820000,0,0)`, `(1820000,4500000,0,1600)`,
+  `(4500000,13500000,428800,3000)`, `(13500000,19000000,3128800,3700)`,
+  `(19000000,null,5163800,4500)`.
+- **Rounding** — `roundHalfUpRatio(numerator: number, denominator: number):
+  number` for non-negative integers: returns `floor((2 * numerator + denominator)
+  / (2 * denominator))` (exact half-up on rational values; no floating point
+  persistence). All money component rounding uses this rule.
+- **Period days** — `getPeriodDays(startDate: string, endDate: string): number`
+  returns inclusive calendar days (`end - start + 1` in UTC date arithmetic), or
+  `0` when `endDate < startDate`; DST-independent.
+- **Day type** — `classifyDayType(date: string, publicHolidays: string[] = []):
+  "public_holiday" | "saturday" | "sunday" | "weekday"` with priority configured
+  public holiday date > Saturday > Sunday > weekday. Weekday is derived from the
+  calendar date (not UTC instant) in `Australia/Sydney`.
+- **Segment allocation** — `allocateEntrySegments({ startedAt, endedAt,
+  breakMinutes = 0, timezone = "Australia/Sydney", publicHolidays = [] }):
+  Array<{ workDate: string, dayType, minutes: number }>`. Computes
+  `payableMinutes = floor((endedAt - startedAt) / 60000) - breakMinutes`; when
+  `payableMinutes <= 0` returns `[]`. Break is deducted before allocation and
+  payable time is allocated sequentially forward from `startedAt` across local
+  midnight boundaries in `timezone` (DST-aware real elapsed minutes, so a shift
+  spanning a DST transition uses actual elapsed time; the local day length may
+  be 23/25 hours). Only segments with `minutes > 0` are returned, ordered
+  chronologically, adjacent segments on the same local date merged; `dayType`
+  via `classifyDayType(workDate, publicHolidays)`.
+- **PAYG estimate** — `calculatePaygEstimate({ taxableGrossCents, periodDays,
+  taxBrackets = DEFAULT_TAX_BRACKETS, medicareLevyBps = 200 })` returns
+  `{ annualisedTaxableCents, annualTaxCents, medicareLevyCents,
+  annualPaygCents, paygCents }` (all integer cents). Exact rational arithmetic:
+  annualised taxable = `taxableGrossCents × 365 / periodDays`; select the
+  highest bracket whose `lowerBoundCents <= annualisedTaxable`; annual tax =
+  `baseTaxCents + rateBps/10000 × max(0, annualisedTaxable - lowerBoundCents)`;
+  Medicare levy = `medicareLevyBps/10000 × annualisedTaxable`; annual PAYG =
+  annual tax + Medicare levy; de-annualise `× periodDays / 365` and round
+  half-up to cents for `paygCents`. Returned display fields:
+  `annualisedTaxableCents` = rounded annualised taxable;
+  `annualTaxCents`/`medicareLevyCents` = half-up rounded components;
+  `annualPaygCents = annualTaxCents + medicareLevyCents`. Only the final
+  `paygCents` rounding is used for payroll math.
+- **Payslip calculation** — `calculatePayslip({ hourlyRateCents, periodStart,
+  periodEnd, entries, adjustments = [], settings = {}, publicHolidays = [],
+  taxBrackets = DEFAULT_TAX_BRACKETS, timezone = "Australia/Sydney" })` where
+  `entries` is `Array<{ id?: number, startedAt, endedAt, breakMinutes?: number
+  }>`, `adjustments` is `Array<{ type: "allowance"|"deduction", label,
+  amountCents: number }>`, and `settings` is a partial `PayrollSettings` merged
+  over `DEFAULT_PAYROLL_SETTINGS`. Returns `{ periodStart, periodEnd, periodDays,
+  hourlyRateCents, ordinaryMinutes, overtimeMinutes, ordinaryPayCents,
+  overtimePayCents, allowancesCents, deductionsCents, grossCents,
+  taxableGrossCents, superCents, paygCents, netCents, days }` where `days` is
+  `Array<{ workDate, dayType, minutes, ordinaryMinutes, overtimeMinutes,
+  ordinaryPayCents, overtimePayCents }>` sorted by `workDate` ascending.
+  Exact rules:
+  - allocate every entry with `allocateEntrySegments` (same settings/timezone/
+    publicHolidays) and **aggregate minutes per local `workDate` across all
+    entries for the employee** before splitting ordinary/overtime;
+  - per local day: `ordinaryMinutes = min(dayMinutes, overtimeThresholdMinutes)`,
+    `overtimeMinutes = dayMinutes - ordinaryMinutes`;
+  - per local day: `ordinaryPayCents = roundHalfUpRatio(ordinaryMinutes ×
+    hourlyRateCents × dayMultiplierBps, 60 × 10000)` and `overtimePayCents =
+    roundHalfUpRatio(overtimeMinutes × hourlyRateCents × overtimeMultiplierBps ×
+    dayMultiplierBps, 60 × 10000 × 10000)`; day multiplier selected by day type
+    (weekday/Saturday/Sunday/public holiday); totals sum the rounded per-day
+    components;
+  - `allowancesCents` = sum of allowance adjustment `amountCents`;
+    `deductionsCents` = sum of deduction adjustment `amountCents`;
+  - `grossCents = ordinaryPayCents + overtimePayCents + allowancesCents`;
+    `taxableGrossCents = grossCents` (allowances are taxable);
+  - `superCents = roundHalfUpRatio(superRateBps × ordinaryPayCents, 10000)`
+    (ordinary-time earnings only; excludes overtime and allowances);
+  - `paygCents = calculatePaygEstimate({ taxableGrossCents, periodDays:
+    getPeriodDays(periodStart, periodEnd), taxBrackets, medicareLevyBps:
+    settings.medicareLevyBps }).paygCents`;
+  - `netCents = taxableGrossCents - paygCents - deductionsCents` (deductions
+    post-tax; do not reduce taxable gross, PAYG or super).
+- **Golden vectors pinned** (all default settings except where noted at
+  `Australia/Sydney`, `hourlyRateCents = 3000`): weekday 8h `09:00–17:00` →
+  ordinary 480m / `24000` ordinary / `0` overtime / super `2880`; weekday 9h
+  `09:00–18:00` → `24000` + `4500` overtime / super `2880`; Saturday 8h →
+  `30000`; Sunday 8h → `36000`; public holiday 8h → `60000`; Saturday 10h →
+  `30000` ordinary + `11250` overtime; Friday 2028-03-10 22:00 → Saturday
+  2028-03-11 06:00 → `120` weekday minutes (`6000`) + `360` Saturday minutes
+  (`22500`), total ordinary `28500`; 2026-04-04 22:00 → 2026-04-05 06:00 (DST end) = 540 real payable
+  minutes split `120` Saturday + `420` Sunday; 2026-10-03 22:00 → 2026-10-04
+  06:00 (DST start) = 420 real payable minutes split `120` Saturday + `300`
+  Sunday; two weekday entries of 4h and 5h on the same date aggregate to
+  480m ordinary (`24000`) + 60m overtime (`4500`). Cent rounding:
+  `hourlyRateCents = 3001`, weekday 30m → ordinary `1501`; weekday 9h →
+  ordinary `24008` + overtime `4502`; custom `superRateBps = 1250`,
+  `hourlyRateCents = 100`, weekday 60m → ordinary `100`, super `13`.
+  PAYG (periodDays 365): taxable `1820000` → `36400`; `4500000` → `518800`;
+  `13500000` → `3398800`; `19000000` → `5543800`; `20000000` → `6013800`;
+  periodDays 7 taxable `70000` → `7015`; periodDays 7 taxable `50000` →
+  `3415`; periodDays 14 taxable `300000` → `60666`.
+
+### HTTP/API contract
+
+All endpoints require the Phase 1 session cookie (`harbourline_session`);
+unauthenticated calls return `401` JSON. Authenticated **reads** of payroll
+settings and public holidays are allowed for any signed-in user; manager-only
+mutations return `403` to employees without changing data. All `/api/payroll/
+pay-runs*` endpoints (including export) are manager-only (`403` employees).
+Payslips are readable by their owning employee and by managers, with strict
+own-only filtering. Payroll pages (`/payroll`, `/payroll/payslips/[id]`) are
+server-protected (`/login` redirect when unauthenticated). Errors use
+`{ error: string }` and make no partial writes.
+
+**PayrollSettings JSON** (API camelCase):
+`{ superRateBps, overtimeThresholdMinutes, overtimeMultiplierBps,
+weekdayMultiplierBps, saturdayMultiplierBps, sundayMultiplierBps,
+publicHolidayMultiplierBps, updatedAt }`.
+
+**TaxRules JSON**: `{ taxYear: "2025-26", medicareLevyBps: 200, brackets:
+[{ lowerBoundCents, upperBoundCents, baseTaxCents, rateBps }], disclaimer }`
+where `disclaimer` is `"PAYG withholding estimate only — not ATO-certified."`
+(brackets ordered by `lowerBoundCents ASC`).
+
+**Holiday JSON**: `{ id, date, name, createdAt, updatedAt }`.
+
+- `GET /api/payroll/settings` (auth) → `200 { settings: PayrollSettings, taxRules:
+  TaxRules }`.
+- `PATCH /api/payroll/settings` (manager only) body any non-empty subset of
+  `{ superRateBps, overtimeThresholdMinutes, overtimeMultiplierBps,
+  weekdayMultiplierBps, saturdayMultiplierBps, sundayMultiplierBps,
+  publicHolidayMultiplierBps }` (all integer numbers; unknown keys including
+  read-only `medicareLevyBps` → `400`; empty body → `400`). Ranges:
+  `superRateBps` `0..10000`; `overtimeThresholdMinutes` `1..1440`;
+  `overtimeMultiplierBps` `10000..40000`; all four day multipliers
+  `10000..50000` (all inclusive). Any invalid field → `400` all-or-nothing with
+  no partial update; success updates `updated_at` and returns
+  `200 { settings }`.
+- `GET /api/payroll/holidays` (auth) → `200 { holidays: Holiday[] }` sorted
+  `date ASC, id ASC`.
+- `POST /api/payroll/holidays` (manager only) body `{ date, name }` (unknown
+  keys `400`; valid `YYYY-MM-DD` date; trimmed non-empty name max 120; duplicate
+  date → `409`) → `201 { holiday }`.
+- `PATCH /api/payroll/holidays/[id]` (manager only) body non-empty subset of
+  `{ date?, name? }`; validates; unknown id `404`; duplicate date `409` →
+  `200 { holiday }`.
+- `DELETE /api/payroll/holidays/[id]` (manager only) → `200 { deleted: true, id }`;
+  unknown `404`.
+
+**PayRun JSON** (detail/list): `{ id, periodStart, periodEnd, status
+("draft"|"finalised"), runNumber (number|null), periodDays, createdBy,
+createdByName, createdAt, updatedAt, finalisedBy (number|null), finalisedByName
+(string|null), finalisedAt (ISO|null), totals, employees }`. `totals` = `{
+employeeCount, ordinaryMinutes, overtimeMinutes, ordinaryPayCents,
+overtimePayCents, allowancesCents, deductionsCents, grossCents,
+taxableGrossCents, superCents, paygCents, netCents }` (sums across included
+employees; empty = zeros). `employees` (included employees sorted `employeeId
+ASC`) each: `{ employeeId, employeeName, email, hourlyRateCents,
+ordinaryMinutes, overtimeMinutes, ordinaryPayCents, overtimePayCents,
+allowancesCents, deductionsCents, grossCents, taxableGrossCents, superCents,
+paygCents, netCents, days: [{ workDate, dayType, minutes, ordinaryMinutes,
+overtimeMinutes, ordinaryPayCents, overtimePayCents }], adjustments: [{ id,
+employeeId, type, label, amountCents }], timesheetEntryIds: number[],
+payslipId: number|null }`. For drafts, `payslipId` is `null` and the preview is
+computed live (GET never mutates DB rows). For finalised runs, `employees`,
+`totals`, `days`, `adjustments`, `payslipId` come from frozen snapshots and
+never change when settings/holidays change. List summaries:
+`GET` returns `{ payRuns: Array<{ id, periodStart, periodEnd, status, runNumber,
+periodDays, createdBy, createdByName, createdAt, updatedAt, finalisedAt,
+totals }> }` sorted `createdAt DESC, id DESC`.
+
+- `GET /api/payroll/pay-runs` (manager) → `200 { payRuns }`.
+- `POST /api/payroll/pay-runs` (manager) body `{ periodStart, periodEnd }`
+  (valid `YYYY-MM-DD`, `periodEnd >= periodStart`, inclusive range <= 366 days;
+  else `400`; unknown keys `400`) → `201 { payRun }` draft with `runNumber: null`
+  and live preview. Preview includes **only** `approved` `timesheet_entries`
+  whose `work_date` is within `[periodStart, periodEnd]` inclusive, whose
+  `pay_run_id IS NULL`, and whose employee is active; grouped per employee.
+  Pending/rejected/out-of-range/already-included entries are excluded. Draft
+  preview/creation never modifies `timesheet_entries` (no `pay_run_id` set, no
+  status change) and creates no payslips/notifications.
+- `GET /api/payroll/pay-runs/[id]` (manager) → `200 { payRun }`; unknown `404`.
+- `DELETE /api/payroll/pay-runs/[id]` (manager) draft only → `200 { deleted:
+  true, id }`, cascades its adjustments/payslip rows (drafts have none), never
+  touches `timesheet_entries`; finalised → `409` error matching `/finalis|
+  immutable|locked/i` with no state change; unknown `404`.
+- `POST /api/payroll/pay-runs/[id]/recalculate` (manager) body `{}` (unknown keys
+  `400`) draft only → `200 { payRun }` refreshed live preview; finalised `409`
+  with no state change; unknown `404`.
+- Adjustments (all manager-only, draft only; finalised → `409` with no state
+  change; unknown run/adjustment → `404`; validations `400` no partial write):
+  - `POST /api/payroll/pay-runs/[id]/adjustments` body `{ employeeId, type
+    ("allowance"|"deduction"), label, amountCents }` (`employeeId` active user
+    with profile else `400`; trimmed non-empty label max 120; positive integer
+    `amountCents >= 1`; unknown keys `400`) → `201 { adjustment }` where
+    adjustment = `{ id, payRunId, employeeId, type, label, amountCents,
+    createdAt, updatedAt }`.
+  - `PATCH /api/payroll/pay-runs/[id]/adjustments/[adjustmentId]` body non-empty
+    subset of `{ type?, label?, amountCents? }`; adjustment must belong to run
+    (else `404`) → `200 { adjustment }`.
+  - `DELETE /api/payroll/pay-runs/[id]/adjustments/[adjustmentId]` → `200
+    { deleted: true, id }`.
+  - Adjustments add to `grossCents`/`taxableGrossCents` (allowance) or subtract
+    post-tax from `netCents` only (deduction, no effect on taxable gross, PAYG
+    or super). Employees with an adjustment but no included timesheets may
+    appear with zero minutes if applicable; adjustment rows are included in
+    preview and snapshot.
+- `POST /api/payroll/pay-runs/[id]/finalise` (manager) body `{}` (unknown keys
+  `400`) — atomic single transaction:
+  - unknown run `404`; already finalised `409` error matching `/finalis|
+    immutable/i`; draft with no included employees/entries → `409` error
+    matching `/no .*entries|no employee|empty/i` and changes nothing;
+  - recompute preview from current approved unlinked timesheets + current
+    settings + public holidays + adjustments; assign `runNumber = (max existing
+    finalised run_number or 0) + 1` (first finalised run = `1`; never reused);
+  - insert one immutable `payslips` row per included employee (with frozen
+    values and `run_number`) plus ordered `payslip_lines` snapshot rows
+    (`ordinary`/`overtime` per day lines; `allowance`/`deduction` adjustment
+    lines; `super` and `payg` reference lines; `line_order` ascending; non-empty
+    descriptions; integer cents);
+  - update pay run `status='finalised'`, `run_number`, `finalised_by`,
+    `finalised_at`, `settings_snapshot` (JSON of settings + tax rules +
+    public holidays used), `totals_snapshot` (JSON totals);
+  - set `timesheet_entries.pay_run_id = run.id` for included entries only;
+  - create one notification per included employee: `type: "payslip_issued"`,
+    title `"Payslip issued"`, non-empty body including the pay period
+    (`periodStart` and `periodEnd`), `entityType: "payslip"`,
+    `entityId: payslip.id`, `readAt: null` (own-only via existing notification
+    endpoints);
+  - any error rolls back everything (no run number consumed, no payslips/lines/
+    links/notifications, run remains draft). Double submission/idempotency:
+    only one finalise succeeds; a second call returns `409` and creates no
+    duplicate run number, payslip, link or notification → `200 { payRun }`
+    (finalised detail with `employees[].payslipId` set).
+- Re-running a same/overlapping period after finalisation is allowed: the new
+  draft excludes entries already linked to any finalised run and does not
+  duplicate payslips; finalising it assigns the next sequential run number and
+  leaves prior finalised runs/payslips unchanged.
+
+**Payslip JSON** (detail): `{ id, payRunId, runNumber, employeeId, employeeName,
+email, payPeriodStart, payPeriodEnd, periodDays, hourlyRateCents,
+ordinaryMinutes, overtimeMinutes, ordinaryPayCents, overtimePayCents,
+allowancesCents, deductionsCents, grossCents, taxableGrossCents, superCents,
+paygCents, netCents, days, lines, adjustments, createdAt }` where `days` is the
+per-day breakdown above, `lines` = `[{ id?, lineOrder, lineType, description,
+workDate (string|null), dayType (string|null), minutes (number|null),
+hourlyRateCents (number|null), dayMultiplierBps (number|null),
+overtimeMultiplierBps (number|null), amountCents }]` ordered `lineOrder ASC`,
+`adjustments` = `[{ type, label, amountCents }]`. PayslipSummary (list item) =
+`{ id, payRunId, runNumber, employeeId, employeeName, payPeriodStart,
+payPeriodEnd, ordinaryMinutes, overtimeMinutes, grossCents, superCents,
+paygCents, deductionsCents, netCents, createdAt }`.
+
+- `GET /api/payroll/payslips` (auth): employees get only their own issued
+  payslips; manager gets all; optional `employeeId` query filter allowed for
+  manager (invalid → `400`), employee naming another employee → `403`. Returns
+  `200 { payslips: PayslipSummary[] }` sorted `payPeriodStart DESC, id DESC`;
+  draft pay runs never appear.
+- `GET /api/payroll/payslips/[id]` (auth): owning employee or manager → `200
+  { payslip }`; another employee's payslip → `403`; unknown → `404`; no data
+  leaked in errors.
+- `GET /api/payroll/pay-runs/[id]/export.csv` (manager only): finalised run →
+  `200` with `Content-Type: text/csv; charset=utf-8` and
+  `Content-Disposition: attachment; filename="pay-run-<runNumber>.csv"`; draft
+  run → `409` matching `/finalis|draft/i`; unknown `404`; employee `403`;
+  unauth `401`. Exact header row (comma-separated, stable order):
+  `employee,email,period_start,period_end,ordinary_hours,overtime_hours,ordinary_pay,overtime_pay,allowances,deductions,gross,super,payg,net`.
+  One row per payslip sorted `employee_id ASC, payslip.id ASC`; `employee` is
+  full name (`First Last`); `email`; period dates; hours = minutes/60 formatted
+  with exactly 2 decimals (`7.50`, `8.00`); all money columns are frozen cents
+  ÷ 100 formatted exactly 2 decimals with no currency symbol or thousands
+  separators (`240.00`, `600.00`); proper CSV escaping for commas/quotes; `\n`
+  or `\r\n` line endings accepted, trailing newline; values reflect frozen
+  finalised snapshot even after later settings/holiday edits.
+
+**Notifications:** `payslip_issued` only for included employees on successful
+finalise, delivered newest-first by existing `GET /api/notifications` with
+`entityType: "payslip"` and `entityId: payslip.id`; other users never see it;
+failed/duplicate finalise creates none. Existing notification bell/popover and
+mobile notifications list render it generically.
+
+### State, locking and snapshot rules
+
+- Draft pay runs are live previews; GET detail/recalculate/adjustment changes
+  never mutate or lock `timesheet_entries`; draft delete cascades its own
+  adjustments only.
+- Finalised pay runs are immutable: delete/recalculate/adjustment create/edit/
+  delete/finalise-again all return `409` JSON with no state change; no API
+  mutates pay-run header/period/run number/payslips after finalise.
+- Finalise is atomic/idempotent: one transaction writes run status/run number/
+  snapshots, payslips, payslip lines, timesheet `pay_run_id` links, and
+  notifications; any failure rolls back all. Only one concurrent/subsequent
+  finalise succeeds; second `409`; run numbers strictly sequential and unique.
+- Timesheet lock integration: approved entries linked by a finalised pay run
+  (`pay_run_id IS NOT NULL`) cannot be reopened or edited: Phase 3
+  `POST /api/timesheets/[id]/reopen` and `PATCH /api/timesheets/[id]` return
+  `409` matching `/pay run|locked|finalis/i` with no state change. Approved
+  entries not linked retain existing Phase 3 reopen semantics.
+- Finalised settings/holiday snapshots are frozen: editing payroll settings or
+  adding/editing/deleting public holidays after finalise never alters finalised
+  pay-run detail, payslips, CSV export, or existing payslip lines; changes
+  affect only draft previews/recalculations/future runs.
+- Duplicate/re-run protection: included entries are excluded from later drafts
+  via `pay_run_id`; re-running/finalising overlapping periods never duplicates
+  payslips/notifications for already-included entries.
+- Deactivated users are excluded from new draft preview inclusion/finalise; own
+  payslip history remains readable by manager.
+
+### UI, responsive and accessibility contract (AC-24..AC-28, AC-35)
+
+All authenticated pages keep the Phase 1 shell (`h1`, nav, focus-visible,
+Escape/backdrop dialogs with focus restore via existing accessible patterns,
+`role="alert"` errors, touch targets >= 40px on mobile primary controls, no
+horizontal overflow at 1280px/390px). `/payroll` is server-protected and
+role-aware; employees never see manager config/builder controls.
+
+**Manager `/payroll` (desktop 1280px + mobile 390px):** `h1` includes `Payroll`;
+container `[data-testid="payroll-manager"]` visible. Sections:
+- **Settings** `[data-testid="payroll-settings"]` with labelled inputs
+  `Superannuation rate (%)` (default displays `12`), `Daily overtime threshold
+  (hours)` (default `8`), `Overtime multiplier` (`1.5`), `Weekday multiplier`
+  (`1`), `Saturday multiplier` (`1.25`), `Sunday multiplier` (`1.5`), `Public
+  holiday multiplier` (`2.5`), button `Save payroll settings`, and error
+  `[data-testid="payroll-settings-error"]` with `role="alert"` (rendered only
+  when an error exists). UI converts percent to `bps` (×100), hours to minutes
+  (×60 rounded to integer minutes), multipliers to bps (×10000) using safe
+  decimal parsing (2 decimal places accepted) and validates the same bounds as
+  the API; invalid input shows an alert with no API mutation. Save persists via
+  `PATCH /api/payroll/settings` and reload retains values.
+- **PAYG rules/disclaimer** `[data-testid="payg-rules"]` visible showing
+  `2025-26` resident brackets (`$18,200`/`16%`, `$45,000`/`30%`,
+  `$135,000`/`37%`, `$190,000`/`45%`), `2% Medicare levy`, and
+  `[data-testid="payg-disclaimer"]` with visible text matching `/estimate
+  only/i` and `/not ATO/i`.
+- **Public holidays** `[data-testid="public-holidays"]`: list rows
+  `[data-testid="holiday-row"][data-holiday-id][data-holiday-date]` showing
+  date and name (seeded 2026 NSW holidays visible; newest/date order stable);
+  button `Add public holiday`; row buttons `Edit` and `Remove`; error
+  `[data-testid="payroll-holiday-error"]` `role="alert"`. `Add public holiday`
+  opens `role="dialog"` accessible name `Add public holiday` with labelled
+  inputs `Date` (`type="date"`) and `Name`, buttons `Save holiday`, `Cancel`;
+  blank name/invalid date/duplicate date shows `role="alert"` inside the
+  dialog, keeps it open and writes nothing; valid save closes, persists via
+  API, refreshes rows. `Edit` opens `role="dialog"` accessible name `Edit public
+  holiday` prefilled with `Date`/`Name`, `Save holiday`/`Cancel`. `Remove`
+  deletes directly (no confirmation dialog) via API and removes the row. Escape
+  closes dialogs and restores focus to the trigger; dialogs fit inside 390px.
+- **Pay-run builder/history** `[data-testid="pay-run-builder"]` with labelled
+  date inputs `Period start` and `Period end` (`type="date"`), button `Create
+  draft`; error `[data-testid="pay-run-error"]` `role="alert"`.
+  `[data-testid="pay-run-history"]` lists rows
+  `[data-testid="pay-run-row"][data-pay-run-id][data-status]` newest first with
+  period text, status text (`Draft`/`Finalised`), `Run #<n>` when finalised,
+  button `View` opening the detail, and for drafts button `Delete draft`; empty
+  state `[data-testid="pay-run-empty"]` when no runs. Creating a draft calls
+  `POST /api/payroll/pay-runs` and shows live detail
+  `[data-testid="pay-run-detail"][data-pay-run-id][data-status="draft"]` (also
+  shown after `View`). Invalid/reversed range shows `role="alert"` in
+  `[data-testid="pay-run-error"]` and keeps the form usable.
+- **Draft detail** includes period text, employee cards
+  `[data-testid="pay-run-employee"][data-employee-id]` (sorted employeeId ASC)
+  with employee name, days rows `[data-testid="pay-line"][data-work-date]
+  [data-day-type]`, adjustments rows `[data-testid="adjustment-row"]
+  [data-adjustment-id][data-type]` showing label and `$X.XX` with `Edit` and
+  `Remove` buttons; buttons `Add adjustment`, `Recalculate`, `Delete draft`,
+  `Finalise pay run`. Totals elements `[data-testid="pay-run-total"]
+  [data-total="ordinaryPay|overtimePay|allowances|deductions|gross|super|payg|net"]`
+  and per-employee totals `[data-testid="employee-total"]
+  [data-total="gross|super|payg|deductions|net"]` each expose `data-cents="<int>"`
+  and visible `$X.XX`; hours `[data-testid="employee-hours"]
+  [data-hours-kind="ordinary|overtime"]` visible (`X.XX h`). Empty preview
+  `[data-testid="pay-run-empty-preview"]` matching `/no approved|no timesheet|
+  no entries/i`. `Add adjustment` opens `role="dialog"` accessible name `Add
+  adjustment` with labelled select `Employee` (included employees by full
+  name), select `Type` (options `Allowance` value `allowance`, `Deduction`
+  value `deduction`), input `Label`, input `Amount (AUD)` (decimal parsed to
+  cents, e.g. `50.00` → `5000`), buttons `Save adjustment`, `Cancel`; validation
+  errors show `role="alert"` inside dialog keeping it open with no write.
+  `Edit` on an adjustment opens `role="dialog"` accessible name `Edit
+  adjustment` prefilled with `Save adjustment`/`Cancel`; `Remove` deletes
+  directly. Successful add/edit/remove/`Recalculate` refreshes the detail
+  (call `POST .../recalculate` or refetch detail) showing updated adjusted
+  values; `Delete draft` deletes directly and clears the detail (or shows
+  empty); `Finalise pay run` acts directly (no confirmation dialog), calls
+  finalise and shows finalised detail. All actions surface API errors in
+  `[data-testid="pay-run-error"]` `role="alert"` without optimistic state.
+- **Finalised detail** `[data-testid="pay-run-detail"][data-status="finalised"]`
+  shows `Run #<n>` (`[data-testid="pay-run-run-number"]`), finalised status
+  text, frozen totals/employees/days/adjustments; hides or disables
+  `Add adjustment`/`Edit`/`Remove`/`Recalculate`/`Delete draft`/`Finalise pay
+  run`; each employee card exposes link/button `View payslip` (`href=
+  "/payroll/payslips/<payslipId>"`, `[data-testid="view-payslip-link"]`) and the
+  detail exposes link `Export CSV` (`href="/api/payroll/pay-runs/<id>/export.csv"`,
+  `[data-testid="export-csv"]`, clicking downloads the CSV).
+
+**Employee `/payroll`:** `h1` includes `Payroll`; container
+`[data-testid="payroll-employee"]` visible; no `[data-testid="payroll-manager"]`
+or manager mutation controls; list `[data-testid="payslip-list"]` with rows
+`[data-testid="payslip-row"][data-payslip-id]` showing pay period and money,
+link `View payslip` to `/payroll/payslips/<id>`; empty state
+`[data-testid="payslip-empty"]`. Employees never see another employee's
+payslip row.
+
+**Payslip detail page `/payroll/payslips/[id]` (employee own + manager any):**
+server-protected; unauthenticated redirects `/login`; employee requesting
+another employee's or unknown payslip returns HTTP `404` (not-found) without
+data leak; manager can open any. Container `[data-testid="payslip-detail"][data-payslip-id]`
+shows `[data-testid="payslip-period"]` (period start/end),
+`[data-testid="payslip-run-number"]` (`Run #<n>`), `[data-testid="payslip-employee"]`
+name, hours `[data-testid="payslip-hours"][data-hours-kind="ordinary|overtime"]`
+visible, rate `[data-testid="payslip-rate"]`, line breakdown rows
+`[data-testid="payslip-line"][data-line-type][data-day-type]`, adjustments rows
+`[data-testid="payslip-adjustment"][data-type]`, and money elements
+`[data-testid="payslip-amount"][data-field="ordinaryPay|overtimePay|allowances|
+deductions|gross|super|payg|net"]` with `data-cents="<int>"` and visible
+`$X.XX` (gross, super, PAYG estimate, deductions and net shown separately),
+plus `[data-testid="payslip-payg-disclaimer"]` text matching `/estimate only/i`
+and `/not ATO/i`. Printing-friendly/responsive at 1280px and 390px with no
+horizontal overflow; primary links/buttons >= 40px tall on mobile.
+
+**Manager payslip access:** manager can open `/payroll/payslips/<id>` for any
+employee (same `[data-testid="payslip-detail"]` content, including employee
+name), and sees `View payslip`/`Export CSV` on finalised pay-run detail. CSV
+download link responds with attachment CSV (see API contract). `payslip_issued`
+notifications appear in the existing desktop bell popover and mobile
+notifications list.
+
+### Manual validation (Phase 4 acceptance)
+
+Inherently subjective/manual checks recorded here instead of brittle automated
+assertions:
+
+- Visual taste review of `/payroll` manager config/holiday/pay-run builder/
+  history/detail and employee payslip list/detail at desktop 1280px and mobile
+  390px against `deputy_extract_taste/`: typography, spacing, colour tokens,
+  cards/tables, no pure-black text/heavy shadows/pill primary CTAs, touch
+  sizing, readable payslip layout/print view.
+- Manual arithmetic review of a seeded/finalised week's payslip against
+  `SPEC.md` formulas (ordinary/overtime/penalty rounding, super base, PAYG
+  annualise/de-annualise + Medicare, post-tax deductions, net).
+- Open an exported CSV in a spreadsheet and confirm headers, row order,
+  exact 2-decimal values and frozen totals against the payslip.
+- Full fresh `db:reset` manager + employee walkthrough: approve timesheets,
+  configure payroll/holidays, create draft, add allowance/deduction, recalc,
+  finalise, verify locked timesheet reopen denied, immutability after settings/
+  holiday edits, duplicate-period exclusion, payslip view/download, CSV
+  export, employee sees only own payslips and `payslip_issued` notification;
+  desktop + 390px visual check; no horizontal overflow.
+- Confirm finalised snapshot arithmetic remains unchanged after later settings/
+  holiday edits and that PAYG/super estimate-only disclaimers are clear and
+  visible.
+
+## Phase 3 tasks (completed — verified PASS at 60eaaf0)
+
+Phase 3 builds on verified Phase 2 (`src/lib/rostering.ts` time helpers,
+`schedule-store.ts` published shifts, Phase 1/2 auth guards, notification
+store, `src/components/Modal.tsx`, `AppShell.tsx`, `/home` and `/timesheets`
+placeholders, `timesheet_entries` minimal hook from migration
+`002_phase2_rostering`). All Phase 3 work stays local on
+`factory/phase-3-timesheets`. Times are stored as UTC ISO timestamps and
+displayed/grouped by local calendar week in the business timezone (default
+`Australia/Sydney`, read from settings where feasible); durations/payable time
+are integer minutes; server time is authoritative for clock/audit timestamps;
+money is not part of Phase 3. Keep Phase 1/2 tests and contracts intact
+(including `timesheet_entries` insertability with only
+`employee_id, shift_id, created_at`, and Phase 2 shift guards that block
+deleting/unpublishing/PATCH-to-draft shifts with linked timesheet entries).
+
+### P3-T1 Migration 003, schema extensions and pure timesheet domain helpers
+
+- **Scope:** add additive migration `003_phase3_timesheets` (keep Phase 2
+  schema/tests intact):
+  - `clock_sessions`: id, employee_id (FK users), shift_id nullable (FK
+    shifts; scheduled clock-in link), location_id, area_id, started_at,
+    ended_at nullable, notes, created_at, updated_at. Enforce at most one
+    active (`ended_at IS NULL`) session per employee (partial unique index or
+    equivalent) and validate in store/transaction.
+  - `clock_breaks`: id, clock_session_id (FK clock_sessions), started_at,
+    ended_at nullable, created_at. Multiple breaks per session; duration never
+    negative; at most one active break per session (enforced/validated).
+  - Extend `timesheet_entries` via nullable/defaulted columns so existing
+    Phase 2 minimal inserts still work: location_id, area_id, work_date (local
+    date), started_at, ended_at, break_minutes, payable_minutes,
+    scheduled_start_at/scheduled_end_at/scheduled_break_minutes/
+    scheduled_payable_minutes nullable, notes, status (`pending|approved|rejected`,
+    default pending), rejection_reason, approved_by/approved_at,
+    rejected_by/rejected_at, edited_by/edited_at, resubmitted_at, pay_run_id
+    (nullable; Phase 4 links finalised pay runs), created_at, updated_at,
+    submitted_by/source (clock|manual|edit) as needed. Ensure existing Phase 2
+    tests that insert only `(employee_id, shift_id, created_at)` remain green
+    and the Phase 2 linked-timesheet delete/unpublish guards still work.
+  - Indexes for employee/status/work_date/shift/pay_run.
+- **Pure domain helpers (testable module, e.g. `src/lib/timesheets.ts`, no
+  DB/React imports):** actual duration minutes from start/end (UTC, handling
+  cross-midnight), summed unpaid break minutes, payable minutes = duration −
+  breaks (> 0 validation), scheduled payable minutes from linked published
+  shift, variance = actual payable − scheduled payable (null/0 when
+  unscheduled per contract), late/early indicators (actual start vs scheduled
+  start, actual end vs scheduled end — exact thresholds documented in Phase 3
+  acceptance contract), status transition guards (pending→approved/rejected;
+  rejected→pending resubmit; approved→pending reopen only when not linked to a
+  finalised pay run; approved entries immutable except reopen; audit
+  editor/time), local week grouping helper in business timezone, and entry
+  input validation (start < end, break >= 0, break < span, max 24h consistent
+  with Phase 2 shift rules unless contract says otherwise).
+- **Acceptance criteria:** AC-19, AC-20, AC-21, AC-22, AC-23 (groundwork),
+  AC-33.
+- **Automated validation:** `npm test` (new unit tests for duration/payable/
+  variance/late/early/state transitions/audit/week grouping/validation,
+  migration idempotence, minimal timesheet insert compatibility); `npm run
+  db:reset`; `npm run gate`.
+- **Manual validation:** `npm run db:reset` clean on existing Phase 2 DB and
+  fresh DB; no DB files tracked.
+- **Dependencies or blockers:** verified Phase 2 HEAD.
+- **Rollback:** revert P3-T1 commits; migrations additive and `db:reset`
+  restores baseline.
+
+### P3-T2 Clock in/out, breaks and notes APIs + clock UI (mobile Home + desktop)
+
+- **Scope:** server-authoritative clock session lifecycle APIs with Phase 1/2
+  auth/validation/error conventions:
+  - clock status/context for the signed-in employee (active session with
+    elapsed/break state and notes; today's published assigned shifts at their
+    location for scheduled clock-in; locations/areas for unscheduled);
+  - clock in as a **scheduled** shift (today's published assigned shift,
+    linked `shift_id`) or **unscheduled** (location + area), optional note;
+    reject if already active (`409`), invalid/inactive/wrong-role/wrong-shift
+    payloads, or deleted/unpublished shift; server timestamp only (never trust
+    client times); create active `clock_sessions` row atomically;
+  - start break / end break (multiple breaks accumulate; active break state;
+    cannot start duplicate break; cannot end when none active; non-negative
+    duration; reject after clock-out);
+  - add/update notes while clocked in or on clock-out;
+  - clock out: server timestamp, auto-close any active break at clock-out time,
+    compute actual duration − summed breaks = payable minutes (> 0), create
+    pending `timesheet_entries` row linked to the scheduled shift when
+    applicable, snapshot scheduled start/end/break/payable from the linked
+    published shift, store actual start/end/break/payable/notes/work_date/
+    location/area and audit fields; single transaction/atomic; no write while
+    offline (network required; no offline mutation caching/queue).
+- **UI:** mobile Home clock card and desktop equivalent (e.g. Home or
+  `/timesheets` top card per contract): current time display, today's
+  scheduled shift choices, unscheduled location/area selects, clock-in button,
+  active elapsed timer + break state/controls, notes input, clock-out with
+  confirmation/validation errors shown accessibly; no client-trusted timestamps
+  (server response drives state); poll/refresh-free/simple refresh per contract;
+  reachable for employee + manager (manager can clock if they have profile);
+  responsive 390px/1280px with no horizontal overflow, accessible labels/touch
+  targets/reduced-motion respected.
+- **Acceptance criteria:** AC-19, AC-20, AC-21 (creation), AC-18
+  (notifications only where specified; none required for clock itself unless
+  contract says), AC-33.
+- **Automated validation:** `npm test` (state/validation/transaction tests);
+  `npm run test:e2e` (scheduled and unscheduled clock-in, double clock-in
+  refused, breaks multiple + auto-close on clock-out, notes persistence,
+  payable hours calculation, offline write attempt fails cleanly, mobile 390px
+  + desktop clock card, no overflow); `npm run gate`.
+- **Manual validation:** mobile Home clock card visual/UX check against
+  `deputy_extract_taste` mobile taste; desktop clock card check; verify
+  elapsed timer/break state updates.
+- **Dependencies or blockers:** P3-T1; Phase 2 published shifts.
+- **Rollback:** revert P3-T2 commits; Home/Timesheets clock UI returns to
+  placeholder/read-only state.
+
+### P3-T3 Employee timesheet APIs and `/timesheets` weekly view
+
+- **Scope:** employee self-service timesheets:
+  - list own entries grouped by local week (business timezone) with total
+    payable hours per week/entry, filters by week/date/status if in contract;
+    never expose other employees' entries;
+  - view entry detail with scheduled start/end (when linked), actual
+    start/end, unpaid break, payable hours, variance, late/early indicators,
+    notes, status, rejection reason, approval metadata (who/when), editor/time
+    audit fields;
+  - edit own **pending** or **rejected** entry start/end/break/notes with same
+    validation as clock-out; approved entries read-only; cannot edit others
+    (`403`/`404` without data change); edits record `edited_by` and
+    `edited_at` audit fields; rejected entry edit/resubmit transitions to
+    `pending` with `resubmitted_at`/audit;
+  - manual/pending edits recompute actual duration/payable/variance/late/early
+    while preserving scheduled snapshot fields for linked shifts.
+- **UI:** replace `/timesheets` placeholder for employees: week cards/table
+  grouped by week with total payable hours and Pending/Approved/Rejected pills
+  (non-colour text cue), scheduled vs actual/variance display, notes, edit
+  dialog for pending/rejected entries, Resubmit action for rejected entries,
+  audit metadata display; mobile 390px and desktop 1280px layouts with no
+  overflow; empty states; accessible labels/focus/Escape/backdrop close via
+  existing accessible `Modal`.
+- **Acceptance criteria:** AC-21, AC-22 (employee-visible data), AC-23,
+  AC-3, AC-33.
+- **Automated validation:** `npm test` (own-only authorization, edit rules,
+  state transitions/audit, variance/recalc); `npm run test:e2e` (employee
+  weekly grouping/totals/status pills desktop + mobile, edit pending entry
+  persists + audit, rejected resubmit loop, approved read-only, cross-user
+  access denied, no overflow); `npm run gate`.
+- **Manual validation:** mobile week cards + desktop table visual review
+  against taste; verify audit editor/time visible after edit.
+- **Dependencies or blockers:** P3-T1, P3-T3 contract with P3-T4.
+- **Rollback:** revert P3-T3 commits; `/timesheets` returns to placeholder for
+  employee.
+
+### P3-T4 Manager timesheet review APIs and UI (filters, variance, manual entries, approvals, notifications)
+
+- **Scope:** manager-only review flows (employee role `403`):
+  - list all employees' timesheet entries with filters by week/date range,
+    location, employee and status; include employee names, scheduled vs
+    actual, break, payable hours, variance, late/early indicators, notes,
+    rejection reason, approval/rejection metadata, audit fields;
+  - edit pending/rejected entries (start/end, break, notes) with same
+    validation/recalc; add **manual timesheet entries** for missed shifts
+    (employee, location, area, start/end UTC-or-local per contract, break,
+    notes) with same validation as clock-out, creating pending entry with
+    audit fields; employee/location/area must exist/active;
+  - approve pending entry (stores approved_by/approved_at; notifies employee
+    `timesheet_approved`), reject with required reason (stores
+    rejected_by/rejected_at/rejection_reason; notifies employee
+    `timesheet_rejected`), reject→edit→resubmit/approve loop works;
+  - bulk approve selected pending entries atomically/idempotently with
+    per-entry validation and notifications; reject/approve non-pending
+    conflicts return `409` without partial changes;
+  - reopen an approved entry to pending only when **not** included in a
+    finalised pay run (Phase 3: `pay_run_id IS NULL` / no finalised-pay-run
+    link; Phase 4 will add finalised runs) with audit/metadata handling and
+    consistent error (`409`) when locked; employees notified as contract
+    requires;
+  - all mutations server-authorized/validated/transactional; consistent
+    `{error}` JSON.
+- **UI:** manager `/timesheets` review workspace desktop + mobile: filters
+  (week/date, location, employee, status), variance and late/early indicators,
+  inline/dialog edit, manual entry dialog, approve/reject with reason input,
+  row checkboxes + bulk approve, reopen action (hidden/disabled when locked),
+  approval metadata and audit display, empty/error states; no horizontal
+  overflow at 390px/1280px; accessible dialogs/keyboard.
+- **Acceptance criteria:** AC-21, AC-22, AC-18 (employee notifications),
+  AC-3, AC-33.
+- **Automated validation:** `npm test` (state transitions, reason required,
+  bulk atomicity, reopen lock logic, manual entry validation, audit fields,
+  notifications); `npm run test:e2e` (manager filter/edit/approve/reject/bulk/
+  reopen/manual entry flows desktop + mobile, employee notifications created,
+  rejected edit/resubmit loop, cross-role/cross-user denied, no overflow);
+  `npm run gate`.
+- **Manual validation:** manager review workspace desktop + 390px visual/UX
+  check; verify variance/late-early display on scheduled vs unscheduled entry.
+- **Dependencies or blockers:** P3-T1, P3-T2, P3-T3.
+- **Rollback:** revert P3-T4 commits; manager `/timesheets` returns to
+  placeholder; entries/clock data remain in DB.
+
+### P3-T5 Phase 3 authorization, offline-write, regression, docs and gate hardening
+
+- **Scope:** consolidate/extend unit + E2E coverage for AC-19..AC-23 (desktop
+  + 390px mobile); explicit authorization/own-resource/role tests on every new
+  endpoint/page; verify offline clock/timesheet write attempts fail cleanly and
+  are never cached/queued by the service worker (Phase 5 adds offline
+  read-only caching later); verify Phase 1/2 tests unchanged and green; update
+  `README.md` (clock in/out, breaks, timesheets walkthrough; demo accounts) and
+  `AGENTS.md` if needed; `git diff --check`; no secrets/generated DBs/stray/
+  `.pipeline`/taste files tracked; run `npm run db:reset`, `npm run gate`,
+  `npm run test:e2e`.
+- **Acceptance criteria:** AC-19, AC-20, AC-21, AC-22, AC-23 + regression
+  AC-1..AC-18, AC-33, AC-34, AC-35.
+- **Automated validation:** `npm run db:reset`; `npm run gate`; `npm run
+  test:e2e`; `git diff --check`; `git status --short`.
+- **Manual validation:** end-to-end employee + manager walkthrough from fresh
+  `db:reset`: scheduled clock-in/break/clock-out → pending entry with scheduled
+  variance; unscheduled clock-in/out; manager edit/manual entry/approve/reject/
+  bulk/reopen; employee weekly view/edit/resubmit; notifications; desktop +
+  390px visual/taste check; no horizontal overflow.
+- **Dependencies or blockers:** P3-T1–P3-T4.
+- **Rollback:** revert specific task commits; final Phase 3 rollback is
+  reverting all `factory/phase-3-timesheets` commits locally.
+
+## Phase 3 acceptance contract (adopted at /acceptance, 2026-12-25)
+
+These are the exact test-harness interfaces the Phase 3 red acceptance tests in
+`tests/acceptance/` and `e2e/` address. They are derived from `SPEC.md`
+AC-19..AC-23 (plus AC-3/AC-18/AC-33/AC-35 and Phase 1/2 regression) and
+P3-T1..P3-T5; the Implementer must wire the app to them without changing product
+scope. All dates are local `Australia/Sydney` calendar dates `YYYY-MM-DD`, clock
+times local 24-hour `HH:MM`, and all API timestamps are UTC ISO-8601 strings
+(`...Z`). Durations/breaks/payable/variance are integer minutes; hours are
+numeric minutes / 60 rounded to at most 2 decimals; money is out of Phase 3
+scope. All API errors use the Phase 1 consistent `{ "error": string }` JSON
+shape with `400/401/403/404/409` and never leak stacks/hashes/tokens/passwords.
+
+### Schema (migration `003_phase3_timesheets`)
+
+`npm run db:reset` on an empty or existing Phase 1/2 DB must apply
+`003_phase3_timesheets` (row in `migrations`) additively without breaking the
+Phase 1/2 tables/seed, and repeated `db:reset` must stay deterministic. New
+tables/columns (snake_case; extra columns/indexes allowed):
+
+- `clock_sessions`: `id, employee_id, shift_id (nullable), location_id, area_id, started_at, ended_at (nullable), notes, created_at, updated_at`.
+  Partial unique index enforcing at most one active (`ended_at IS NULL`) session
+  per employee (e.g. `ON clock_sessions(employee_id) WHERE ended_at IS NULL`).
+- `clock_breaks`: `id, clock_session_id, started_at, ended_at (nullable), created_at`.
+  Partial unique index enforcing at most one active break per session (e.g.
+  `ON clock_breaks(clock_session_id) WHERE ended_at IS NULL`). Break rows are
+  multiple per session.
+- `timesheet_entries`: retain the Phase 2 minimal columns `id, employee_id, shift_id, created_at`
+  and add nullable/defaulted columns: `location_id, area_id, work_date, started_at, ended_at, break_minutes` (default 0), `payable_minutes, scheduled_start_at, scheduled_end_at, scheduled_break_minutes, scheduled_payable_minutes, notes` (default `''`), `status` (default `'pending'`, CHECK `pending|approved|rejected`), `rejection_reason, approved_by, approved_at, rejected_by, rejected_at, edited_by, edited_at, resubmitted_at, pay_run_id, source` (default `'clock'`), `created_by, updated_at`.
+  Every new column must be nullable or defaulted so the Phase 2 minimal insert
+  `INSERT INTO timesheet_entries (employee_id, shift_id, created_at) VALUES (...)`
+  still succeeds (defaults yield `status='pending'`, `break_minutes=0`, `notes=''`).
+  `pay_run_id` is the Phase 3 finalised-pay-run lock hook (`NULL` = reopenable;
+  non-NULL = locked in a finalised pay run; Phase 3 has no pay-run table, tests
+  seed `pay_run_id` directly to simulate a lock). Indexes on
+  `(employee_id, work_date)`, `status` and `pay_run_id` are expected.
+
+### Pure domain helpers (`src/lib/timesheets.ts`, P3-T1)
+
+`src/lib/timesheets.ts` must exist and export these pure functions/values (no
+DB/React imports; may import pure helpers from `./rostering`), exercised by
+`tests/acceptance/ac-19-to-23-domain.test.mjs`:
+
+- **Input validation** —
+  `validateTimesheetInput({ startedAt, endedAt, breakMinutes?, notes?, timezone? })`
+  returns `{ ok, errors, durationMinutes?, payableMinutes?, breakMinutes?, workDate? }`:
+  timestamps must parse as valid ISO instants with `startedAt < endedAt`; span
+  must be `<= 1440` minutes; `durationMinutes = floor((endedAt - startedAt) / 60000)`;
+  `breakMinutes` (default 0) must be an integer `>= 0` and `< durationMinutes`;
+  `payableMinutes = durationMinutes - breakMinutes` must be `> 0`; notes
+  optional string max 1000 chars; `workDate` is the local date of `startedAt`
+  in `timezone` (default `Australia/Sydney`). Invalid input → `ok:false` and a
+  non-empty `errors` string array (no throw). Equal/reversed times, negative
+  break, break `>=` span, spans over 24h, sub-minute/zero-payable inputs and
+  invalid ISO/notes are all rejected.
+- **Metrics** —
+  `computeTimesheetMetrics({ startedAt, endedAt, breakMinutes, scheduledStartAt?, scheduledEndAt?, scheduledBreakMinutes?, timezone? })`
+  returns `{ workDate, durationMinutes, payableMinutes, scheduledPayableMinutes, varianceMinutes, varianceHours, lateMinutes, earlyMinutes, isLate, isEarly }`.
+  Linked iff both `scheduledStartAt` and `scheduledEndAt` are supplied:
+  `scheduledPayableMinutes = floor((scheduledEndAt - scheduledStartAt) / 60000) - (scheduledBreakMinutes ?? 0)`;
+  `varianceMinutes = payableMinutes - scheduledPayableMinutes`;
+  `varianceHours = round2(varianceMinutes / 60)`; `lateMinutes = max(0, floor((startedAt - scheduledStartAt) / 60000))`
+  and `isLate = lateMinutes > 5`; `earlyMinutes = max(0, floor((scheduledEndAt - endedAt) / 60000))`
+  and `isEarly = earlyMinutes > 5` (5-minute grace, strictly greater). When
+  unscheduled: `scheduledPayableMinutes`, `varianceMinutes`, `varianceHours`
+  are `null` and `lateMinutes/earlyMinutes` are `0`, `isLate/isEarly` `false`.
+- **Breaks/duration** —
+  `sumBreakMinutes(breaks, { asOf? })` floors each break's `(endedAt ?? asOf) - startedAt`
+  to whole minutes, clamps negative durations to 0 and sums them (active break
+  uses `asOf`, or 0 if neither `endedAt` nor `asOf`). Each break has
+  `{ startedAt, endedAt? }`.
+  `computeClockMetrics({ startedAt, endedAt?, breaks, asOf?, timezone? })`
+  returns `{ elapsedMinutes, breakMinutes, payableMinutes, isOnBreak, activeBreakId }`:
+  `elapsedMinutes = max(0, floor(((endedAt ?? asOf) - startedAt) / 60000))`,
+  `breakMinutes = sumBreakMinutes(breaks, { asOf: endedAt ?? asOf })`,
+  `payableMinutes = max(0, elapsedMinutes - breakMinutes)`, `isOnBreak` true iff
+  a break has no `endedAt`, `activeBreakId` that break's `id` (or `null`).
+- **State machine** —
+  `canTransitionTimesheetStatus(from, action, opts?)` returns `{ ok, to?, error? }`.
+  Actions: `edit` (pending|rejected → same status; approved rejected),
+  `approve` (pending→approved), `reject` (pending→rejected), `resubmit`
+  (rejected→pending), `reopen` (approved→pending only when `opts.payRunId` is
+  `null`/`undefined`; a non-null `payRunId` fails with an error matching
+  `/pay run|locked|finalis/i`). Any other from/action combination fails
+  (`ok:false`, non-empty `error`).
+- **Week grouping** —
+  `groupEntriesByWeek(entries, { weekStart? = "monday" } = {})` groups by the
+  business-timezone week containing each entry's `workDate` (Mon–Sun by
+  default) using `weekBounds`; returns groups sorted by `weekStart` descending
+  (`{ weekStart, weekEnd, totalPayableMinutes, totalPayableHours, entryIds, entries }`)
+  with entries sorted by `startedAt` ascending then `id` ascending, and totals
+  summing all included entries regardless of status.
+
+### HTTP/API contract
+
+All endpoints require the Phase 1 session cookie; unauthenticated calls return
+`401` JSON. Unknown fields in mutation bodies are rejected `400` (consistent
+with `rejectUnknownKeys` in existing routes); invalid/enum/numeric/ID payloads
+return `400` and cause no partial writes; nonexistent entity IDs in payloads →
+`400` (path IDs → `404` when unknown). Own-resource/role violations return
+`403` without changing data (read of another employee's timesheet entry or list
+filter → `403`; unknown entry → `404`). Clock and own-timesheet endpoints are
+available to any signed-in user with an employee profile (employees and manager
+Maya); manager-only endpoints return `403` to employees.
+
+**Clock JSON:**
+- `ClockBreak`: `{ id, clockSessionId, startedAt, endedAt, durationMinutes, active }`.
+- `ClockSession`: `{ id, employeeId, shiftId` (number|null), `locationId, locationName, areaId, areaName, startedAt, endedAt` (ISO|null), `notes, active` (boolean), `elapsedMinutes, breakMinutes, payableMinutes, isOnBreak` (boolean), `activeBreak: ClockBreak|null, breaks: ClockBreak[], createdAt, updatedAt }`.
+- `GET /api/clock` → `200 { serverNow, activeSession: ClockSession|null, scheduledShifts: Shift[], locations: [{ id, name }], areas: [{ id, name }] }`.
+  `scheduledShifts` are the caller's **published assigned** shifts for today
+  (`work_date` = today in business timezone), using the Phase 2 Shift JSON.
+  `activeSession` is only the caller's own active session.
+- `POST /api/clock-in` → `201 { session }`. Body is either `{ shiftId, notes? }`
+  (scheduled clock-in) or `{ locationId, areaId, notes? }` (unscheduled);
+  mixing/omitting both forms → `400`. Server sets `started_at` = request server
+  time (never client-supplied; timestamps are unknown fields → `400`); notes
+  default `''` max 1000. If caller already has an active session → `409` with no
+  new row. Scheduled validation: unknown/draft/unpublished shift → `404`;
+  published shift assigned to another employee → `403`; shift not today in
+  business timezone → `400` (error matching `/today/i`); location/area derive
+  from the shift. Unscheduled validation: location/area must exist (`400`) and
+  active caller required. Creates the `clock_sessions` row atomically.
+- `POST /api/clock-out` (optional body `{ notes? }`; `{}` allowed) → `200 { session, entry }`:
+  requires caller's active session else `409`; server sets `ended_at` = now,
+  auto-closes any active `clock_breaks` row at that same timestamp, computes
+  `durationMinutes = floor((ended_at - started_at) / 60000)`,
+  `breakMinutes = rounded-down summed closed break minutes`,
+  `payableMinutes = durationMinutes - breakMinutes`. If `payableMinutes <= 0`
+  (including a zero/sub-minute span, `durationMinutes <= 0`, or a break
+  covering the span, `breakMinutes >= durationMinutes`), return `400 { error }`
+  with **no** `timesheet_entries` row created and **no** partial writes: the
+  clock session remains active (`active:true`, `endedAt:null`), any active
+  break remains active with `endedAt:null` (notes/state unchanged), and there
+  is no closed session/break or leaked entry. Do not force a 60-second
+  validation window or substitute a minimum payable of 1 minute in clock-out or
+  on read. On success creates a `pending` `timesheet_entries` row in the same
+  transaction with `employee_id`, `shift_id` (when scheduled),
+  `location_id/area_id`, `work_date` (local date of `started_at`),
+  `started_at/ended_at`, `break_minutes`, `payable_minutes`, `notes`,
+  `source='clock'`, `created_by=employee_id`, `created_at`; when scheduled also
+  snapshots `scheduled_start_at`, `scheduled_end_at`,
+  `scheduled_break_minutes`, `scheduled_payable_minutes` from the linked
+  published shift. Persisted `payable_minutes` equals
+  `durationMinutes - breakMinutes` from the actual stored timestamps/breaks (no
+  min-1 patch). `session` reflects the ended state (`active:false`, `endedAt`,
+  breaks closed); `entry` is the `TimesheetEntry` JSON. Acceptance tests must
+  backdate a clock session via the existing fixture hook before expecting a
+  successful clock-out; an immediate/sub-minute clock-out is expected to
+  reject `400` with the session still active and no entry.
+- `POST /api/clock/breaks/start` (body `{}`) → `201 { session, break }`:
+  requires active session (`409` otherwise) and no active break (`409`
+  otherwise); server `started_at` = now.
+- `POST /api/clock/breaks/end` (body `{}`) → `200 { session, break }`: requires
+  active session and an active break (`409` otherwise); server `ended_at` =
+  now, never before `started_at` (negative duration rejected `400`/`409` without
+  negative persisted values). Further break/notes/clock-out calls after
+  clock-out return `409`.
+- `PATCH /api/clock/notes` body `{ notes }` (required string max 1000, empty
+  allowed) → `200 { session }`; requires active session (`409` otherwise) and
+  persists notes.
+
+**TimesheetEntry JSON:**
+`{ id, employeeId, employeeName, shiftId (number|null), locationId, locationName, areaId, areaName, workDate, startedAt, endedAt, breakMinutes, payableMinutes, payableHours, scheduledStartAt (ISO|null), scheduledEndAt (ISO|null), scheduledBreakMinutes (number|null), scheduledPayableMinutes (number|null), varianceMinutes (number|null), varianceHours (number|null), isLate (boolean), lateMinutes, isEarly (boolean), earlyMinutes, status ("pending"|"approved"|"rejected"), rejectionReason (string|null), notes, source ("clock"|"manual"), createdBy (number|null), createdByName, createdAt, updatedAt, approvedBy (number|null), approvedByName, approvedAt (ISO|null), rejectedBy (number|null), rejectedByName, rejectedAt (ISO|null), editedBy (number|null), editedByName, editedAt (ISO|null), resubmittedAt (ISO|null), payRunId (number|null) }`.
+Metrics (`payableMinutes`, variance, late/early) are recomputed on read/write
+from the actual stored timestamps/breaks using the pure helpers; linked
+fields/variance/late/early derive from the scheduled snapshot when `shiftId` is
+non-null, otherwise `varianceMinutes/varianceHours` are `null` and late/early
+false/0. All persisted/returned/read metrics must be mutually consistent with
+the stored actual/scheduled timestamps and breaks: `durationMinutes =
+floor((endedAt - startedAt) / 60000)`, `payableMinutes = durationMinutes -
+breakMinutes` (no min-1 read-time patch; a stored sub-minute clock entry with
+zero break reads `payableMinutes = 0` / `payableHours = 0`),
+`varianceMinutes = payableMinutes - scheduledPayableMinutes`, `varianceHours =
+round2(varianceMinutes / 60)`, `lateMinutes = max(0, floor((startedAt -
+scheduledStartAt) / 60000))`, `isLate = lateMinutes > 5`, `earlyMinutes =
+max(0, floor((scheduledEndAt - endedAt) / 60000))`, `isEarly = earlyMinutes >
+5`.
+
+- **List** — `GET /api/timesheets?weekStart=&date=&locationId=&employeeId=&status=&q=`:
+  - Employees get **own entries only**; a `employeeId` query naming another
+    employee → `403`; omitted/own `employeeId` allowed. Managers get all
+    entries; optional filters: `weekStart` must be a Monday `YYYY-MM-DD`
+    (`400` otherwise) selecting entries whose `workDate` is in that local
+    Mon–Sun week; `date` `YYYY-MM-DD` single work date; `locationId`; `employeeId`;
+    `status` in `pending|approved|rejected` (`400` otherwise); `q` optional text
+    filter over employee name/notes. Invalid dates/query ints/unknown query
+    location → `400`.
+  - `200 { entries: TimesheetEntry[], weeks: [{ weekStart, weekEnd, totalPayableMinutes, totalPayableHours, entryIds, entries }], totalPayableMinutes, totalPayableHours }`.
+    `weeks` groups the filtered `entries` via `groupEntriesByWeek` (newest week
+    first; totals sum all returned entries regardless of status); `entries` flat
+    list newest `workDate`/`startedAt` first (deterministic: `workDate DESC, startedAt DESC, id DESC`).
+- **Detail** — `GET /api/timesheets/[id]` → `200 { entry }`; employee may read
+  only own (`403` for another employee's row, `404` unknown); manager any.
+- **Edit** — `PATCH /api/timesheets/[id]` body subset of
+  `{ startedAt?, endedAt?, breakMinutes?, notes? }` (at least one editable
+  field; unknown fields → `400`). Allowed for own pending/rejected entries
+  (employees) and any pending/rejected entry (manager); foreign employee →
+  `403`; approved entry → `409` (changes nothing); missing/unknown entry →
+  `404`. Validates the resulting complete input with the same rules as
+  clock-out (`validateTimesheetInput`: start < end, span <= 24h, break integer
+  `>=0 < duration`, payable > 0; sub-minute/zero-payable/break-covered spans
+  rejected; notes max 1000) → `400` on failure with no change. Overnight
+  entries (end local date after start local date, span <=24h) are valid.
+  Recomputes `duration/payable/work_date` (from `startedAt` local date)
+  and metrics; never changes `status` (editing rejected keeps `rejected`);
+  records `edited_by` = acting user id, `edited_at`, `updated_at`; preserves
+  scheduled snapshot fields. Returns `200 { entry }`.
+- **Manual entry** — `POST /api/timesheets` (manager-only; employee `403`)
+  body `{ employeeId, locationId, areaId, startedAt, endedAt, breakMinutes?, notes? }`
+  (unknown fields → `400`; no `shiftId`). Employee must exist and be active
+  (`400` invalid/inactive), location/area must exist (`400`). Same timing/break
+  validation as clock-out (`400` for invalid ranges, sub-minute/zero-payable/
+  break-covered spans, with no row created; `workDate` from local `startedAt`;
+  overnight entries ending on the next local day are valid). Creates an
+  unscheduled `source='manual'` pending entry with `shift_id`/scheduled fields
+  null, `created_by` = manager id, `created_at/updated_at`; returns
+  `201 { entry }`.
+- **Approve** — `POST /api/timesheets/[id]/approve` (manager-only, body `{}`) →
+  `200 { entry }`: only pending (`409` otherwise, including already
+  approved/rejected); sets `status='approved'`, `approved_by` = manager id,
+  `approved_at` = now, `updated_at`; clears no other fields; creates a
+  `timesheet_approved` notification for the entry's employee
+  (`entityType:'timesheet_entry'`, `entityId: entry.id`, non-empty `title` with
+  `Timesheet approved`, non-empty `body`).
+- **Reject** — `POST /api/timesheets/[id]/reject` (manager-only) body
+  `{ reason }` (required non-empty after trim, max 1000; missing/blank → `400`
+  no change) → only pending (`409` otherwise) → `200 { entry }`: sets
+  `status='rejected'`, `rejection_reason`, `rejected_by` = manager id,
+  `rejected_at` = now, `updated_at`; creates a `timesheet_rejected` notification
+  for the employee with non-empty title/body whose body includes the reason
+  string (`entityType:'timesheet_entry'`, `entityId: entry.id`).
+- **Resubmit** — `POST /api/timesheets/[id]/resubmit` body `{}` (owner employee
+  or manager; other employee `403`) → only rejected (`409` otherwise) →
+  `200 { entry }`: sets `status='pending'`, `resubmitted_at` = now,
+  `rejection_reason = NULL`, `updated_at` (approval fields stay null); audit
+  edit fields preserved. (Rejected → edit → resubmit → approve loop works.)
+- **Reopen** — `POST /api/timesheets/[id]/reopen` (manager-only, body `{}`) →
+  only approved (`409` otherwise) and only when `pay_run_id IS NULL`; when
+  `pay_run_id IS NOT NULL` → `409` error matching `/pay run|locked|finalis/i`
+  with no changes. Success: `status='pending'`, `approved_by/approved_at = NULL`,
+  `rejection_reason = NULL`, `edited_by` = manager id, `edited_at` = now,
+  `updated_at`; returns `200 { entry }`.
+- **Bulk approve** — `POST /api/timesheets/bulk-approve` (manager-only) body
+  `{ ids: number[] }` (non-empty array of unique positive integers; duplicates/
+  empty/invalid → `400`) → validates every id atomically: unknown id → `404`,
+  any entry not pending → `409`; on any failure **no** entry changes and no
+  notification is created. On success all selected entries become approved with
+  the same metadata as single approve, one `timesheet_approved` notification
+  per entry, returns `200 { entries: TimesheetEntry[], approvedCount }`.
+- **Notifications:** approval/rejection only create the types above for the
+  timesheet's owning employee (never other users); existing Phase 2
+  notification list/read endpoints deliver them newest-first.
+
+**Error status summary:** unauthenticated `401`; employee hitting
+manager-only endpoints (`POST /api/timesheets`, approve/reject/reopen/bulk) or
+another employee's resources `403`; unknown path ids `404`; draft/unpublished
+shift clock-in `404`; second active clock-in / break-state conflicts /
+duplicate bulk ids already non-pending / approved-edit or wrong-status
+transition / reopen locked `409`; malformed/unknown fields/out-of-range payloads
+`400`; invalid JSON `400`.
+
+### UI, responsive and accessibility contract (AC-19..AC-23, AC-35)
+
+All authenticated pages keep the Phase 1 shell, visible `h1`, labels and
+`role="alert"` errors, keyboard reachability, Escape/backdrop dialog close via
+`Modal`, touch targets `>= 40px` on mobile primary controls, and no horizontal
+overflow at 1280px or 390px. Errors from API actions render in the documented
+`role="alert"` region and never cause optimistic state changes.
+
+**Home clock card (`/home`, desktop + mobile):** `[data-testid="clock-card"]`
+visible for employees and manager Maya. Contains `[data-testid="clock-now"]`
+(current business-timezone time text). When no active session:
+- radio options `Scheduled shift` and `Unscheduled shift` (accessible radio
+  labels); selecting Scheduled shows select labelled `Today's shift` (first
+  option `Choose a shift` value `""`, then today's published assigned caller
+  shifts with option value = shift id and text including `start12 – end12 ·
+  area`); selecting Unscheduled shows selects labelled `Clock location`
+  (options locations) and `Clock area` (options areas); both modes show
+  `Clock notes` input/textarea; primary button `Clock in`;
+  `[data-testid="clock-error"]` has `role="alert"` (only while error present).
+- Error from API (e.g. `409`) renders in `[data-testid="clock-error"]`, leaves
+  form usable and no active state.
+- **Offline writes:** when offline (`navigator.onLine === false` or fetch
+  fails), Clock in / Clock out / Start break / End break / Save notes must fail
+  cleanly: show a visible error in `[data-testid="clock-error"]` matching
+  `/online|network|offline/i`, do not optimistically enter/modify active state
+  and do not queue a retry; after reconnect/reload no session/entry exists
+  unless the user acts again.
+When active: `[data-testid="active-clock"][data-on-break="true|false"]` visible
+(clock-in form hidden) containing `[data-testid="clock-elapsed"]` text
+`{h}h {mm}m` (e.g. `2h 00m`, from server session startedAt/elapsed),
+`[data-testid="clock-break-state"]` text `On break` or `Working`,
+`[data-testid="clock-break-total"]` text `Break: {n} min`; button `Start break`
+only when not on break, button `End break` only when on break; notes input
+labelled `Clock notes` + button `Save notes` (persists via PATCH notes); button
+`Clock out` (calls clock-out; on success active container disappears and the
+clock-in form returns). Errors render in `[data-testid="clock-error"]`.
+Mobile primary buttons (`Clock in`, `Clock out`, `Start break`, `End break`,
+`Save notes`) are at least 40px tall at 390px.
+
+**Employee `/timesheets` (desktop + mobile):** `h1` includes `Timesheets`;
+container `[data-testid="employee-timesheets"]`; `[data-testid="timesheet-error"]`
+`role="alert"` for action errors. Week groups
+`[data-testid="timesheet-week"][data-week-start="YYYY-MM-DD"][data-total-payable-minutes="<int>"]`
+newest first, each with `[data-testid="timesheet-week-total"]` text
+`{hours} h` (minutes/60, up to 2 decimals, e.g. `7.5 h`, `13.5 h`, `4 h`).
+Entries nested in their week:
+`[data-testid="timesheet-entry"][data-entry-id][data-status="pending|approved|rejected"][data-work-date]`
+with:
+- `[data-testid="entry-date"]` visible date text;
+- `[data-testid="entry-actual"]` `Actual {start12} – {end12}`;
+- `[data-testid="entry-scheduled"]` only when linked: `Scheduled {start12} – {end12}`;
+- `[data-testid="entry-break"]` `Break: {n} min`;
+- `[data-testid="entry-payable"][data-payable-minutes]` `Payable: {hours} h`;
+- `[data-testid="entry-variance"][data-variance-minutes]` only when linked:
+  `Variance: {signedHours} h` (prefix `+` for positive, `-` for negative);
+- `[data-testid="entry-late"]` only when `isLate`, text `Late`;
+  `[data-testid="entry-early"]` only when `isEarly`, text `Early`;
+- `[data-testid="entry-status"]` text `Pending`/`Approved`/`Rejected` (text
+  cue, not colour only); `[data-testid="entry-notes"]` when notes non-empty;
+  `[data-testid="entry-rejection-reason"]` when rejected (contains reason);
+  `[data-testid="entry-approval-meta"]` when approved (contains approver name
+  and `<time datetime>` of approval); `[data-testid="entry-audit-meta"]` when
+  edited (contains editor name and `<time datetime>` of edit).
+- Pending/rejected rows expose button `Edit`; rejected rows expose button
+  `Resubmit` (resubmits and updates row to Pending without a dialog); approved
+  rows expose neither.
+- `Edit` opens `role="dialog"` accessible name `Edit timesheet entry` prefilled
+  with labelled inputs `Date` (date; the local start date), `Start time`,
+  `End date` (date; a distinct input from `Date`, initialized from the entry's
+  local end date, so an overnight entry is prefilled with the next local day),
+  `End time`, `Unpaid break (minutes)`, `Notes`; buttons `Save entry`,
+  `Cancel`. Tests locate the new control as `getByLabel(/^end date$/i)` on a
+  `type="date"` input; the `Date` label remains the start date. `startedAt` is
+  computed from `Date` + `Start time` and `endedAt` from `End date` + `End
+  time` in the business timezone. Saving an overnight edit (end local date
+  after start local date) succeeds, closes the dialog, refreshes the row and
+  recalculates payable/variance/audit metadata without a validation alert;
+  server validation errors (including same-date `End time <= Start time` or a
+  zero/sub-minute/break-covered span) show in `role="alert"` inside the dialog
+  keeping it open and changing nothing. Escape/backdrop closes and restores
+  focus. Dialog fits inside 390px and 1280px without horizontal overflow; mobile
+  row `Edit`/`Resubmit` controls are at least 40px tall.
+
+**Manager `/timesheets` (desktop + mobile):** `h1` includes `Timesheets`;
+container `[data-testid="manager-timesheets"]`;
+`[data-testid="timesheet-error"]` `role="alert"`. Filter bar
+`[data-testid="timesheet-filters"]`: input labelled `Week of` (`type="date"`,
+filters to local Mon–Sun week), selects labelled `Location` (option
+`All locations` value `""` + locations), `Employee` (`All employees` value
+`""` + active staff full names), `Status` (`All statuses` `""`, `Pending`,
+`Approved`, `Rejected`), and button `Clear filters`; filters apply immediately
+on change. List rows
+`[data-testid="manager-timesheet-entry"][data-entry-id][data-status][data-employee-id]`
+show `[data-testid="entry-employee"]`, date, and the same detail selectors as
+employee rows (`entry-scheduled`, `entry-actual`, `entry-break`,
+`entry-payable` with data attrs, `entry-variance`, `entry-late`,
+`entry-early`, `entry-status`, `entry-notes`, `entry-rejection-reason`,
+`entry-approval-meta`, `entry-audit-meta`); approved locked rows
+(`payRunId != null`) show `[data-testid="entry-locked"]` text and a `Reopen`
+button with `disabled`. Row controls: pending rows have checkbox
+`[data-testid="entry-select"]` with accessible name `Select entry {id}`,
+`Edit`, `Approve`, `Reject`; rejected rows have `Edit`; approved rows have
+`Reopen` (enabled only when `payRunId == null`). Toolbar button
+`Approve selected` (disabled when no selection) bulk-approves selected pending
+rows, clears selection and refreshes. `Approve`/`Reopen` act directly and
+refresh; `Reject` opens `role="dialog"` accessible name
+`Reject timesheet entry` with labelled `Rejection reason` and buttons
+`Confirm rejection`, `Cancel`; blank/whitespace reason shows an error in
+`role="alert"` inside the dialog without closing/calling API; valid reason
+closes and updates the row to Rejected with reason visible. `Edit` opens the
+same `Edit timesheet entry` dialog (same `Date`/`End date` prefill and overnight
+edit support). Button `Add manual entry` opens `role="dialog"` accessible name
+`Add manual entry` with labelled selects `Employee`, `Location`, `Area`,
+inputs `Date` (date; the local start date), `Start time`, `End date` (date; a
+distinct input from `Date`, located by `getByLabel(/^end date$/i)`, defaulting
+to the start `Date` for new entries and editable to the next local day for
+overnight entries), `End time`, `Unpaid break (minutes)`, `Notes`, and buttons
+`Save entry`, `Cancel`. `startedAt` is computed from `Date` + `Start time` and
+`endedAt` from `End date` + `End time` in the business timezone; an overnight
+entry with next-day `End date` saves and creates a pending manual entry with
+`workDate` = start local date, stored overnight timestamps and payable =
+duration - breaks. Server validation errors (including same-date `End time <=
+Start time` or a zero/sub-minute/break-covered span) show in `role="alert"`
+inside the dialog and keep it open writing nothing; valid save closes,
+refreshes, and creates a pending manual entry (createdBy = manager). Dialogs
+fit inside 390px and 1280px without horizontal overflow, close on
+Escape/backdrop with focus restore, and mobile primary controls are `>= 40px`
+tall.
+
+### Manual validation (Phase 3 acceptance)
+
+Inherently subjective/manual checks recorded here instead of brittle automated
+assertions:
+
+- Visual taste review of the Home clock card (mobile + desktop) and employee/
+  manager `/timesheets` (week cards, status pills, variance/late/early
+  indicators, edit/reject/manual dialogs) against `deputy_extract_taste/`:
+  typography, spacing, colour tokens, no pure-black text/heavy shadows/pill
+  primary CTAs, touch sizing.
+- Live elapsed timer updates while clocked in (without manual reload) and
+  break-state/accumulated-break presentation during a real work session.
+- Full fresh-`db:reset` employee + manager walkthrough: scheduled clock-in →
+  breaks → notes → clock-out → manager review/edit/manual/approve/reject/bulk/
+  reopen → employee edit/resubmit → notifications, on desktop and 390px handset.
+- Visual review of the new `End date` control in `Edit timesheet entry` and
+  `Add manual entry` at 1280px and 390px: start vs end date clarity, next-day
+  prefill for overnight entries, touch sizing, and an overnight create/edit
+  walkthrough on a handset.
+- Offline banner/online-only messaging and service-worker behavior with real
+  network throttling; confirm no queued writes replay after reconnect.
+
+## Phase 2 tasks (completed — verified PASS at ae4d949)
+
+Phase 2 builds on the verified Phase 1 foundation (`src/lib/db.ts`,
+`src/lib/schema.ts` migrations, `src/lib/store.ts`, `src/lib/auth.ts` guards,
+`src/lib/validation.ts`, `src/lib/errors.ts`, `src/components/AppShell.tsx`,
+`src/app/globals.css` tokens and existing `/schedule` and `/calendar`
+placeholders). All Phase 2 work stays local on `factory/phase-2-rostering`.
+Dates/times are handled in the business timezone (`Australia/Sydney`, including
+DST boundaries); store UTC timestamps/ISO strings in SQLite and derive local
+day/time display consistently across schedule, availability, leave and tests.
+Domain rules belong in pure/testable modules plus transactional DB helpers.
+
+### P2-T1 Schema, migrations, domain time/conflict helpers and tests
+
+- **Scope:** add migration `002_phase2_rostering` (new tables only; keep
+  Phase 1 schema intact) for shifts (employee nullable for open shifts,
+  location, area, date, start/end times or UTC start/end, unpaid break minutes,
+  notes, status draft/published, timestamps), open-shift requests, recurring
+  weekly availability (per weekday available flag + optional start/end), date-
+  specific availability blocks, leave requests (type Annual/Sick-Personal/
+  Unpaid, inclusive start/end dates, reason, status pending/approved/declined/
+  cancelled, manager note, decision metadata), shift offers (+ eligible
+  location/named coworker, note, status, accepted-by metadata), shift swaps
+  (requesting shift, target shift, requester/target employee, note, status,
+  acceptance metadata, manager metadata), and notifications (per-user,
+  type, title/body, related entity, read_at, created_at). Add any columns
+  needed for a future linked-timesheet deletion guard without breaking Phase 1
+  tests (`timesheet_entries` groundwork or equivalent check hook for AC-10).
+- **Domain helpers:** `Australia/Sydney` local date/time ↔ UTC conversion using
+  built-in Intl (no new runtime dependency), Monday–Sunday week bounds, shift
+  duration/payable minutes (`end - start - break`), interval overlap, weekly
+  availability match with optional times, date-specific unavailability,
+  inclusive leave day counts, and conflict/warning evaluation:
+  - hard error: invalid shift timing (end after start, duration <= 24h,
+    `0 <= break < duration`), overlap with another non-deleted shift for the
+    same assigned employee, assignment on date covered by approved leave;
+  - soft warning: outside weekly availability or on date-specific unavailable
+    date, returned in API `warnings` array and rendered on shift/legend.
+  Seed data: no active Phase 1 seed breakage; optionally deterministic seeded
+  availability/leave/shift fixtures may be added only if Phase 1 seed tests
+  still pass (prefer tests creating their own data via APIs/reset).
+- **Acceptance criteria:** AC-9, AC-10, AC-11, AC-14, AC-15 (groundwork),
+  AC-33.
+- **Automated validation:** `npm test` (unit tests for timezone/DST conversion,
+  week bounds, duration/break rules, overlap, availability matching, leave day
+  counts, conflict vs warning classification, migration idempotence/seed
+  reset); `npm run db:reset`; `npm run gate`.
+- **Manual validation:** `npm run db:reset` runs cleanly on an existing Phase 1
+  DB and fresh DB; no DB files tracked.
+- **Dependencies or blockers:** verified Phase 1 foundation.
+- **Rollback:** revert P2-T1 commits; migrations are additive and `db:reset`
+  restores baseline.
+
+### P2-T2 Manager schedule API and Week-by-Area shell (desktop + mobile)
+
+- **Scope:** schedule/shift APIs (manager-authored) with consistent auth/RBAC
+  and JSON errors:
+  - list/get schedule for a week + location (+ optional employee/area/search
+    filters) returning shifts grouped/annotated for manager view, published
+    team view, and employee own view (see P2-T3); draft shifts only to
+    managers;
+  - create/edit/duplicate/delete shifts with all AC-10 fields and draft or
+    published status; `publish`/`unpublish` single shift and publish all drafts
+    in a week; server-side validation + hard conflicts (`409`/`400` per
+    contract) + soft `warnings` array; published shift delete blocked once a
+    linked timesheet entry exists;
+  - notification generation hook/records for shift publish/assignment/change/
+    cancellation (rendered by P2-T8).
+- **UI:** manager `/schedule` desktop Week by Area grid Mon–Sun with
+  previous/next/today navigation, location switcher, employee search/filter,
+  area bands with colour pills, shift blocks positioned by day and grouped by
+  area, Open shifts section, and status legend (empty, published, draft, open,
+  warnings, leave, unavailable). Shift dialog for create/edit/duplicate/delete
+  with employee or open/unassigned, location, area, date, start/end, unpaid
+  break, notes, draft/published, publish/unpublish controls. Mobile schedule
+  day list/week view with date navigation and create/edit via touch-friendly
+  controls; no horizontal overflow at 390px; manager placeholders replaced with
+  real data.
+- **Acceptance criteria:** AC-9, AC-10, AC-11, AC-18 (event hooks).
+- **Automated validation:** `npm test`; `npm run test:e2e` (manager builds,
+  saves drafts, publishes/unpublishes, edits/duplicates/deletes, reload
+  persistence, location switch, search/filter, legend; conflict overlap/leave
+  rejection; availability warning visible; mobile 390px no overflow);
+  `npm run gate`.
+- **Manual validation:** desktop Week-by-Area visual review against
+  `deputy_extract_taste` desktop taste; handset schedule check; verify draft
+  shifts invisible to employees.
+- **Dependencies or blockers:** P2-T1.
+- **Rollback:** revert P2-T2 commits; `/schedule` returns to placeholder.
+
+### P2-T3 Employee calendar, personal schedule and upcoming shifts
+
+- **Scope:** employee-facing published schedule APIs/views using the shared
+  schedule engine: personal `/calendar` week grid (desktop) and mobile weekly
+  schedule + day list showing only that employee's published shifts with date,
+  start–end time, area, location, break, duration and status (including
+  pending offer/swap state), weekly shift count and total hours; upcoming
+  shifts on `/home`; read-only published team Week-by-Area view for employees;
+  enforce that draft shifts are never exposed via any page or API response;
+  role/ownership hardening (employee cannot request another employee's private
+  calendar data beyond published team schedule).
+- **Acceptance criteria:** AC-12, AC-3, AC-33.
+- **Automated validation:** `npm test`; `npm run test:e2e` (employee calendar
+  desktop + mobile weekly/day list and totals, Home upcoming shifts, team
+  read-only view, draft invisibility server-side/UI, RBAC checks); `npm run
+  gate`.
+- **Manual validation:** desktop and 390px calendar/day-list visual review; no
+  horizontal overflow; verify draft shift created as manager never appears for
+  employee.
+- **Dependencies or blockers:** P2-T1, P2-T2.
+- **Rollback:** revert P2-T3 commits; `/calendar` and Home return to
+  placeholders.
+
+### P2-T4 Open shifts and requests
+
+- **Scope:** open shift creation/assignment lifecycle: manager can create an
+  unassigned published open shift; employees see open shifts for their
+  location(s) and submit a request to work one; manager can assign any active
+  employee directly or approve one requester; assignment fills the shift (now
+  published assigned), marks other pending requests not selected, re-validates
+  AC-11 conflicts (overlap/leave hard errors; availability warnings), and
+  creates notifications for affected employees. UI on manager schedule + mobile
+  day list, employee calendar/mobile open shifts; actions guarded and
+  transactional.
+- **Acceptance criteria:** AC-13, AC-11, AC-18.
+- **Automated validation:** `npm test` (state transitions, conflicts,
+  transaction rollback); `npm run test:e2e` (open shift visible to location
+  employees, request, direct assign, approve requester, other requests not
+  selected, conflict rejection, notifications created); `npm run gate`.
+- **Manual validation:** manager Open shifts section + mobile request flow
+  review; verify non-matching location employees do not see the open shift.
+- **Dependencies or blockers:** P2-T2, P2-T3.
+- **Rollback:** revert P2-T4 commits; open shifts revert to unassigned rows
+  with no request flow.
+
+### P2-T5 Availability management
+
+- **Scope:** employee weekly availability editor (per weekday: available or
+  unavailable, optional start/end time) and date-specific unavailable entries
+  with add/remove; persistence via authenticated APIs; manager visibility
+  while scheduling (availability info and unavailable markers on schedule/
+  calendar); feed AC-11 soft warnings; employee self only, manager read
+  visibility; compact responsive UI reachable from profile/schedule/calendar
+  and mobile Account menu. No half-day availability complexity.
+- **Acceptance criteria:** AC-14, AC-11.
+- **Automated validation:** `npm test` (validation, own-only authorization,
+  persistence); `npm run test:e2e` (employee edits weekly + date block, reload
+  persists, manager sees markers and warning on out-of-availability
+  assignment, no overflow mobile/desktop); `npm run gate`.
+- **Manual validation:** availability editor desktop + 390px check; verify
+  unavailable marker appears on manager schedule and employee calendar.
+- **Dependencies or blockers:** P2-T1, P2-T2, P2-T3.
+- **Rollback:** revert P2-T5 commits.
+
+### P2-T6 Leave/time-off requests and approvals
+
+- **Scope:** leave lifecycle: employee requests Annual, Sick/Personal or
+  Unpaid leave with start date, end date and reason; view own leave balances/
+  history; cancel a pending request; manager approves or declines with
+  optional note; approval rejects overlapping pending/approved requests and
+  insufficient Annual/Sick balance (whole days inclusive), deducts requested
+  days on approval; decline/cancel never deducts; approved leave appears on
+  calendars/schedule and blocks shift assignment per AC-11; cancelling approved
+  leave restores balance; each decision creates employee notification. All
+  multi-record balance/status changes atomic; RBAC/own-only enforced.
+- **Acceptance criteria:** AC-15, AC-11, AC-18, AC-3.
+- **Automated validation:** `npm test` (balance math, overlap rejection,
+  insufficient balance, cancel restore, transactions); `npm run test:e2e`
+  (employee request/history/cancel, manager approve/decline, balance update and
+  restore, calendar/schedule display, shift assignment blocked, notifications,
+  cross-user denial); `npm run gate`.
+- **Manual validation:** leave request/history mobile + desktop review;
+  manager approval UI.
+- **Dependencies or blockers:** P2-T1, P2-T2, P2-T5.
+- **Rollback:** revert P2-T6 commits; leave rows removed by `db:reset`.
+
+### P2-T7 Shift offers and shift swaps
+
+- **Scope:** coverage and swap workflows with strict transactional conflict
+  re-validation:
+  - **Offers (AC-16):** employee offers own published shift for coverage to
+    whole location or named active coworker with optional note; withdraw
+    pending offer; eligible coworkers accept; manager approves or declines
+    accepted offers; approval reassigns shift only after re-running AC-11
+    checks (blocks with clear error on conflict); shift remains with original
+    employee until approval; involved users notified.
+  - **Swaps (AC-17):** employee requests swap of one own published shift with
+    one published shift of another active employee (same business, optional
+    note); target employee accepts or declines; manager review dialog compares
+    both slots with optional note and Approve/Decline; approval atomically
+    swaps both assignments after conflict validation (conflicts block approval
+    with no partial change); declines/withdrawals leave both unchanged;
+    involved users notified.
+  - UI dialogs responsive on desktop and handset; APIs guarded by participant/
+    manager checks and reject inactive/other-user shifts.
+- **Acceptance criteria:** AC-16, AC-17, AC-11, AC-18, AC-3.
+- **Automated validation:** `npm test` (state machines, conflict rollback,
+  atomic swap, authorization); `npm run test:e2e` (offer create/accept/manager
+  approve + reassignment + conflict block + withdraw; swap request/accept/
+  manager compare-and-approve + slot swap + conflict block + decline/withdraw
+  unchanged; notifications; mobile dialog review no overflow); `npm run gate`.
+- **Manual validation:** handset swap dialog + offer flow review; verify both
+  shifts unchanged after decline/withdraw and after blocked approval.
+- **Dependencies or blockers:** P2-T2, P2-T3, P2-T5, P2-T6.
+- **Rollback:** revert P2-T7 commits; shifts remain as originally assigned.
+
+### P2-T8 Notification center (desktop bell + mobile list)
+
+- **Scope:** per-user notification APIs (list newest first, unread count, mark
+  read / mark all read) with strict user isolation; generate notifications for
+  all AC-18 actions (publish/assignment/change/cancellation, open-shift request
+  outcomes, leave decisions, offer/swap decisions); desktop shell bell with
+  unread badge/popover; mobile notifications list reachable from shell/Account
+  menu; opening marks read and unread count updates/persists across reload;
+  timestamps and empty states; accessible labels/keyboard/Escape behavior.
+- **Acceptance criteria:** AC-18, AC-3, AC-33.
+- **Automated validation:** `npm test` (unread/read persistence, user
+  isolation); `npm run test:e2e` (events create notifications, badge count,
+  popover/list newest-first, mark read persists after reload, another user
+  never sees notifications, mobile list layout); `npm run gate`.
+- **Manual validation:** desktop bell/popover + mobile list visual review; no
+  overflow; keyboard/Escape closes popover.
+- **Dependencies or blockers:** P2-T2, P2-T4, P2-T6, P2-T7 (hooks exist; can
+  implement shell UI in parallel once API contract is set).
+- **Rollback:** revert P2-T8 commits; bell placeholder removed, records remain
+  inert.
+
+### P2-T9 Phase 2 regression, documentation and gate hardening
+
+- **Scope:** consolidate/extend unit + E2E coverage for AC-9..AC-18 (desktop
+  and mobile viewports, deterministic isolated DB, creation of test fixtures
+  via APIs and cleanup); confirm all Phase 1 tests still pass without changes;
+  update `README.md` (schedule/availability/leave/offers/swaps/notifications
+  usage, seed/demo walkthrough) and `AGENTS.md` if commands/notes change;
+  `git diff --check`; no secrets/generated DBs/stray files or `.pipeline`/taste
+  files tracked; verify `npm run db:reset`, `npm run gate`, `npm run test:e2e`.
+- **Acceptance criteria:** AC-9, AC-10, AC-11, AC-12, AC-13, AC-14, AC-15,
+  AC-16, AC-17, AC-18, plus regression AC-1..AC-8, AC-33, AC-34.
+- **Automated validation:** `npm run db:reset`; `npm run gate`; `npm run
+  test:e2e`; `git diff --check`; `git status --short`.
+- **Manual validation:** end-to-end manager + employee walkthrough from fresh
+  `db:reset`: build/publish week, employee calendar, open shift request,
+  availability edit, leave request/approval, offer and swap approval, read
+  notifications; desktop + 390px visual/taste check; no horizontal overflow.
+- **Dependencies or blockers:** P2-T1–P2-T8.
+- **Rollback:** revert specific task commits; final Phase 2 rollback is
+  reverting all `factory/phase-2-rostering` commits locally.
+
+## Phase 2 acceptance contract (adopted at /acceptance, 2026-12-24)
+
+These are the exact test-harness interfaces the Phase 2 red acceptance tests in
+`tests/acceptance/` and `e2e/` address. They are derived from `SPEC.md` AC-9..AC-18
+(plus AC-3/AC-33/AC-35 regression) and P2-T1..P2-T9; P2-T1..P2-T9 must wire the
+app to them without changing product scope. Dates (`date`, `work_date`,
+`startDate`, `endDate`) are local `Australia/Sydney` calendar dates
+`YYYY-MM-DD`; clock times are local 24-hour `HH:MM`; API timestamps are UTC
+ISO-8601 dates (`...Z`).
+
+### Schema (migration `002_phase2_rostering`)
+
+`npm run db:reset` on an empty or existing Phase 1 DB must apply
+`002_phase2_rostering` (row in `migrations`) and create the following tables
+and required columns (extra columns/indexes allowed; snake_case; money in cents,
+time in minutes where applicable):
+
+- `shifts`: `id, employee_id` (nullable; NULL = unassigned/open), `location_id, area_id, work_date, start_time, end_time, break_minutes, notes, status, created_at, updated_at`. `status` is `draft|published`. Open shifts are published rows with `employee_id IS NULL`.
+- `open_shift_requests`: `id, shift_id, employee_id, status, created_at, updated_at`; `status` is `pending|approved|not_selected|withdrawn`.
+- `availability_weekly`: `id, employee_id, weekday, available, start_time, end_time, created_at, updated_at`; `weekday` is lowercase `monday..sunday`, `available` boolean/integer, optional same-day `start_time`/`end_time` `HH:MM`.
+- `availability_date_blocks`: `id, employee_id, date, created_at`.
+- `leave_requests`: `id, employee_id, type, start_date, end_date, reason, status, manager_note, decided_by, decided_at, created_at, updated_at`; `type` is `annual|sick|unpaid`, `status` is `pending|approved|declined|cancelled`; inclusive whole-day date ranges.
+- `shift_offers`: `id, shift_id, original_employee_id, target_type, target_employee_id, target_location_id, note, status, accepted_by, accepted_at, manager_note, decided_by, decided_at, created_at, updated_at`; `target_type` is `location|employee`; `status` is `pending|accepted|withdrawn|approved|declined`.
+- `shift_swaps`: `id, requester_shift_id, target_shift_id, requester_id, target_employee_id, note, status, accepted_at, manager_note, decided_by, decided_at, created_at, updated_at`; `status` is `pending|accepted|declined|withdrawn|approved`.
+- `notifications`: `id, user_id, type, title, body, entity_type, entity_id, read_at, created_at`; per-user rows, `read_at` nullable.
+- `timesheet_entries` (Phase 2 minimal linked-timesheet hook for AC-10; Phase 3 may add nullable/defaulted columns, these columns must remain insertable with only `employee_id, shift_id, created_at`): `id, employee_id, shift_id, created_at`.
+- Accepted leave/availability hard/soft rules: approved leave covering a shift's `work_date` makes assignment a hard conflict (`409`); overlap with another non-deleted shift of the same employee is a hard conflict (`409`). Availability mismatch or a date-specific block is a non-blocking warning (`warnings` arrays); with no saved weekly rules an employee is available all day.
+
+### Pure domain helpers (P2-T1)
+
+`src/lib/rostering.ts` must exist and export these pure functions (no DB/React
+imports), exercised by `tests/acceptance/ac-11-domain.test.mjs`:
+
+- `localToUtc(date, time, timezone = "Australia/Sydney"): string` → ISO UTC string for a local date/time, correct on both DST boundaries; `utcToLocal(iso, timezone = "Australia/Sydney"): { date, time }`.
+- `weekBounds(date, weekStart = "monday"): { startDate, endDate, days }` → the Monday–Sunday dates of the week containing `date`, DST-safe.
+- `shiftDurationMinutes(startTime, endTime, breakMinutes): number` → net payable minutes (`end - start - break`), `endTime < startTime` means next day; equal times are invalid.
+- `validateShiftTiming({ date, startTime, endTime, breakMinutes, timezone = "Australia/Sydney" }): { ok: boolean, errors: string[], durationMinutes?: number, startAt?: string, endAt?: string }` → rejects equal times, `breakMinutes < 0`, `breakMinutes >= span` (span = end-start, max 24h) and cross-midnight end normalization; `startAt`/`endAt` use DST-aware UTC conversion.
+- `intervalsOverlap(aStart, aEnd, bStart, bEnd): boolean` → half-open interval overlap (touching endpoints do not overlap; ISO strings and/or Date accepted).
+- `leaveDaysInclusive(startDate, endDate): number` → inclusive whole-day count.
+
+### HTTP/API contract
+
+All endpoints below require the Phase 1 session cookie and return the Phase 1
+consistent `{ error: string }` JSON errors (400/401/403/404/409, no leaks).
+Unauthenticated requests return `401` JSON; manager-only mutations return
+`403` JSON to employees without changing data; own-resource violations return
+`403` (or `404` where noted) without changing data. Every mutation is
+validated server-side all-or-nothing; multi-row operations (open-shift
+assignment, offer/swap approval, leave approve/cancel) run in transactions.
+Unknown/nonexistent location/area/employee IDs in payloads → `400`.
+
+**Shift JSON** used throughout: `{ id, employeeId: number|null, employeeName:
+string|null, locationId, locationName, areaId, areaName, areaColour, date:
+"YYYY-MM-DD", startTime: "HH:MM", endTime: "HH:MM", breakMinutes, notes, status:
+"draft"|"published", isOpen: boolean (employeeId null AND published), startAt,
+endAt (UTC ISO), durationMinutes (net = span - break), warnings: [{ code:
+"availability"|"unavailable_date", message: string }], offerPending?: boolean,
+swapPending?: boolean }`. `durationMinutes`/startAt/endAt/warnings are computed
+server-side; cross-midnight is `endTime < startTime`. Equal start/end is `400`.
+
+- `GET /api/schedule?weekStart=YYYY-MM-DD&locationId=<id>&employeeId=<id>&areaId=<id>&q=<text>` (any signed-in user). `weekStart` defaults to the current Monday in `Australia/Sydney`; must be a Monday date or `400`. Managers receive all matching shifts (draft + published, open included); employees receive **only published** shifts (never drafts) for the published team Week-by-Area view. Response `200 { weekStart, weekEnd, locationId, shifts: Shift[], openShifts: Shift[] (published, employeeId null subset), leave: [{ id, employeeId, employeeName, type, startDate, endDate, status }] (approved leave overlapping the week for included employees), unavailable: [{ employeeId, date, source: "date_block"|"weekly_unavailable" }] }`. Optional filters narrow `shifts`; `locationId` omitted returns all locations. Drafts never appear for employees in any response or page.
+- `GET /api/calendar?weekStart=YYYY-MM-DD` (signed-in user; always the caller). Employee `employeeId` query is ignored or `403`, never another employee. Response `200 { weekStart, weekEnd, shifts: Shift[] (own published only, with offerPending/swapPending), totals: { shiftCount, totalMinutes, totalHours }, leave: [{ id, type, startDate, endDate, status }] (own approved leave overlapping the week), unavailable: [{ date, source }], openShifts: Shift[] (published open shifts at caller's primary location in the week) }`.
+- `POST /api/shifts` (manager-only) body `{ employeeId?: number|null, locationId, areaId, date, startTime, endTime, breakMinutes?, notes?, status?: "draft"|"published" }` (defaults `breakMinutes: 0, notes: "", status: "draft"`). Validates timing/ranges and hard conflicts; `201 { shift, warnings }`. Overlap → `409` with `error` matching `/overlap|conflict/i`; approved leave date → `409` with `error` matching `/leave/i`; availability mismatch saves with `warnings` entries (and shift.warnings). `employeeId: null` or omitted is unassigned; with `status: "published"` it is an open shift. Employee callers → `403`.
+- `GET /api/shifts/[id]` (auth): managers see any; employees get published shifts only (draft or missing → `404`). Response `200 { shift, warnings }`.
+- `PATCH /api/shifts/[id]` (manager-only) accepts any of the create fields; re-validates timing/conflicts/leave and returns `200 { shift, warnings }`; all-or-nothing; allows changing assignment/status/details. Updates to a published assigned shift create a `shift_changed` notification for the assigned employee.
+- `POST /api/shifts/[id]/duplicate` (manager-only) optional body `{ date?, startTime?, endTime?, employeeId?, status? }`; copies the shift with overrides, defaulting to `status: "draft"`; validates timing and AC-11 hard conflicts exactly like create/save for the resulting assigned employee and slot (including overlap against the source shift when the copy remains assigned to the same employee in an overlapping slot, and approved-leave rejection). A conflict returns `409 { error }` matching `/overlap|conflict/i` or `/leave/i` with no new row created and the source unchanged; availability mismatches succeed with a non-blocking `warnings` array (and `shift.warnings`). An explicit `status: "published"` copy is also conflict-validated. A successful duplicate to a non-conflicting slot via `date`/`startTime`/`endTime`/`employeeId` overrides, or an open/unassigned copy, returns `201 { shift, warnings }` with default status `draft` unless overridden.
+- `DELETE /api/shifts/[id]` (manager-only) `200/204`; deletes a shift without linked timesheet. Any shift (draft or published) with any linked `timesheet_entries` row → `409` JSON `{ error }` and no deletion, so unpublish/PATCH-to-draft cannot bypass the guard and linked timesheet rows are never cascade-deleted. Unpublish or PATCH-to-draft on a shift with linked `timesheet_entries` may be allowed or rejected with `409`, but a subsequent `DELETE` must still return `409` and preserve both the shift and its linked timesheet row in all cases. Deleting a published assigned shift creates a `shift_cancelled` notification for the employee. `404` unknown.
+- `POST /api/shifts/[id]/publish` / `POST /api/shifts/[id]/unpublish` (manager-only) → `200 { shift, warnings }` (publish re-checks hard conflicts; publish notifies assigned employee `shift_published`).
+- `POST /api/shifts/publish-all` (manager-only) body `{ weekStart, locationId? }` → validates every draft in that week/location against existing non-draft shifts and pairwise against the other drafts in the batch (excluding only the draft being validated itself), including timing, active employee, overlap and approved-leave checks. If any draft conflicts, fails all-or-nothing with `409 { error }` matching `/overlap|conflict/i` or `/leave/i` and changes no shift status (all drafts remain `draft`; no `shift_published` notifications created/sent). On success publishes all batch drafts, notifies each assigned employee `shift_published`, and returns `200 { published: number, shifts: Shift[], warnings?: [] }`.
+- `GET /api/open-shifts?locationId=&weekStart=` (auth) → `200 { openShifts: Shift[], myRequests: [{ id, shiftId, status }] }`. Employees only see published open shifts at their `primary_location_id` (other-location open shifts are never returned; direct request on another location → `403`); managers see all matching, filtered by optional `locationId`/`weekStart`. Drafts are never open shifts.
+- `POST /api/open-shifts/[id]/requests` (employee/own) → `201 { request: { id, shiftId, employeeId, status: "pending", createdAt } }`; duplicate pending request or shift not open → `409`; inactive user or wrong location → `403`; manager role → `403`.
+- `GET /api/open-shifts/[id]/requests` (manager-only) → `200 { requests: [{ id, shiftId, employeeId, employeeName, status, createdAt }] }`. Employees → `403`.
+- `POST /api/open-shifts/[id]/assign` (manager-only) body `{ employeeId }` or `{ requestId }` → assigns the shift (published, assigned) to that active employee; if a request is approved/employee had a pending request, mark it `approved`, mark all other pending requests for the shift `not_selected`; re-run AC-11 conflicts (`409` overlap/leave error, no shift/request changes, nothing partial); availability warnings allowed. `200 { shift, warnings, requests }`. Notifications: assigned employee `shift_assigned`, other pending requesters `open_shift_not_selected`. Inactive employee → `400/409`, unknown shift/request → `404`, request not pending/not for shift → `409`.
+- Availability:
+  - `GET /api/availability?employeeId=<id>` (auth): employee gets own only (foreign `employeeId` → `403`); manager must pass `employeeId` (missing `400`, unknown `404`). `200 { employeeId, weekly: [{ weekday, available, startTime, endTime }] (all 7 weekdays, defaults available:true, null times), dateBlocks: [{ id, date }] }`.
+  - `PUT /api/availability/weekly` (own only) body `{ weekly: [7 entries] }` (exactly one per weekday, lowercase; unknown/duplicate/missing → `400`; `available` boolean; if available: either both `startTime`/`endTime` null/omitted = all day, or both valid `HH:MM` with `startTime < endTime`; only one provided → `400`; if unavailable: times must be null/omitted → else `400`). Foreign `employeeId` → `403`. Replaces own weekly rules atomically; `200 { employeeId, weekly, dateBlocks }`.
+  - `POST /api/availability/date-blocks` (own) body `{ date }` → `201 { dateBlock: { id, date } }`; duplicate date for same employee → `409`; foreign `employeeId` → `403`.
+  - `DELETE /api/availability/date-blocks/[id]` (owner only) → `200/204`; foreign owner → `403`; unknown → `404`.
+- Leave:
+  - Leave request JSON: `{ id, employeeId, employeeName, type: "annual"|"sick"|"unpaid", startDate, endDate, days, reason, status: "pending"|"approved"|"declined"|"cancelled", managerNote, decidedBy, decidedAt, createdAt }`. Display labels: Annual, Sick/Personal (stored `sick`), Unpaid.
+  - `GET /api/leave?employeeId=&status=` (auth): employee own only (foreign `employeeId` → `403`) `{ balances: { annualLeaveDays, sickLeaveDays }, requests: LeaveRequest[] }` newest first; manager with `employeeId` gets that employee's balances/requests, manager without gets `{ requests: LeaveRequest[] }` across all employees (`employeeName` included); optional `status` filter.
+  - `POST /api/leave` (own; body must not name another employee) body `{ type, startDate, endDate, reason }` → `201 { request, balances? }`; validates enum/dates/`endDate >= startDate`/non-empty reason/foreign employee `403`; overlapping pending or approved request for same employee → `409` `/overlap/i`; creation does not deduct balances or reject for insufficient balance (approval does).
+  - `POST /api/leave/[id]/approve` (manager-only) body `{ note? }` → `200 { request, balances }`; only `pending` (`409` otherwise); rejects `409` if overlapping another pending/approved request for the employee (excluding itself; `/overlap/i`) or if Annual/Sick balance < inclusive `days` (`/balance|insufficient/i`), changing nothing; on success sets `approved`, `managerNote`, `decidedBy`, `decidedAt`, deducts `days` from annual or sick balance (Unpaid never deducts), notifies employee `leave_approved`.
+  - `POST /api/leave/[id]/decline` (manager-only) body `{ note? }`; only pending; sets `declined` with note/metadata, no deduction, notifies employee `leave_declined`; `200 { request, balances }`.
+  - `POST /api/leave/[id]/cancel` (owner only) allowed for `pending` or `approved` (declined/cancelled → `409`, non-owner → `403`); sets `cancelled`; if the request was approved Annual/Sick, restores `days` to the balance; `200 { request, balances }`.
+- Shift offers:
+  - Offer JSON `{ id, shiftId, originalEmployeeId, targetType: "location"|"employee", targetEmployeeId, targetLocationId, note, status, acceptedBy, acceptedAt, managerNote, decidedBy, decidedAt, createdAt, shift?: Shift, canAccept?: boolean }`. For non-manager (employee) responses, when the offer's shift is not published (draft), `shift` is omitted entirely so no draft shift fields/notes are exposed, `canAccept` is `false`, and the participant offer row remains in the list with its safe metadata. Manager responses retain the offer row and `shift` object with draft details/notes unchanged.
+  - `POST /api/shift-offers` (employee/own) body `{ shiftId, targetType, targetEmployeeId?, note? }` → `201 { offer }`; shift must be caller's own published shift (other owner → `403`, draft/unpublished/inactive → `409`); `targetType: "employee"` requires an active coworker != self (`400`/`404`), `"location"` omits `targetEmployeeId` and targets the shift's location; duplicate pending/accepted offer on same shift → `409`; notifies named target, or active location coworkers excluding the offerer, with type `offer_received`. Shift stays with original employee.
+  - `GET /api/shift-offers?status=` (auth): manager all; employee offers they created or are eligible for (`canAccept` true only for eligible active non-offerers on pending offers whose shift is still published; location eligibility = caller's `primary_location_id` equals `targetLocationId`, named = caller is `targetEmployeeId`); `200 { offers: Offer[] }`. Non-manager responses mask draft shifts per the Offer JSON rule above; manager views remain intact.
+  - `POST /api/shift-offers/[id]/accept` (eligible employee only; `403` otherwise) pending → `accepted` with `acceptedBy/acceptedAt`; `409` if not pending or if the shift is no longer published/available (no state change); shift still original employee; notifies original employee `offer_accepted`; `200 { offer }`.
+  - `POST /api/shift-offers/[id]/withdraw` (offerer/original employee only; `403` otherwise) pending → `withdrawn` (`409` otherwise); `200 { offer }`.
+  - `POST /api/shift-offers/[id]/approve` (manager-only) accepted only (`409` otherwise) body `{ note? }`; re-runs AC-11 hard conflict checks for `acceptedBy` on the shift excluding itself (overlap and approved leave → `409` with no shift/offer changes; availability warnings allowed), verifies original ownership/published/active; atomically sets shift `employee_id` to `acceptedBy`, offer `approved` with manager metadata; notifies original employee `offer_approved` and new assignee `shift_assigned`; `200 { offer, shift, warnings }`.
+  - `POST /api/shift-offers/[id]/decline` (manager-only) accepted only, body `{ note? }`; sets `declined` with note/metadata, shift unchanged; notifies original employee `offer_declined`; `200 { offer }`.
+- Shift swaps:
+  - Swap JSON `{ id, requesterShiftId, targetShiftId, requesterId, targetEmployeeId, note, status, acceptedAt, managerNote, decidedBy, decidedAt, createdAt, requesterShift?: Shift, targetShift?: Shift, canAccept?: boolean, canWithdraw?: boolean }`. For non-manager (employee) responses, omit `requesterShift` and/or `targetShift` individually whenever that shift is not published (draft), never exposing draft shift fields/notes; set `canAccept` to `false` whenever either involved shift is not published; the participant swap row remains in the list with safe metadata. Manager responses retain both shift objects with draft details/notes unchanged.
+  - `POST /api/shift-swaps` (employee/own requester shift) body `{ requesterShiftId, targetShiftId, note? }` → `201 { swap }`; both shifts published, distinct; requester owns requester shift (`403` otherwise); target shift belongs to another active employee (same single business; inactive → `409`, draft → `409`, same shift → `400`); duplicate active (pending/accepted) swap on either shift → `409`; shifts unchanged; notifies target employee `swap_requested`.
+  - `GET /api/shift-swaps?status=` (auth): manager all; employee where requester or target is caller; includes both shift objects and `canAccept` (caller is target, pending, and both shifts still published) / `canWithdraw` (caller is requester and pending|accepted); `200 { swaps: Swap[] }`. Non-manager responses mask draft shifts per the Swap JSON rule above; manager views remain intact.
+  - `POST /api/shift-swaps/[id]/accept` (target employee only; `403` otherwise) pending and both shifts still published → `accepted` with `acceptedAt`; `409` otherwise (including not pending or either shift unpublished/draft, with no state change); shifts unchanged; notifies requester `swap_accepted`; `200 { swap }`.
+  - `POST /api/shift-swaps/[id]/decline`: target employee on pending → `declined` (notifies requester `swap_declined`); manager on accepted → `declined` with `managerNote/decidedBy/decidedAt` (body `{ note? }`; notifies both `swap_declined`); manager on pending → `409`; non-target/non-manager employee → `403`; returns `200 { swap }`.
+  - `POST /api/shift-swaps/[id]/withdraw` (requester only; `403` otherwise) pending|accepted → `withdrawn` (`409` otherwise); shifts unchanged; notifies target `swap_withdrawn`; `200 { swap }`.
+  - `POST /api/shift-swaps/[id]/approve` (manager-only) accepted only (`409` otherwise) body `{ note? }`; verifies both shifts are still published and owned by requester/target and both users active; runs AC-11 hard conflict checks for target employee receiving requester shift and requester receiving target shift against all other non-deleted shifts (excluding the two swapped shifts) and approved leave on the respective dates; any overlap/leave conflict → `409` with **no partial change** (both shifts keep original employees, swap stays accepted); availability warnings allowed; on success atomically exchanges the two shifts' `employee_id`, sets swap `approved` with manager metadata, notifies both users `swap_approved`; `200 { swap, shifts: [Shift, Shift], warnings }`.
+- Notifications:
+  - `GET /api/notifications?unread=true` (auth) → own rows only newest first (`created_at DESC, id DESC`): `200 { notifications: [{ id, type, title, body, entityType, entityId, readAt, createdAt }], unreadCount }`. Never returns another user's rows.
+  - `GET /api/notifications/unread-count` (auth) → `200 { unreadCount }`.
+  - `POST /api/notifications/[id]/read` (owner only; other user's id → `404`/`403`, no change) sets `read_at` if null (idempotent) → `200 { notification, unreadCount }`.
+  - `POST /api/notifications/read-all` (auth) marks all own unread read → `200 { unreadCount: 0 }`.
+  - Notification types generated: `shift_published`, `shift_assigned`, `shift_changed`, `shift_cancelled`, `open_shift_not_selected`, `leave_approved`, `leave_declined`, `offer_received`, `offer_accepted`, `offer_approved`, `offer_declined`, `swap_requested`, `swap_accepted`, `swap_declined`, `swap_withdrawn`, `swap_approved`. `title`/`body` are non-empty human-readable strings; `entityType`/`entityId` identify the related shift/leave/offer/swap when applicable.
+
+### UI, responsive and accessibility contract (AC-9..AC-18, AC-35)
+
+All authenticated pages keep the Phase 1 shell (h1, nav, focus-visible, no
+overflow at 1280px/390px, touch targets ≥40px on mobile). New routes
+`/availability`, `/leave` and `/notifications` are server-protected and load
+for their permitted roles. The Account menu exposes `Leave` (`/leave`) and
+`Availability` (`/availability`) links for both roles.
+
+- **Manager `/schedule`:** `h1` includes `Schedule`. Accepts optional query params `weekStart=YYYY-MM-DD` (Monday) and `locationId=<id>`; navigation controls are buttons with accessible names `Previous week`, `Next week`, `Today` and update the URL/displayed week. Toolbar `[data-testid="schedule-toolbar"]` contains a labelled `Location` select (seeded locations), a labelled `Search employees` input (typing narrows visible shift blocks to matching employees; clearing restores), button `Add shift`, and button `Publish all drafts`. Legend `[data-testid="schedule-legend"]` has items `[data-testid="legend-item"][data-key="empty|published|draft|open|warning|leave|unavailable"]` with visible labels `Empty`, `Published`, `Draft`, `Open`, `Warning`, `Leave`, `Unavailable` and numeric `data-count` attributes (counts for the viewed week; warning count reflects shifts with AC-11 warnings).
+  - Desktop: `[data-testid="week-grid"]` visible with seven `[data-testid="day-column"]` elements carrying `data-date="YYYY-MM-DD"` for Mon–Sun and weekday labels; one `[data-testid="area-band"][data-area-id=<id>]` per seeded area with its name and colour pill, with matching shift blocks nested inside the area band. Shift blocks `[data-testid="shift-block"]` carry `data-shift-id`, `data-date`, `data-status` (`draft|published`), `data-open` (`true|false`), `data-employee-id` (if assigned), `data-warning` (`true|false`), show employee name or `Open`, time range and area/location; warning shifts show a visible/text `Warning` marker `[data-testid="shift-warning"]`. Approved leave markers `[data-testid="leave-marker"]` and unavailable markers `[data-testid="unavailable-marker"]` render in the relevant day/employee context with `data-date` (and `data-employee-id`).
+  - `Open shifts` section `[data-testid="open-shifts"]` lists viewed-week open shifts as `[data-testid="open-shift"][data-shift-id]` with date/time/area/location, `[data-testid="open-shift-requests"]` rows `[data-testid="open-shift-request"][data-request-id][data-status]` with requester name and button `Approve`, plus direct-assign select labelled `Assign employee` and button `Assign`.
+  - Dialog: `Add shift` opens a `role="dialog"` accessible name `Add shift` (edit: `Edit shift`) with labelled controls `Employee` (select; includes option `Open (unassigned)`), `Location`, `Area`, `Date`, `Start time`, `End time`, `Unpaid break (minutes)`, `Notes`, `Status` (Draft/Published), buttons `Save shift`, `Cancel`; edit dialogs also expose `Duplicate`, `Delete`, and `Publish` (when draft) or `Unpublish` (when published). A shift block exposes an `Edit` button to open the edit dialog. Server/validation errors render in a `role="alert"` region inside the dialog (e.g. overlap/conflict, leave, break/timing) and keep the dialog open; Escape and clicking the backdrop/overlay outside the dialog close the dialog and return focus to the trigger, while clicking inside the dialog (including its heading/controls) must not close it. Saving a valid draft and reloading preserves it (same week/location). `Publish all drafts` publishes the viewed week's drafts when all drafts are conflict-free; conflicting overlapping drafts fail all-or-nothing with an in-page error and leave statuses draft. Availability-warning saves still succeed, showing the warning marker on the block/legend.
+  - Mobile (390px): `[data-testid="mobile-schedule"]` visible with `[data-testid="mobile-week-strip"]` containing seven selectable day chips `[data-testid="mobile-day-chip"][data-date]` and `[data-testid="mobile-day-list"]` containing `[data-testid="mobile-shift"][data-shift-id]` for the selected day; buttons `Previous day`, `Next day`, `Today`; `Add shift` reachable; no horizontal overflow; dialog usable within viewport.
+- **Employee `/schedule`:** read-only published team Week-by-Area view: `[data-testid="week-grid"]` and published `[data-testid="shift-block"]` only (never drafts); no `Add shift`, `Edit`, `Publish all drafts` or shift dialog controls.
+- **Employee `/calendar`:** `h1` includes `Calendar`; accepts `weekStart` (Monday) query param; desktop buttons `Previous week`, `Next week`, `Today`. Totals `[data-testid="calendar-totals"]` show `{n} shift(s) · {hours.toFixed(1)} hours` (e.g. `2 shifts · 11.5 hours`). Desktop `[data-testid="calendar-week"]` has seven `[data-testid="calendar-day"][data-date]` columns and shift cards `[data-testid="calendar-shift"][data-shift-id][data-date][data-status]` showing formatted time range (e.g. `9:00 am – 5:00 pm`), area, location, `Break: {n} min`, `Duration: {h} h`, status text `Published`, plus `Offer pending` / `Swap pending` when pending (and `data-offer-pending`/`data-swap-pending`). Only the employee's own published shifts appear (no drafts, no coworkers). Own published shift cards expose buttons `Offer shift`, `Request swap`, and when pending `Withdraw offer` / `Withdraw swap`. Approved leave markers `[data-testid="leave-marker"]` and unavailable markers `[data-testid="unavailable-marker"][data-date]` render on the calendar. Sections `[data-testid="incoming-offers"]` (cards `[data-testid="incoming-offer"][data-offer-id]` with shift/offerer info and button `Accept offer`) and `[data-testid="incoming-swaps"]` (cards `[data-testid="incoming-swap"][data-swap-id]` with both slot summaries and buttons `Accept swap`, `Decline swap`). Offers/swaps involving any unpublished/draft shift must not render draft shift details/notes or actionable `Accept offer`/`Accept swap` controls for employees (matching the API masking rule above).
+  - `Open shifts` section `[data-testid="open-shifts"]` lists published open shifts at the caller's primary location for the week as cards `[data-testid="open-shift-card"][data-shift-id]` with date/time/area/location and button `Request shift`; after a request is submitted the card shows a visible `Requested` state (pending requests cannot be duplicated from the UI).
+  - Offer dialog accessible name `Offer shift`: labelled `Offer to` select (options `Whole location` and each active coworker name excluding self), `Note`, buttons `Send offer`, `Cancel`.
+  - Swap dialog accessible name `Request swap`: own shift summary, labelled `Swap with` select of other active employees' published shifts in the viewed week (option labels include coworker name/date/time), `Note`, buttons `Send swap request`, `Cancel`.
+  - Mobile (390px): `[data-testid="calendar-mobile"]` visible with `[data-testid="calendar-week-strip"]` chips `[data-testid="calendar-day-chip"][data-date]` and `[data-testid="calendar-day-list"]` showing the selected day's shift cards; no horizontal overflow.
+- **Employee Home:** employee `/home` has an `Upcoming shifts` section `[data-testid="upcoming-shifts"]` listing future/current published shifts for the signed-in employee as `[data-testid="upcoming-shift"][data-shift-id]` (date, start–end, area, location); drafts never appear.
+- **Availability `/availability`:** `h1` includes `Availability`. Weekly section `[data-testid="weekly-availability"]` has for each weekday a checkbox labelled `Available on {Weekday}` and time inputs labelled `{Weekday} start` / `{Weekday} end`, button `Save availability`. Date blocks section `[data-testid="date-blocks"]` has input `Unavailable date` and button `Add unavailable date`; entries `[data-testid="unavailable-date"][data-date]` with button `Remove`. Values persist after reload; no overflow at 1280/390.
+- **Leave `/leave`:** `h1` includes `Leave`.
+  - Employee: balances `[data-testid="annual-balance"]` and `[data-testid="sick-balance"]` show `{n} days`; request form labels `Leave type` (options displayed `Annual`, `Sick/Personal`, `Unpaid`), `Start date`, `End date`, `Reason`, button `Request leave`; errors in `role="alert"`; history `[data-testid="leave-history"]` rows `[data-testid="leave-request"][data-leave-id][data-status]` showing type, dates, days, reason, status label and manager note when present; pending or approved rows expose button `Cancel` (applies to own only).
+  - Manager: rows `[data-testid="leave-request"][data-leave-id][data-status]` for all employees (name included); pending rows have labelled `Manager note` input and buttons `Approve`, `Decline`; decisions update row status and persist across reload.
+- **Manager review queue on `/schedule`:** section `[data-testid="review-queue"]` under an `Offers and swaps` heading lists accepted offers/swaps awaiting manager decision as `[data-testid="review-item"][data-kind="offer|swap"][data-id]` with button `Review`. Offer review dialog accessible name `Review shift offer`: shift/employees/note details, labelled `Manager note`, buttons `Approve`, `Decline`, `Close`. Swap review dialog accessible name `Review shift swap`: `[data-testid="requester-slot"]` and `[data-testid="target-slot"]` each comparing employee/date/time/area/location, labelled `Manager note`, buttons `Approve`, `Decline`, `Close`. Decision closes dialog and refreshes data; approval conflicts render in `role="alert"` inside the dialog with no shift changes. Dialogs close on Escape and fit inside 390px without horizontal overflow.
+- **Notifications shell/UI:** Header notifications control:
+  - Desktop (≥768px): button accessible name `Notifications` (`aria-haspopup="dialog"`) with unread badge `[data-testid="notification-badge"]` showing the unread count when >0 (hidden/removed at 0). Clicking opens `role="dialog"` accessible name `Notifications` (`[data-testid="notifications-popover"]`) with items `[data-testid="notification-item"][data-notification-id]` newest first, each showing title/body and `<time datetime="ISO">` timestamp. Opening moves keyboard focus into the popover/dialog (the dialog itself or its first focusable control); while open `Tab`/`Shift+Tab` keep focus contained within the popover (never background controls); Escape closes the popover and restores focus to the `Notifications` bell trigger. Opening marks all own notifications read (API read-all), updates or hides the badge, and stays read after reload.
+  - Mobile (390px): header `Notifications` link/control with badge navigates to `/notifications`; `/notifications` has `h1` `Notifications` and `[data-testid="notifications-list"]` with the same newest-first items and timestamps, empty state `No notifications`. Opening the page marks own notifications read, badge updates and persists after reload; no horizontal overflow; another user's notifications never appear.
+
+### Manual validation (Phase 2 acceptance)
+
+Inherently subjective/manual checks recorded here instead of brittle automated
+assertions:
+
+- Desktop Week-by-Area schedule and mobile schedule/day-list visual review
+  against `deputy_extract_taste/desktop/taste/index.html` and
+  `deputy_extract_taste/mobile/index.html`: area bands/colour pills, mint
+  shift blocks, semantic borders, legend, legend/status text, spacing, no
+  pure-black text/heavy shadows/pill primary CTAs.
+- Handset (390px) manager schedule/week view, shift dialog, calendar day list,
+  availability, leave, offer/swap dialogs and notification list: touch target
+  sizing, no horizontal overflow, keyboard Escape/focus behavior.
+- Fresh `npm run db:reset` manager + employee walkthrough: build/publish week,
+  calendar, open-shift request/approval, availability/date block, leave
+  request/approval/balance restore, offer and swap approvals with notifications;
+  confirm drafts remain invisible to employees and users never see another
+  user's notifications.
+- DST-boundary manual sanity check around `Australia/Sydney` clock changes
+  (shift local times and week navigation display correctly).
+
+## Phase 1 tasks (completed — verified PASS at cdf4251)
 
 ### P1-T1 Project scaffold, local gate, test harness and docs
 
@@ -265,6 +2842,283 @@ and `Q-010` in `ANSWERS.md`):
 - **Rollback:** revert specific task commits; do not rewrite history; final
   phase rollback is reverting all Phase 1 branch commits locally.
 
+## Phase 1 acceptance contract (adopted at /acceptance, 2026-12-24)
+
+These are the exact test-harness interfaces the red acceptance tests in
+`tests/acceptance/` and `e2e/` address. They are derived from `SPEC.md` and the
+P1 tasks above; P1-T1–P1-T9 must wire the app to them (they do not change the
+product scope).
+
+### Commands, harness and docs
+
+- `package.json` scripts: `dev` (`next dev`), `build` (`next build`), `start`
+  (`next start`, forwarding extra args such as `-p <port>`), `lint` (ESLint),
+  `typecheck` (`tsc --noEmit`), `test` (`node --test`, discovering
+  `tests/**/*.test.mjs` including `tests/acceptance/**`), `test:e2e`
+  (`playwright test`), `gate` (`npm run lint && npm run typecheck && npm test &&
+  npm run build` in that order), `db:reset` (drop/recreate/seed the DB at
+  `process.env.DATABASE_PATH || "data/harbourline.db"`).
+- Playwright (`playwright.config.ts`) runs one production server on
+  `http://localhost:3107` with `DATABASE_PATH=.tmp/e2e/harbourline-e2e.db`,
+  launched by `npm run db:reset && npm run build && npm run start -- -p 3107`.
+  The DB is reset once per E2E run; specs run serially (`workers: 1`) and clean
+  up any seeded data they mutate.
+- `AGENTS.md` at repo root documents all seven commands (`npm run lint`,
+  `npm run typecheck`, `npm test`, `npm run build`, `npm run gate`,
+  `npm run test:e2e`, `npm run db:reset`). `README.md` documents local run,
+  all nine seeded account emails, password `demo1234`, cookie name
+  `harbourline_session`, `DATABASE_PATH`/`data/harbourline.db`, demo walkthrough
+  and PWA/auth notes.
+- `.gitignore` ignores `node_modules/`, `.next/`, `.env`/`.env.*` (except
+  `.env.example`), `data/`, `*.db`/`*.sqlite` files, `.tmp/`, `.pipeline/`,
+  `deputy_extract_taste/`, `test-results/`, `playwright-report/`. No `.env`
+  secrets, DB files, build output, pipeline files or reference images are
+  tracked.
+
+### SQLite schema and seed (P1-T2)
+
+- SQLite file path: `DATABASE_PATH` env override, default
+  `data/harbourline.db` (gitignored). `node:sqlite` (`DatabaseSync`),
+  parameterised statements and transactions.
+- Phase 1 tables/columns (snake_case; later phases may add tables/columns):
+  - `business(id, name, timezone, currency, week_start)` — single row seeded as
+    `Kestrel Pavilion`, `Australia/Sydney`, `AUD`, `monday` (case-insensitive
+    weekday allowed in DB).
+  - `locations(id, name, address, state)` — seeded `Kestrel Pavilion` and
+    `North Quay`.
+  - `areas(id, name, colour)` — `colour` is `#rrggbb` hex; seeded `Floor Lead`
+    `#40406d`, `Guest Desk` `#1f77bc`, `Reception` `#108f6e`, `Kitchen`
+    `#ba4993`.
+  - `users(id, email, password_hash, role, active, created_at, updated_at)` —
+    `role` is `manager|employee`; `email` unique case-insensitively; `active`
+    boolean/integer; `password_hash` is a Node `scrypt` salted hash (per-user
+    random salt; never plaintext).
+  - `employee_profiles(user_id, first_name, last_name, preferred_name, phone,
+    employment_type, start_date, primary_location_id, area_id,
+    hourly_rate_cents, annual_leave_days, sick_leave_days)` —
+    `employment_type` is `full-time|part-time|casual`; money in integer AUD
+    cents; start date `YYYY-MM-DD`.
+  - `sessions(id, token_hash, user_id, expires_at, revoked_at)` — random
+    session token stored only as a hash; expiry/revocation server-side.
+- Exact seeded accounts (all password `demo1234`): manager `maya@kestrel.test`
+  (Maya Lin, $45.00, Floor Lead); employees `owen@kestrel.test` (Owen Patel,
+  full-time, Floor Lead, 3250), `tessa@kestrel.test` (Tessa Brooks, part-time,
+  Guest Desk, 3000), `liam@kestrel.test` (Liam Novak, casual, Guest Desk,
+  2950), `sora@kestrel.test` (Sora Chen, casual, Guest Desk, 2900),
+  `nadia@kestrel.test` (Nadia Reyes, part-time, Reception, 2850),
+  `rianna@kestrel.test` (Rianna Pereira, casual, Kitchen, 2700),
+  `vincent@kestrel.test` (Vincent Chen, full-time, Kitchen, 2800),
+  `elizabeth@kestrel.test` (Elizabeth Petrova, full-time, Floor Lead, 3300).
+  Full-time/part-time leave balances 20 annual / 10 sick days; casual 0/0.
+  Every profile has a valid primary location from the two seeded locations.
+  Seed/reset is deterministic and idempotent (no random IDs, no duplicate rows
+  on repeated reset, no plaintext passwords).
+- `npm run db:reset` exits 0 with `DATABASE_PATH` set, leaves a consistent
+  baseline, and repeated runs against the same file produce the same business/
+  locations/areas/accounts (password hashes may differ per-user salt).
+- No public signup, tenant-creation or organisation-switcher route/API exists:
+  `/signup`, `/register`, `/tenants`, `/tenants/new`, `/organisations`,
+  `/organizations`, `/org/switch`, `/api/signup`, `/api/register`,
+  `/api/tenants`, `/api/organizations`, `/api/organisations` answer 404 (never
+  200 or a working signup; unauthenticated page paths may instead 3xx redirect
+  to `/login` and unauthenticated API paths may instead return `401` JSON).
+
+### HTTP/auth/API contract
+
+- Cookie: `harbourline_session`, `Path=/`, `HttpOnly`, `SameSite=Lax`,
+  `Secure` when `NODE_ENV=production` (the E2E production server), documented
+  max-age. Login creates a server-side session row; logout revokes it
+  server-side and clears the cookie.
+- `POST /api/auth/login` JSON `{ email, password }` → `200 { user: { id, email,
+  role, ... } }` + `Set-Cookie`. Missing fields → `400`; invalid credentials
+  (unknown email or wrong password) → `401` with the same generic `{ error }`
+  message (never reveals whether the email exists). Deactivated users cannot
+  log in (`401`), and existing sessions of deactivated users are rejected.
+- `POST /api/auth/logout` with a session → `200`/`204`, clears cookie and
+  revokes the server session; reusing the old cookie on a protected page
+  redirects to `/login` and on a protected API returns `401` JSON.
+- Signed-in users visiting `/login` are redirected away (to `/home`). `/`
+  redirects to `/home` when signed in or `/login` otherwise. Unauthenticated
+  page requests redirect (3xx) to `/login`; unauthenticated `/api/*` requests
+  return `401` JSON (never HTML).
+- JSON errors use a consistent top-level shape `{ error: string }` (optional
+  `fields`/`details` allowed); `Content-Type: application/json`; statuses
+  `400`, `401`, `403`, `404`, `409` as applicable; never stacks, source paths,
+  password hashes, tokens or plaintext passwords. Invalid payloads make no
+  partial writes.
+- Resources use camelCase JSON fields matching the UI/DB concepts:
+  - Profile: `GET /api/profile` → `200 { profile: { id, email, role, active,
+    firstName, lastName, preferredName, phone, employmentType, startDate,
+    primaryLocationId, areaId, hourlyRateCents, annualLeaveDays,
+    sickLeaveDays } }` (no password/token/hash fields). `PATCH /api/profile`
+    accepts only `{ preferredName, phone }`; any identity/role/pay/leave/active
+    field (`id`, `userId`, `firstName`, `lastName`, `email`, `role`,
+    `hourlyRateCents`, `employmentType`, `startDate`, `primaryLocationId`,
+    `areaId`, `annualLeaveDays`, `sickLeaveDays`, `active`) is rejected
+    `400`/`403` with no changes. `?userId=` never exposes another user.
+    `POST /api/profile/password` `{ currentPassword, newPassword }` requires
+    both non-empty and the correct current password (`400`/`401`/`403` for
+    wrong/missing current, no change); on success old password stops working
+    and new password logs in (`200`/`204`).
+  - Staff (manager-only, all mutations; reads manager-only):
+    - `GET /api/staff` → `{ staff: [...] }`; query filters `q` (case-insensitive
+      substring over names/email), `locationId`, `areaId`, `status`
+      (`active|inactive`), combinable.
+    - `GET /api/staff/[id]` → `{ staff: {...} }`; `404` if missing.
+    - `POST /api/staff` requires `firstName, lastName, email, employmentType,
+      startDate, primaryLocationId, areaId, hourlyRateCents, annualLeaveDays,
+      sickLeaveDays`; optional `preferredName, phone, role` (default
+      `employee`), `active` (default true); `201 { staff: {...} }`. Validates
+      all fields; duplicate email (case-insensitive) → `409`; bad enum/date/
+      negative or non-integer cents/negative leave/nonexistent IDs → `400`.
+      Initial password creation is not exercised by Phase 1 acceptance tests.
+    - `PATCH /api/staff/[id]` partial update, all-or-nothing validation;
+      `active: false` deactivates, `active: true` reactivates; `409` when
+      deactivating the last active manager; `404` unknown id; returned staff
+      includes `active` and all fields.
+    - Employee attempts on `/api/staff*` → `403` JSON, no data change.
+  - Business settings (manager-only):
+    - `GET /api/settings` → `{ settings: { businessName, timezone, currency,
+      weekStart } }` (defaults Kestrel Pavilion / Australia/Sydney / AUD /
+      monday); `PATCH /api/settings` partial; `businessName` non-empty trimmed;
+      `timezone` valid IANA timezone (e.g. `Australia/Sydney`,
+      `Australia/Brisbane`); `currency` 3 uppercase letters (e.g. `AUD`);
+      `weekStart` one of `monday`..`sunday` (case-insensitive; stored
+      lowercase). Invalid payload → `400`, no partial change. Employee
+      attempts → `403`.
+  - Locations (manager-only mutations; authenticated reads allowed):
+    - `GET /api/locations` → `{ locations: [{ id, name, address, state }] }`.
+    - `POST /api/locations` `{ name, address?, state? }` (name required
+      non-empty) → `201 { location: {...} }`; `PATCH /api/locations/[id]`;
+      `DELETE /api/locations/[id]` → `200`/`204` when unused, `409` JSON when
+      referenced by a staff profile or other record (no orphan records), `404`
+      unknown id. Employee mutations → `403`.
+  - Areas (manager-only mutations; authenticated reads allowed):
+    - `GET /api/areas` → `{ areas: [{ id, name, colour }] }`.
+    - `POST /api/areas` `{ name, colour }` (name required non-empty; colour
+      must match `^#[0-9a-fA-F]{6}$`) → `201 { area: {...} }`;
+      `PATCH /api/areas/[id]`; `DELETE /api/areas/[id]` → `200`/`204` unused,
+      `409` when in use, `404` unknown id. Invalid colour → `400`.
+      Employee mutations → `403`.
+- SQL injection payloads in login, search/filters, IDs and text fields are
+  treated literally or rejected; auth is never bypassed and tables remain
+  intact. Manager `/api/staff` list and `/api/profile` never expose password
+  hashes or session tokens.
+
+### UI, shell and PWA contract
+
+- Login page: visible labels `Email` and `Password`; submit button named
+  `Sign in`; failure shown in a `role="alert"` region with the same generic
+  message for unknown email and wrong password. Login success lands on
+  `/home`.
+- Authenticated shell: every route renders `<main>` and a visible `<h1>`.
+  Desktop primary nav is `<nav aria-label="Primary navigation">` with links
+  `Home` (`/home`), `Schedule` (`/schedule`), `Timesheets` (`/timesheets`),
+  `Team` (`/team`); manager also sees `Payroll` (`/payroll`), `Staff`
+  (`/staff`), `Settings` (`/settings`). Employee desktop nav omits `/staff` and
+  `/settings` links. Active link has `aria-current="page"`. Account menu is a
+  button with accessible name `Account menu`, containing a `Profile` link
+  (`/profile`) and `Log out` control.
+- Mobile bottom nav is `<nav aria-label="Mobile navigation">` with links
+  `Home` (`/home`), `Team` (`/team`), `Schedule` (`/schedule`), `Timesheets`
+  (`/timesheets`); fixed floating pill, ~87% viewport width (within ±5%), 52px
+  tall, white, pill radius, active link uses violet `#3e1cb9` and/or tint
+  `#ece3ff`, touch targets ≥40×40px. The `Account menu` on mobile exposes
+  `Profile` and `Payroll` links for both roles and `Staff`/`Settings` links for
+  managers only, plus `Log out`.
+- Routes `/home`, `/schedule`, `/calendar`, `/timesheets`, `/team`, `/payroll`,
+  `/profile`, `/staff` (manager), `/settings` (manager) load for their allowed
+  roles (placeholders where later phases fill content) with no 404/500 dead
+  ends; no horizontal overflow at 390px and 1280px on any route or `/login`.
+  Employee visits to `/staff` and `/settings` are redirected (e.g. `/home`) or
+  return 403 without leaking staff/settings content.
+- Desktop (`1280px`): Inter, body `14px/20px`, `h1` `28px/34px` weight 600,
+  `<header>` 64px tall, active nav tab flat `#d8d8d8` with 0 radius and 64px
+  height, body ink `#1e163c` on white `#ffffff`, no pure `rgb(0,0,0)` text, no
+  box-shadow blur >16px or alpha >0.25, primary button `#3d1cba` with 8px
+  radius (not pill), controls ≥40px tall.
+- Mobile (`390px`): Roboto, body `15px/22px`, `h1` `22px/28px` weight 700,
+  lilac ground `#f3f2f7`, ink `#1e163b`, white cards with 16px radius, primary
+  controls ≥40px tall/wide.
+- Design tokens exposed as CSS custom properties on `:root` with exact values:
+  `--hl-desktop-ground:#ffffff`, `--hl-desktop-panel:#f9f9fb`,
+  `--hl-desktop-ink:#1e163c`, `--hl-desktop-line:#e0dfe5`,
+  `--hl-desktop-control:#f3f2fb`, `--hl-desktop-accent:#3d1cba`,
+  `--hl-desktop-shift:#d2f8d9`, `--hl-desktop-published:#1f9d3a`,
+  `--hl-desktop-requested:#ba4993`, `--hl-desktop-alert:#af1105`,
+  `--hl-desktop-radius:8px`, `--hl-mobile-ground:#f3f2f7`,
+  `--hl-mobile-surface:#ffffff`, `--hl-mobile-ink:#1e163b`,
+  `--hl-mobile-accent:#3e1cb9`, `--hl-mobile-accent-soft:#ece3ff`,
+  `--hl-mobile-action:#d8eddc`, `--hl-mobile-action-ink:#0c8527`,
+  `--hl-mobile-approved:#31a46d`, `--hl-mobile-approved-bg:#f4faf6`,
+  `--hl-mobile-pending:#d6aa41`, `--hl-mobile-pending-bg:#fffaea`,
+  `--hl-mobile-radius:16px`.
+- Fonts self-hosted via `@fontsource` (no requests to
+  `fonts.googleapis.com`/`fonts.gstatic.com` or any external origin).
+- Settings page `/settings` manager-only; tabs/links named `Profile`,
+  `Business`, `Locations`, `Areas`; business form labels `Business name`,
+  `Timezone`, `Currency`, `Week start`; locations/areas lists expose
+  `Edit`/`Delete` row actions and `Add location`/`Add area` buttons; location
+  form labels `Name`, `Address`, `State`; area form labels `Name`, `Colour`;
+  `Save` controls. Business name/area colour/location edits persist after
+  reload and reflect in settings/selectors.
+- Staff page `/staff` manager-only: shows seeded staff; search field labelled
+  `Search staff`; `Add staff` button opens/links a form with labels `First
+  name`, `Last name`, `Preferred name`, `Email`, `Phone`, `Employment type`,
+  `Start date`, `Primary location`, `Area`, `Hourly rate (AUD)`, `Annual leave
+  balance (days)`, `Sick leave balance (days)`, `Role`; `Save` control; row
+  actions `Edit` and `Deactivate`/`Reactivate`; confirms deactivation. Profile
+  page `/profile`: labels `Preferred name`, `Phone`, `Save profile`; password
+  form labels `Current password`, `New password`, button `Change password`.
+- PWA: `/manifest.webmanifest` reachable unauthenticated with `name` containing
+  `harbourline`, non-empty `short_name`, `start_url` `/` or `/home`, `display:
+  "standalone"`, valid taste colour `theme_color`/`background_color`, icons
+  array with `192x192` and `512x512` PNG icons plus at least one icon whose
+  `purpose` includes `maskable`; each icon URL is PNG, unauthenticated `200`,
+  and actual PNG dimensions match declared size. `/login` and `/home` HTML
+  include `<link rel="manifest">` (resolving to the manifest),
+  `<meta name="theme-color">`, `<meta name="viewport">`; `apple-touch-icon`
+  link present. `/sw.js` unauthenticated `200` JavaScript at root scope with
+  install/activate handlers, `skipWaiting`, `clients.claim`, shell precache
+  (manifest, icons and an offline fallback URL matching `/offline/i`), fetch
+  fallback; offline fallback asset returns unauthenticated `200` HTML. In
+  production the app registers `/sw.js` with scope `/` (`navigator
+  .serviceWorker.ready`) without console errors, and its cache contains the
+  shell/manifest/icon/offline entries.
+
+### Manual validation (Phase 1 acceptance)
+
+These checks remain inherently manual/subjective and are recorded here instead
+of brittle automated assertions:
+
+- **AC-6 / AC-7 taste fidelity:** compare the login page, desktop shell
+  (`/home`, `/schedule`, `/settings`, `/profile`) and mobile shell (390px) side
+  by side with `deputy_extract_taste/desktop/taste/index.html` and
+  `deputy_extract_taste/mobile/index.html`: palette roles (white ground, plum
+  ink, lavender controls/indigo accent, mint shift blocks and semantic borders;
+  lilac mobile ground, violet/mint), type scale, 8px/16px radii, flat active
+  desktop tab, left rail/vertical settings rail, floating pill nav, status
+  pills, shadows and spacing; confirm no dark chrome, pure-black text, heavy
+  card shadows or pill primary CTAs.
+- **AC-6 / AC-7 placeholder route visual review:** visit every nav item at
+  1280px and 390px for manager and employee; confirm placeholders are polished
+  and consistent with the shells, mobile exposes every role-allowed task via
+  the Account menu/bottom nav, and keyboard tab order shows visible
+  `:focus-visible` outlines.
+- **AC-1 persistence across app restart:** run `npm run db:reset`, start the
+  app, change a manager-entered value (e.g. business name), stop and restart
+  the app against the same DB file; confirm the value persists without
+  duplicate seed rows; run `npm run db:reset` and confirm baseline restored.
+- **AC-8 PWA installability:** in Chromium DevTools → Application → Manifest
+  confirm valid installable icons/service worker; install/open standalone
+  window; go offline and confirm the offline shell/fallback is not a blank
+  error page (authenticated schedule/timesheet caching is Phase 5).
+- **AC-34 self-contained operation:** from a fresh clone/install with no
+  network, run `npm ci`, `npm run gate`, `npm run test:e2e`, `npm run db:reset`;
+  confirm only local Node/npm and SQLite are needed, no external API keys or
+  accounts, `git status --short` clean of generated DBs/secrets, and README
+  instructions let a new developer log in as the seeded manager/employee.
+
 ## Rollback notes (Phase 1)
 
 - All work stays local on `factory/phase-1-foundation`; nothing is pushed,
@@ -276,4 +3130,116 @@ and `Q-010` in `ANSWERS.md`):
 
 ## Completed
 
-<!-- Move tasks here only after their AC-N and independent verification pass. -->
+### Phase 1 — Foundation, authentication, staff/HR and design shell (VERIFIED PASS)
+
+- **Verified commit:** `cdf4251ca44dec8f1e5137eb99812a1276ef0351` on
+  `factory/phase-1-foundation` (implementation commits `c5c7c72` → `cdf4251`).
+- **Independent Verifier evidence:** `.pipeline/verify-cdf4251.md` — Verdict
+  `PASS`, 0 blocking gaps, 5 non-blocking advisories. Required commands all
+  passed: `npm run db:reset`, `npm run gate` (14/14 unit tests, 23 routes
+  build), `npm run test:e2e` (41/41 Chromium), `git diff --check`.
+- **ACs verified:** AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8, AC-33,
+  AC-34.
+- **Tasks complete:** P1-T1, P1-T2, P1-T3, P1-T4, P1-T5, P1-T6, P1-T7, P1-T8,
+  P1-T9 (all verified through the RYA-29 → RYA-30 → RYA-31 chain).
+- **Post-verification docs hygiene:** `37a03e7` committed the Next.js-generated
+  `AGENTS.md` block (advisory #1); behavior unchanged from `cdf4251`.
+- **Follow-up advisories tracked for later phases (non-blocking):** login
+  timing enumeration hardening, popover/tab ARIA polish, Phase 2 shell polish
+  (notification bell replaces placeholder in P2-T8; schedule rail/week grid in
+  P2-T2), manual taste/PWA installability checks.
+
+### Phase 2 — Rostering, availability, leave, offers/swaps and schedule notifications (VERIFIED PASS)
+
+- **Verified commit:** `ae4d949706b5a4fe37be60a3d4ceebdac39f4f16` on
+  `factory/phase-2-rostering` (implementation `a45e0a8`, acceptance
+  correction `4618aff`, fix round 1 `7050024` → `ae4d949`).
+- **Independent Verifier evidence:** `.pipeline/verify-ae4d949.md` (round 2) —
+  Verdict `PASS`, 0 blocking gaps, 0 open findings, 6 advisories. Round 1 at
+  `a45e0a8` was `FAIL` with 4 gaps (`.pipeline/verify-a45e0a8.md`); all 4
+  resolved and verified. Commands passed: `npm run db:reset`, `npm run gate`
+  (19/19 unit tests, 40-route build), `npm run test:e2e` (71/71 Chromium),
+  `git diff --check`.
+- **ACs verified:** AC-9, AC-10, AC-11, AC-12, AC-13, AC-14, AC-15, AC-16,
+  AC-17, AC-18 + regression AC-1..AC-8, AC-33, AC-34, AC-35 new-screen quality.
+- **Tasks complete:** P2-T1, P2-T2, P2-T3, P2-T4, P2-T5, P2-T6, P2-T7, P2-T8,
+  P2-T9 (verified through RYA-32 → RYA-33 → RYA-34 → RYA-35 → RYA-36 → RYA-37).
+- **Verify ⇄ fix rounds used:** 1 of max 3 (round 1 failed; round 2 passed).
+- **Non-blocking advisories carried forward:** assigned-shift UI Duplicate
+  button surfaces AC-11 same-slot overlap (open shifts duplicate; API overrides
+  supported) — consider pre-populated add-shift UX; manual subjective taste
+  review remains manual.
+
+### Phase 3 — Time tracking and timesheets (VERIFIED PASS)
+
+- **Verified commit:** `60eaaf0d0dce6718e431341d550450911b402267` on
+  `factory/phase-3-timesheets` (implementation `95afc56`, acceptance
+  correction `faae7ee`, fix round 1 `2c052d8` → `60eaaf0`).
+- **Independent Verifier evidence:** `.pipeline/verify-60eaaf0.md` (round 2) —
+  Verdict `PASS`, 0 blocking gaps, 0 open findings, 6 advisories. Round 1 at
+  `95afc56` was `FAIL` with 2 gaps (`.pipeline/verify-95afc56.md`): sub-minute
+  clock-out bypassed payable > 0 validation via a forced 60s/min-1 patch, and
+  overnight entries could not be edited/created via the UI dialogs; both fixed
+  and verified resolved. Commands passed: `npm run db:reset`, `npm run gate`
+  (26/26 unit tests, 48-route build), `npm run test:e2e` (93/93 Chromium),
+  `git diff --check`.
+- **ACs verified:** AC-19, AC-20, AC-21, AC-22, AC-23 + regression AC-1..AC-18,
+  AC-33, AC-34, AC-35 new-screen quality.
+- **Tasks complete:** P3-T1, P3-T2, P3-T3, P3-T4, P3-T5 (verified through
+  RYA-38 → RYA-39 → RYA-40 → RYA-41 → RYA-42 → RYA-43).
+- **Verify ⇄ fix rounds used:** 1 of max 3 (round 1 failed; round 2 passed).
+- **Non-blocking advisories carried forward:** ClockCard clock-skew cosmetic
+  local display; live elapsed/break ticking remains action/reload-driven;
+  empty-body clock-out JSON parsing contract; Phase 2 legacy null-timing
+  entries not timing-PATCHable; active clock session with shift deletion
+  `ON DELETE SET NULL` worth revisiting with Phase 4 locks; single-process
+  clock-out race guard noted; manual subjective taste review remains manual.
+
+### Phase 4 — Australia payroll-ready payroll (VERIFIED PASS)
+
+- **Verified commit:** `d72d051667280d52e078f28329e38353f4658bb5` on
+  `factory/phase-4-payroll` (implementation `e9104d5` → `d73ecaf` → `afdfc3a`
+  with docs `24c786b`, acceptance `225e6ea`, Board-authorized acceptance
+  correction `d72d051`).
+- **Independent Verifier evidence:** `.pipeline/verify-d72d051.md` (round 1) —
+  Verdict `PASS`, 0 blocking gaps, 0 open findings, 5 advisories. Commands
+  passed: `npm run db:reset`, `npm run gate` (32/32 unit tests, 52-route
+  build), `npm run test:e2e` (105/105 Chromium), `git diff --check`;
+  independent pure-engine, migration-upgrade and store/finalise/CSV/lock probes
+  passed. Acceptance correction `d72d051` (three spec-correct test fixes, no
+  production change) was audited and confirmed intact.
+- **ACs verified:** AC-24, AC-25, AC-26, AC-27, AC-28 + regression AC-1..AC-23,
+  AC-33, AC-34, AC-35 new-screen quality.
+- **Tasks complete:** P4-T1, P4-T2, P4-T3, P4-T4, P4-T5 (verified through
+  RYA-44 → RYA-45 → RYA-46).
+- **Verify ⇄ fix rounds used:** 0 of max 3 (round 1 passed).
+- **Non-blocking advisories carried forward:** manual subjective taste/print/
+  CSV-spreadsheet review remains manual; `getPeriodDays` relies on API date
+  validation; adjustments-only employees may appear in drafts with zero
+  minutes; settings/holiday edits apply on next Recalculate/refetch;
+  PAYG/superannuation remain estimates only.
+
+### Phase 5 — Team messaging, news feed, offline PWA, dashboard and accessibility polish (VERIFIED PASS)
+
+- **Verified commit:** `f78f9a8abbc7c885415f1f02976720cdf81bae45` on
+  `factory/phase-5-team-offline-polish` (acceptance `64fc1cb`, implementation
+  `aa728e2` → `d4317f4` → `4c84cea` → `46aec80` → `f78f9a8`).
+- **Independent Verifier evidence:** `.pipeline/verify-f78f9a8.md` (round 1) —
+  Verdict `PASS`, 0 blocking gaps, 0 open findings, 4 advisories. Commands
+  passed: `npm run db:reset`, `npm run gate` (39/39 unit tests, 56-route
+  build), `npm run test:e2e` (121/121 Chromium), `git diff --check`;
+  independent API probe (99 assertions), production-build offline browser
+  probe (32 assertions) and Phase 4 → Phase 5 upgrade probe passed (Phase 1–4
+  tables/seed preserved).
+- **ACs verified:** AC-29, AC-30, AC-31, AC-32, AC-35 + regression AC-1..AC-28,
+  AC-33, AC-34.
+- **Tasks complete:** P5-T1, P5-T2, P5-T3, P5-T4, P5-T5 (verified through
+  RYA-47 → RYA-48 → RYA-49).
+- **Verify ⇄ fix rounds used:** 0 of max 3 (round 1 passed).
+- **Non-blocking advisories carried forward:** manual subjective visual/taste
+  review of `/team` and `/home` remains manual; installed-PWA handset
+  walkthrough and human keyboard-only walkthrough remain manual; messaging is
+  not real-time (refresh on navigation/action); simultaneous duplicate channel
+  create race could surface a generic 500 rather than 409; service-worker
+  cacheable responses arriving before the user-set hook are held in memory and
+  flushed when it arrives (no mutation queue exists).

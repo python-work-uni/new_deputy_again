@@ -10,6 +10,10 @@ autonomous Zone 2 batch at most **5 phases** run (this roadmap has exactly 5).
 
 ## Phase 1: Foundation, authentication, staff/HR and design shell
 
+**Status:** COMPLETE — Independent Verifier PASS at `cdf4251` on
+`factory/phase-1-foundation` (`.pipeline/verify-cdf4251.md`; AC-1..AC-8, AC-33,
+AC-34 met; 0 blocking gaps). Docs hygiene follow-up: `37a03e7`.
+
 **Branch:** `factory/phase-1-foundation` (from planning base on `main`)
 
 ### Outcome
@@ -78,6 +82,10 @@ AC-1, AC-2, AC-3, AC-4, AC-5, AC-6, AC-7, AC-8, AC-33, AC-34.
 
 ## Phase 2: Rostering, availability, leave, offers/swaps and schedule notifications
 
+**Status:** COMPLETE — Independent Verifier round-2 PASS at `ae4d949` on
+`factory/phase-2-rostering` (`.pipeline/verify-ae4d949.md`; AC-9..AC-18 +
+regression met; 0 gaps; 1 verify ⇄ fix round of 3 used).
+
 **Branch:** `factory/phase-2-rostering` (from verified Phase 1 HEAD)
 
 ### Outcome
@@ -144,6 +152,13 @@ AC-9, AC-10, AC-11, AC-12, AC-13, AC-14, AC-15, AC-16, AC-17, AC-18.
 
 ## Phase 3: Time tracking and timesheets
 
+**Status:** COMPLETE — Independent Verifier round-2 PASS at `60eaaf0` on
+`factory/phase-3-timesheets` (`.pipeline/verify-60eaaf0.md`; AC-19..AC-23 +
+regression AC-1..AC-18, AC-33, AC-34, AC-35 met; 0 gaps; 1 verify ⇄ fix round
+used of 3). Round 1 at `95afc56` failed on sub-minute clock-out validation and
+overnight entry UI handling; both resolved via RYA-41 → RYA-42 → RYA-43.
+Detailed tasks P3-T1–P3-T5 in `TASKS.md`.
+
 **Branch:** `factory/phase-3-timesheets` (from verified Phase 2 HEAD)
 
 ### Outcome
@@ -206,6 +221,13 @@ AC-19, AC-20, AC-21, AC-22, AC-23.
   variance display on a scheduled vs unscheduled entry.
 
 ## Phase 4: Australia payroll-ready payroll
+
+**Status:** COMPLETE — Independent Verifier PASS at `d72d051` on
+`factory/phase-4-payroll` (`.pipeline/verify-d72d051.md`; AC-24..AC-28 +
+regression AC-1..AC-23, AC-33, AC-34, AC-35 met; 0 gaps; 0 verify ⇄ fix rounds
+used of 3). Board-authorized acceptance correction `d72d051` aligned three
+contradictory test expectations only; verifier confirmed them spec-correct.
+Detailed tasks P4-T1–P4-T5 in `TASKS.md`.
 
 **Branch:** `factory/phase-4-payroll` (from verified Phase 3 HEAD)
 
@@ -271,6 +293,11 @@ AC-24, AC-25, AC-26, AC-27, AC-28.
   values.
 
 ## Phase 5: Team messaging, news feed, offline PWA, dashboard and accessibility polish
+
+**Status:** COMPLETE — Independent Verifier PASS at `f78f9a8` on
+`factory/phase-5-team-offline-polish` (`.pipeline/verify-f78f9a8.md`;
+AC-29..AC-32, AC-35 + regression AC-1..AC-28, AC-33, AC-34 met; 0 gaps; 0
+verify ⇄ fix rounds used of 3). Detailed tasks P5-T1–P5-T5 in `TASKS.md`.
 
 **Branch:** `factory/phase-5-team-offline-polish` (from verified Phase 4 HEAD)
 
