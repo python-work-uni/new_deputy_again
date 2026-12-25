@@ -287,6 +287,387 @@ verifier PASS. Never commit secrets/tokens/bootstrap passwords or D1 dump files.
   `git diff --check`; `git status --short`.
 - **Dependencies or blockers:** P7-T1–P7-T4.
 
+## Phase 7 acceptance contract (adopted at /acceptance, 2026-12-25)
+
+These are the exact implementer-facing interfaces addressed by the Phase 7 red
+acceptance tests in `tests/acceptance/ac-36-data-layer.test.mjs`,
+`tests/acceptance/ac-37-worker.test.mjs`,
+`tests/acceptance/ac-38-bootstrap-health.test.mjs`,
+`tests/acceptance/ac-39-cicd.test.mjs`, shared
+`tests/acceptance/phase7-helpers.mjs`, and `e2e/30-phase7-health.spec.ts`. They
+derive from `SPEC.md` AC-36..AC-39, the Phase 7 tasks P7-T1..P7-T5, and the
+Board hosting decisions in `ANSWERS.md` Q-011. All existing Phase 1–5 terms,
+schema, seed, pages, APIs, tests, E2E specs and acceptance contracts remain
+unchanged and must stay green. Production hosting is Cloudflare Workers + D1
+(Workers Free), Worker `digipark`, D1 binding `DB`, fresh production database
+with one private manager account, no demo seed/`demo1234`, and push-to-main
+auto-deploy only after Independent Verifier PASS through GitHub Actions.
+
+### Portable async SQL data layer and D1 persistence (AC-36)
+
+**Modules and exports.**
+
+- `src/lib/sql.ts` — platform-neutral async SQL interface; must not import
+  `node:sqlite`, `node:fs` or `cloudflare:workers`. Type exports:
+  `SqlValue`, `SqlRunResult`, `SqlStatement`, `SqlDatabase`. Runtime export:
+  `createD1SqlDatabase(d1Binding): SqlDatabase`.
+  - `SqlStatement` methods all return Promises: `bind(...values): SqlStatement`,
+    `first<T = Record<string, unknown>>(): Promise<T | null>`,
+    `all<T = Record<string, unknown>>(): Promise<T[]>`,
+    `run(): Promise<SqlRunResult>`.
+  - `SqlRunResult` is normalized to `{ success: boolean; changes: number;
+    lastInsertRowid: number }` (`success` true on success; `changes` a
+    non-negative integer; `lastInsertRowid` an integer, `0` when no row id).
+    The D1 adapter maps D1's `{ success, meta: { changes, last_row_id } }` to
+    this shape; `first()` returns the first row or `null`, `all()` returns the
+    rows array (unwrapping D1's `{ results, ... }`), `run()` returns the
+    normalized result.
+  - `SqlDatabase` exports `prepare(sql: string): SqlStatement` and
+    `batch(statements: SqlStatement[]): Promise<SqlRunResult[]>`. `batch([])`
+    resolves `[]`. `batch` is atomic in order: on success it resolves one
+    normalized result per statement in input order; if any statement fails
+    (validation, unique/CHECK/FK constraint, etc.) it rejects and leaves the
+    database completely unchanged. `createD1SqlDatabase` must pass the bound
+    D1 prepared statements to the binding's `d1.batch(...)` so D1 provides
+    atomicity; it must not simulate interactive transactions.
+- `src/lib/node-sql.ts` — local Node adapter; may import `node:sqlite`,
+  `node:fs`, `node:path`. Exports `createNodeSqlDatabase(dbPath: string):
+  SqlDatabase`; opens/creates the parent directory and SQLite file, enables
+  `PRAGMA foreign_keys = ON`, and implements the same async interface. Its
+  `batch` uses an explicit transaction (`BEGIN IMMEDIATE`/`COMMIT`, `ROLLBACK`
+  on error) so failed batches roll back all statements. It does not migrate or
+  seed by itself.
+- `src/lib/db.ts` — local Node/Next entry point (used by local scripts, Next
+  dev/build, tests and E2E). Exports `getDatabasePath(): string` (unchanged:
+  trimmed `DATABASE_PATH` resolved, else `<cwd>/data/harbourline.db`),
+  `getDb(): Promise<SqlDatabase>` and `resetDatabase(dbPath?: string):
+  Promise<string>`. `getDb()` opens the local Node adapter, applies pending
+  local migrations and preserves existing local auto-migrate/idempotent demo
+  seed behavior (deterministic Kestrel Pavilion baseline + Phase 5 seed); it
+  must keep the existing Phase 5 acceptance test's no-await `getDb()` call
+  passing. `resetDatabase()` drops/recreates the SQLite file at the
+  `DATABASE_PATH`/argument path, applies migrations and deterministically seeds
+  the demo baseline; `scripts/reset-db.ts` awaits it and `npm run db:reset`
+  stays reproducible and idempotent with existing counts/seed (business 1,
+  locations 2, areas 4, users 9, employee_profiles 9, Phase 5 rows intact).
+  `src/lib/db.ts` must not contain interactive transactions outside the Node
+  adapter.
+- `src/lib/db-worker.ts` — Worker production entry implementing the same
+  `getDb(): Promise<SqlDatabase>` app-facing export. It imports `env` from
+  `cloudflare:workers`, wraps `env.DB` with `createD1SqlDatabase`, and never
+  imports `src/lib/db.ts`, `src/lib/node-sql.ts`, `src/lib/seed.ts`, or any
+  `node:sqlite`/`node:fs` module; it must not reference or run
+  `seedDatabaseIfEmpty`/`SEED_PASSWORD`/`demo1234`/demo accounts, and must not
+  auto-seed demo data. D1 schema setup is performed by the migration commands
+  below before local preview/remote deploy, not by the demo seed.
+- `vite.config.ts` must configure `vinext` and the Cloudflare Vite plugin
+  (`@cloudflare/vite-plugin`) and alias app DB imports (all `./db` / `@/lib/db`
+  consumers in stores/routes) to `src/lib/db-worker.ts` for Worker builds so
+  the Worker bundle never resolves the local Node DB adapter. The local
+  `next.config.ts` / Next.js build path is unchanged.
+
+**Migrations.**
+
+- Required D1-compatible SQL files under `migrations/`:
+  `migrations/001_phase1_foundation.sql`,
+  `migrations/002_phase2_rostering.sql`,
+  `migrations/003_phase3_timesheets.sql`,
+  `migrations/004_phase4_payroll.sql`, `migrations/005_phase5_team.sql`
+  (additional additive files, if any, must match
+  `^\d{3}_[a-z0-9_]+\.sql$` and sort after 005). Each file contains pure
+  SQLite DDL/DML only: no Node code, no `BEGIN`/`COMMIT`/`ROLLBACK`, no
+  `PRAGMA`, `VACUUM`, `ATTACH`/`DETACH`, and no modification of `sqlite_*`.
+- Applying `001`..`005` (and any additive files) sequentially with
+  `PRAGMA foreign_keys = ON` to a fresh SQLite database must succeed and
+  produce the complete app schema: every table, named index and SQL
+  definition/constraints matching the local schema (including `users.role`
+  CHECK, case-insensitive unique `channels.name`, `messages` single-scope
+  CHECK, canonical DM pair uniqueness, read-marker uniqueness and all
+  foreign-key/cascade definitions). The migration files are the canonical D1
+  schema source; the local migration runner in `src/lib/schema.ts`/`db.ts`
+  stays compatible with existing Phase 1–5 databases and upgrade paths
+  (opening a Phase 4 DB upgrades additively, deterministic seed, no duplicate
+  rows) and records `001`..`005` in the `migrations` table.
+- Application of migrations: local SQLite via `npm run db:reset` / local
+  `getDb()`; local D1 via `npm run db:migrate:local`; remote D1 via
+  `npm run db:migrate:remote` (commands pinned below). Migration commands must
+  be idempotent (second local run exits 0 without altering data) and never
+  run the demo seed.
+
+**Atomic multi-record writes.** All multi-record writes (clock in/out/breaks,
+timesheet edits/bulk approval, leave/offer/swap approvals, shift
+publish/duplicate/assignment, pay-run finalise, seed, bootstrap, etc.) must
+use `batch`/atomic adapter operations rather than interactive transactions in
+application stores. A validation or constraint failure must leave no partial
+rows (e.g. failed leave approval must leave leave status pending, leave
+balance unchanged and no notification row; failed bulk timesheet approval must
+leave all entry statuses pending and no notifications). Master/reference
+lookups and validation happen before the batch where needed; the batch itself
+is all-or-nothing. Parameterised SQL only.
+
+### Worker build, config, local preview and D1 state (AC-37)
+
+**Configs and dependencies.** `package.json` declares
+`vinext`, `@vinext/cloudflare`, `cf` and `@cloudflare/vite-plugin` (dependencies
+or devDependencies). Required config files: `vite.config.ts` and
+`cloudflare.config.ts` (using `cf/config` `defineConfig`/`defineWorker`/
+`bindings.d1`). `cloudflare.config.ts` must set Worker `name: "digipark"`, a
+D1 binding key `DB` with D1 database name `harbourline`
+(`DB: bindings.d1({ name: "harbourline" })`), and a pinned `compatibilityDate`
+(`YYYY-MM-DD`). Neither config may contain literal tokens, passwords, private
+keys, account IDs or a committed Cloudflare account/database UUID; account
+identity comes from `CLOUDFLARE_ACCOUNT_ID` at deploy time. `tsconfig.json`
+should include the generated `.cloudflare/types` for strict typecheck if
+needed; generated Cloudflare build/type/state directories stay gitignored.
+
+**Pinned npm scripts** (exact script values):
+
+- `"build:worker": "vite build"` — builds the vinext Cloudflare Worker without
+  any Cloudflare credentials/account IDs; exits 0 locally; emits deployable
+  build output under `dist/` (including non-empty `dist/server/` JavaScript and
+  generated Worker/config output). The built Worker output must contain no
+  `node:sqlite`, `node:fs` or `DatabaseSync` references.
+- `"preview:worker": "tsx scripts/preview-worker.ts"` — runs the built Worker
+  locally against local D1 (binding `DB`) on port **3109** by default
+  (`WORKER_PREVIEW_PORT` env override, accessible at
+  `http://localhost:3109`), using local D1 state under
+  `HARBOURLINE_WORKER_STATE_DIR` (default `.tmp/worker-state`) shared with the
+  migration/bootstrap scripts. Requires no Cloudflare credentials and must not
+  touch a real/local demo SQLite database. Requires `dist/` from
+  `build:worker`; exits cleanly on SIGTERM/SIGINT.
+- `"db:migrate:local": "tsx scripts/d1-migrate.ts --local"` — applies
+  `migrations/*.sql` to the local D1 state in `HARBOURLINE_WORKER_STATE_DIR`
+  (default `.tmp/worker-state`) with no Cloudflare credentials; idempotent
+  (repeat runs exit 0, no duplicate schema/seed damage); never seeds demo data.
+- `"db:migrate:remote": "tsx scripts/d1-migrate.ts --remote"` — applies the
+  same migrations to the remote D1 database `harbourline` (binding `DB`) using
+  `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; fails closed non-zero on
+  missing credentials or migration error; never seeds demo data.
+- `"bootstrap:manager": "tsx scripts/bootstrap-manager.ts"` — one-time
+  production manager bootstrap CLI (below); requires exactly one target flag
+  `--local` (local D1 state dir) or `--remote` (remote D1 via Cloudflare
+  credentials); exits 0 on creation, non-zero on validation/refusal/DB error;
+  never prints the password, hash or tokens.
+- `"smoke:live": "tsx scripts/smoke-live.ts"` — live post-deploy smoke checker
+  reading `WORKER_URL`; GET `${WORKER_URL}/api/health` must return HTTP 200
+  with exact JSON `{ "status": "ok", "database": "ok" }`, and GET
+  `${WORKER_URL}/login` must return HTTP 200 HTML (no redirect following;
+  contains `harbourline`). Any non-200, wrong JSON, redirect, network/parse
+  error exits non-zero with a clear message; never prints secrets.
+- `"test:worker": "node --test tests/acceptance/ac-37-worker.test.mjs"` —
+  targeted Worker smoke/build acceptance test command.
+- Existing `dev` (`next dev`), `build` (`next build`), `start`,
+  `lint`, `typecheck`, `test`, `test:e2e`, `gate` (`npm run lint && npm run
+  typecheck && npm test && npm run build`), `db:reset` remain intact for the
+  local Next.js path.
+
+**Local Worker preview smoke harness (pinned expectation).** In an isolated
+temp state directory, with Cloudflare credential env vars removed:
+`npm run db:migrate:local` twice (both exit 0), then
+`npm run bootstrap:manager -- --local` with
+`BOOTSTRAP_MANAGER_EMAIL`/`BOOTSTRAP_MANAGER_PASSWORD` (exit 0, no secret
+printed; a second run exits non-zero), then `npm run preview:worker` on port
+3109. The smoke checks: `/api/health` 200 exact JSON; `/login` 200 HTML;
+`/manifest.webmanifest` 200 with name containing `harbourline`
+and `short_name` `harbourline`, `display: standalone`,
+192x192 + 512x512 + maskable icons; `/sw.js` 200 with
+`harbourline-shell-v2`; unauthenticated `/api/dashboard` 401 JSON; login with
+the bootstrapped manager returns 200 and sets `harbourline_session` cookie
+(HttpOnly, SameSite=Lax, Secure in production); authenticated `/api/dashboard`
+200 manager, `/home` 200, `/api/staff` returns exactly the one bootstrapped
+manager and no `@kestrel.test` demo accounts; create a channel
+(`POST /api/team/channels`) and send a message
+(`POST /api/team/channels/[id]/messages`) persist in D1, and after stopping
+and restarting `preview:worker` with the same state dir the session and
+message remain readable. Commands: `npm run test:worker` (targeted),
+`npm test` (all Node tests including the smoke), `npm run build:worker`, and
+`npm run gate` (existing local Next.js regression). Playwright E2E remains
+`npm run test:e2e` on port 3107 with `.tmp/e2e/harbourline-e2e.db`; Worker
+preview uses port 3109 and `HARBOURLINE_WORKER_STATE_DIR` so the two never
+collide.
+
+### Production bootstrap and health (AC-38)
+
+**Bootstrap module.** `src/lib/bootstrap.ts` exports
+`bootstrapProductionManager(db: SqlDatabase, env: Record<string, string |
+undefined>): Promise<{ created: true; userId: number; email: string; role:
+"manager" }>`.
+
+- Env contract: `BOOTSTRAP_MANAGER_EMAIL` required (trimmed, valid email
+  shape); exactly one of `BOOTSTRAP_MANAGER_PASSWORD` (plaintext, at least 8
+  characters) or `BOOTSTRAP_MANAGER_PASSWORD_HASH` (precomputed scrypt hash
+  matching `^scrypt\$[0-9a-f]{32}\$[0-9a-f]{128}$`) required; if both are
+  present, missing both, blank/invalid email, short password or invalid hash,
+  reject with an `Error` and perform **zero** writes (no partial baseline
+  rows). Optional profile env with defaults: `BOOTSTRAP_MANAGER_FIRST_NAME`
+  (default `Manager`), `BOOTSTRAP_MANAGER_LAST_NAME` (default `Account`),
+  `BOOTSTRAP_MANAGER_PREFERRED_NAME` (default first name),
+  `BOOTSTRAP_MANAGER_PHONE` (default empty). Never log/print password, hash or
+  tokens; never reference/import/use demo seed/`SEED_PASSWORD`/`demo1234` or
+  seeded demo emails.
+- On a fresh migrated D1/SQLite DB, bootstrap atomically creates only the
+  single-business baseline (if missing: business `Kestrel Pavilion`,
+  `Australia/Sydney`, `AUD`, Monday week start; locations `Kestrel Pavilion` /
+  `North Quay`; four seeded areas Floor Lead/Guest Desk/Reception/Kitchen with
+  existing colours), the one private manager user (`role = 'manager'`,
+  `active = 1`, email as provided, password stored only as a salted
+  `scrypt$<32hex>$<128hex>` hash via existing `hashPassword`/`verifyPassword`;
+  `verifyPassword(password, hash)` true and `verifyPassword("demo1234", hash)`
+  false) and the manager's `employee_profiles` row (primary location/area
+  valid). Post-conditions on a fresh migrated DB: counts business 1, locations
+  2, areas 4, users 1, employee_profiles 1, payroll_settings 1,
+  public_holidays 11, tax_brackets 5; news_posts/channels/conversations/
+  messages/shifts/leave_requests/timesheet_entries/clock_sessions/sessions all
+  0. No demo staff/`@kestrel.test` accounts and no `demo1234` accounts ever.
+- Refuses (throws `Error` with actionable message; no row changes) if any
+  `manager` user already exists or the email already exists (second run
+  refuses; existing manager preserved byte-for-byte). `--local` CLI uses the
+  same module against local D1 state after migrations; `--remote` uses remote
+  D1 with Cloudflare credentials. Never `db:reset`/demo seed in production.
+
+**Health module/route.** `src/app/api/health/route.ts` exports
+`GET(request?: Request): Promise<Response>` (dynamic/uncached). It is
+unauthenticated and never requires a session/RBAC guard. It probes the app DB
+(`SELECT 1` through the async SQL layer). Healthy response: status 200,
+`content-type: application/json`, `cache-control` includes `no-store`, body
+exactly `{ "status": "ok", "database": "ok" }`. On any DB open/probe failure:
+status 503, JSON content-type, body exactly
+`{ "status": "error", "database": "unavailable" }`, with no stack traces,
+error messages, filesystem paths, env values, hashes, tokens or secrets.
+`e2e/30-phase7-health.spec.ts` exercises the healthy public route on the local
+production Next server.
+
+**Docs.** `docs/CLOUDFLARE_DEPLOYMENT.md` (required) and README explain
+production bootstrap (`BOOTSTRAP_MANAGER_EMAIL`,
+`BOOTSTRAP_MANAGER_PASSWORD`/`BOOTSTRAP_MANAGER_PASSWORD_HASH`,
+`npm run bootstrap:manager -- --local|--remote`), that production never runs
+`db:reset`/demo seed and never contains `demo1234` accounts, that bootstrap
+refuses a second/existing manager, and how to rotate secrets / recover from
+emergency lockout.
+
+### CI/CD workflow and runbook (AC-39)
+
+**`.github/workflows/deploy.yml`** (valid YAML, parsed at test time):
+
+- Triggers: `on.push.branches` exactly `["main"]` and `workflow_dispatch`; no
+  `pull_request` trigger. `permissions.contents: read`. Workflow-level
+  `concurrency` scoped to `github.ref`/`github.workflow` with
+  `cancel-in-progress: true`.
+- Jobs `gate` and `deploy` (`deploy.needs: [gate]` or `deploy` needs `gate`);
+  fail closed everywhere: no `continue-on-error: true`, no `|| true`/`|| exit
+  0` swallowing failures, no `if: always()`/`failure()` on smoke. Both jobs use
+  `actions/checkout@...` and `actions/setup-node@...` with Node 24.
+- `gate` job runs `npm ci` then `npm run gate` (in that order).
+- `deploy` job runs in this exact order: `npm ci`; `npm run db:migrate:remote`;
+  `npm run build:worker`; `npx @vinext/cloudflare deploy --skip-build`;
+  `npm run smoke:live`. The migrate and deploy steps receive both
+  `${{ secrets.CLOUDFLARE_API_TOKEN }}` and
+  `${{ secrets.CLOUDFLARE_ACCOUNT_ID }}` as environment variables (never
+  literal values). The workflow references Worker `digipark` (deploy step
+  name/comment/config). The post-deploy smoke step receives `WORKER_URL:
+  https://digipark.${{ vars.CLOUDFLARE_WORKERS_SUBDOMAIN }}.workers.dev` (the
+  subdomain variable is set after Cloudflare account connection). No committed
+  tokens/account IDs/private keys or local env files.
+- `smoke:live` fails visibly/non-zero on health non-200, health JSON not exact
+  `{status:"ok",database:"ok"}`, login non-200/redirect, network/parse error,
+  without printing secrets.
+
+**Runbook `docs/CLOUDFLARE_DEPLOYMENT.md`** must document: prerequisites,
+Cloudflare account connection/provisioning and Workers Free plan limits
+(500 MB D1, 7-day recovery window/backups), initial D1 database creation
+(`cf d1 create` or equivalent) named `harbourline`, D1 binding `DB`, exact
+Worker name `digipark`, live URL template
+`https://digipark.<workers-subdomain>.workers.dev` (confirmed after account
+connection), GitHub Actions secrets `CLOUDFLARE_API_TOKEN` and
+`CLOUDFLARE_ACCOUNT_ID` (least privilege: Workers Scripts:Edit, D1:Edit,
+Account Settings:Read) and repository variable
+`CLOUDFLARE_WORKERS_SUBDOMAIN` (workflow `WORKER_URL`), initial deploy and
+subsequent push-to-main auto-deploy only after Independent Verifier PASS
+(plus manual `workflow_dispatch`), migration commands
+(`npm run db:migrate:local`, `npm run db:migrate:remote`), build/verify
+commands (`npm run build:worker`, `npm run gate`, `npm run test:e2e`,
+`npm run smoke:live`), production manager bootstrap
+(`npm run bootstrap:manager -- --local`, `npm run bootstrap:manager --
+--remote`, env names, refusal rules, no demo seed/`demo1234`), secret
+rotation/bootstrap rerun/emergency lockout handling, rollback to a previous
+Worker deployment/version or previous commit/redeploy (`git revert` or
+equivalent), forward-only D1 migration policy, and troubleshooting. README
+links the runbook and documents the Worker commands/bootstrap env.
+
+**Repository hygiene.** `.gitignore` excludes `.dev.vars`, `.dev.vars.*`
+(no secret values), `.env*` (except non-secret `.env.example`), `.cloudflare/`
+(generated types/build state), `.wrangler/`, `dist/` (Worker build output),
+`.tmp/`/`.tmp/worker-state/`, SQLite/DB files, `node_modules`, `.pipeline/`.
+None of those tracked state/secret files may be committed; `git diff --check`
+stays clean.
+
+### Test inventory mapping (AC-36..AC-39 + Phase 1–5 regression)
+
+- `tests/acceptance/ac-36-data-layer.test.mjs`: SQL interface exports/D1 +
+  Node adapters/batch atomicity; local `DATABASE_PATH`/`db:reset`/async
+  `getDb` parity; D1-compatible migration files/schema parity/constraints;
+  Worker entry no `node:sqlite`/`node:fs`/demo seed + Vite alias; simulated
+  constraint failure rollback for leave approval and timesheet bulk approval.
+- `tests/acceptance/ac-37-worker.test.mjs`: config/scripts/deps/secrets;
+  credential-free `build:worker` output + bundle scan; local Worker preview
+  smoke (migrations, bootstrap, health/login/PWA/auth/API/persistence across
+  restart); local Next.js script intactness.
+- `tests/acceptance/ac-38-bootstrap-health.test.mjs`: bootstrap module
+  validation/scrypt/idempotent refusal/baseline counts/no demo; CLI/Worker
+  no-seed/no-print; `/api/health` healthy 200 exact JSON + DB-failure 503 safe
+  JSON; docs bootstrap explanation.
+- `tests/acceptance/ac-39-cicd.test.mjs`: deploy.yml YAML/triggers/
+  concurrency/fail-closed/gating/order/secrets/commands/smoke URL; runbook/
+  README required content; `smoke:live` healthy/non-200/wrong-JSON local mock
+  behavior; gitignore/tracked hygiene/no literal secrets.
+- `e2e/30-phase7-health.spec.ts`: public `/api/health` exact healthy JSON on
+  the local production Next server.
+- Regression: all existing Phase 1–5 `tests/acceptance/*.test.mjs` and
+  `e2e/01`–`e2e/29` specs remain unchanged and must stay green; `npm run
+  db:reset`, `npm run gate` (lint, typecheck, all Node tests, local `next
+  build`), `npm run test:e2e`, `npm run build:worker`, `npm run test:worker`
+  and local Worker preview smoke all pass after implementation.
+
+### Manual validation (Phase 7 acceptance — Factory Lead post-connection)
+
+These require live Cloudflare/GitHub access and cannot be automated by the
+Implementer locally; the Factory Lead executes them after Independent Verifier
+PASS and Cloudflare connection/token availability:
+
+1. Connect/provision Cloudflare account (Workers Free) and create fresh D1
+   database `harbourline`; confirm binding `DB` and Worker `digipark` on the
+   account's `*.workers.dev` subdomain; record the exact live URL
+   `https://digipark.<workers-subdomain>.workers.dev`.
+2. Configure GitHub Actions secrets `CLOUDFLARE_API_TOKEN` (least privilege
+   Workers Scripts:Edit, D1:Edit, Account Settings:Read) and
+   `CLOUDFLARE_ACCOUNT_ID`, and repository variable
+   `CLOUDFLARE_WORKERS_SUBDOMAIN`; verify no secret values appear in repo,
+   logs or comments.
+3. Run the one-time remote D1 migrations (`npm run db:migrate:remote`) and
+   private manager bootstrap (`npm run bootstrap:manager -- --remote` with
+   `BOOTSTRAP_MANAGER_EMAIL` + `BOOTSTRAP_MANAGER_PASSWORD` or precomputed
+   hash via secure entry); confirm it creates exactly one manager, refuses a
+   second run, and production has no demo seed/`demo1234` accounts.
+4. Push verified `main` (or approve workflow_dispatch) and watch the GitHub
+   Actions deploy workflow: gate, D1 migrations, Worker build, deploy
+   `digipark`, and post-deploy smoke check must all succeed; trigger a
+   deliberate failure/non-200 smoke check if feasible to confirm visible
+   failure/fail-closed behavior.
+5. Smoke-test the live URL: `GET /api/health` exact
+   `{"status":"ok","database":"ok"}`, `/login` 200, login with the private
+   manager, blank/unauthenticated protected route redirects/401, authenticated
+   read/write persistence, PWA manifest/service worker/assets; confirm
+   `/api/health` exposes no secrets/stack traces.
+6. Verify rollback runbook on a previous deployment/commit (or dry-run exact
+   documented command) and D1 forward-only recovery policy within the Workers
+   Free window; confirm secret rotation/emergency lockout procedure and
+   Workers Free limits (500 MB D1, no paid observability) are understood and
+   documented. Record live URL, deploy run evidence and rollback command in
+   the phase report/issue.
+7. Visual/subjective handset + desktop smoke of login/PWA on the live
+   workers.dev URL after deployment (no demo credentials shown/accepted in
+   production).
+
 ## Phase 5 tasks (completed — verified PASS at f78f9a8)
 
 Phase 5 builds on verified Phase 4 (migrations `001`–`004`, `AppShell.tsx`,
