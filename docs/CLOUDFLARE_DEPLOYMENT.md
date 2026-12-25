@@ -65,7 +65,10 @@ Production target values:
 
 Production has a fresh database with exactly one private manager account and
 no demo data. Production never runs `db:reset`, never runs the demo seed, and
-never contains `demo1234` demo accounts.
+never contains `demo1234` demo accounts. The `/login` page renders the local
+demo credentials hint only outside production builds (`NODE_ENV !==
+"production"`); production `/login` HTML never advertises demo accounts or the
+demo password.
 
 Run the one-time bootstrap with `BOOTSTRAP_MANAGER_EMAIL` plus exactly one of
 `BOOTSTRAP_MANAGER_PASSWORD` (plaintext, at least 8 characters) or
@@ -137,7 +140,13 @@ secure storage; never write them into files in the repository.
 4. The live smoke check (`npm run smoke:live`) fails closed if `/api/health`
    is not HTTP 200 with exact JSON `{ "status": "ok", "database": "ok" }`, or
    if `/login` is not HTTP 200 HTML containing `harbourline` (redirects are not
-   followed), or on network/parse errors. It never prints credentials.
+   followed), or on network/parse errors. It never prints credentials. Fresh
+   Worker deployments can briefly return 404/5xx/network errors while Cloudflare
+   propagates; those transient responses are retried until a bounded window
+   expires (`SMOKE_LIVE_TIMEOUT_MS`, default 60000 ms; `SMOKE_LIVE_INTERVAL_MS`,
+   default 2000 ms; per-attempt request timeout `SMOKE_LIVE_REQUEST_TIMEOUT_MS`,
+   default 10000 ms). Non-transient failures such as redirects or wrong health
+   JSON fail immediately, and the error reports the final HTTP status.
 5. After deployment, record the exact live URL
    (`https://digipark.<workers-subdomain>.workers.dev`) and confirm:
    - `/api/health` returns exact health JSON with no secrets/stack traces.

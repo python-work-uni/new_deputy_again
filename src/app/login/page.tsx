@@ -9,6 +9,7 @@ export const metadata = {
 export default async function LoginPage() {
   const user = await getCurrentUser();
   if (user) redirect("/home");
+  const showDemoHint = process.env.NODE_ENV !== "production";
 
   return (
     <main className="hl-login-page">
@@ -24,10 +25,12 @@ export default async function LoginPage() {
           <p className="hl-subtitle">Kestrel Pavilion workforce portal</p>
         </div>
         <LoginForm />
-        <p className="hl-login-hint">
-          Demo workspace: manager <strong>maya@kestrel.test</strong> or employee{" "}
-          <strong>owen@kestrel.test</strong>, password <strong>demo1234</strong>.
-        </p>
+        {showDemoHint ? (
+          <p className="hl-login-hint">
+            Demo workspace: manager <strong>maya@kestrel.test</strong> or employee{" "}
+            <strong>owen@kestrel.test</strong>, password <strong>demo1234</strong>.
+          </p>
+        ) : null}
       </section>
     </main>
   );

@@ -329,9 +329,11 @@ test("AC-39: smoke:live fails closed on non-200 health/login and wrong health JS
 
   const state = {
     healthStatus: 200,
+    healthStatuses: [],
     healthBody: JSON.stringify({ status: "ok", database: "ok" }),
     healthContentType: "application/json",
     loginStatus: 200,
+    loginStatuses: [],
     loginBody: "<!doctype html><html><body>harbourline Sign in</body></html>",
     loginContentType: "text/html",
     requests: [],
@@ -339,14 +341,16 @@ test("AC-39: smoke:live fails closed on non-200 health/login and wrong health JS
   const server = createServer((req, res) => {
     state.requests.push(`${req.method} ${req.url}`);
     if (req.url === "/api/health") {
-      res.writeHead(state.healthStatus, { "content-type": state.healthContentType });
+      const status = state.healthStatuses.length > 0 ? state.healthStatuses.shift() : state.healthStatus;
+      res.writeHead(status, { "content-type": state.healthContentType });
       res.end(state.healthBody);
       return;
     }
     if (req.url === "/login") {
+      const status = state.loginStatuses.length > 0 ? state.loginStatuses.shift() : state.loginStatus;
       const headers = { "content-type": state.loginContentType };
-      if (state.loginStatus >= 300 && state.loginStatus < 400) headers.location = "/home";
-      res.writeHead(state.loginStatus, headers);
+      if (status >= 300 && status < 400) headers.location = "/home";
+      res.writeHead(status, headers);
       res.end(state.loginBody);
       return;
     }
@@ -358,48 +362,158 @@ test("AC-39: smoke:live fails closed on non-200 health/login and wrong health JS
   const baseUrl = `http://127.0.0.1:${address.port}`;
   const env = {
     WORKER_URL: baseUrl,
+    SMOKE_LIVE_TIMEOUT_MS: "1200",
+    SMOKE_LIVE_INTERVAL_MS: "50",
+    SMOKE_LIVE_REQUEST_TIMEOUT_MS: "500",
     CLOUDFLARE_API_TOKEN: "smoke-secret-token-must-not-print",
     CLOUDFLARE_ACCOUNT_ID: "smoke-account-must-not-print",
   };
+  const runSmoke = (extraEnv = {}) =>
+    runNpmAsync(["run", "smoke:live"], { env: { ...env, ...extraEnv }, timeout: 90_000 });
+  const assertNoCredentials = (result, label) => {
+    const combined = `${result.stdout}\n${result.stderr}`;
+    assert.ok(
+      !combined.includes(env.CLOUDFLARE_API_TOKEN) &&
+        !combined.includes(env.CLOUDFLARE_ACCOUNT_ID),
+      `${label}: smoke:live must not print credentials`,
+    );
+  };
 
   try {
-    const ok = await runNpmAsync(["run", "smoke:live"], { env, timeout: 90_000 });
+    // Healthy first try still passes.
+    const ok = await runSmoke();
     assert.equal(
       ok.status,
       0,
       `smoke:live must exit 0 for healthy 200 /api/health + /login\nstdout:\n${ok.stdout}\nstderr:\n${ok.stderr}`,
     );
-    assert.ok(
-      !ok.stdout.includes(env.CLOUDFLARE_API_TOKEN) && !ok.stderr.includes(env.CLOUDFLARE_API_TOKEN),
-      "smoke:live must not print credentials",
-    );
+    assertNoCredentials(ok, "healthy target");
     assert.ok(state.requests.includes("GET /api/health"), "smoke:live must request GET /api/health");
     assert.ok(state.requests.includes("GET /login"), "smoke:live must request GET /login");
 
+    // New Workers deployments may briefly return 404/5xx before propagating;
+    // bounded retries pass once the target becomes healthy.
+    state.healthStatuses = [404, 200];
+    const healthBefore = state.requests.filter((req) => req === "GET /api/health").length;
+    const healthPropagation = await runSmoke({ SMOKE_LIVE_TIMEOUT_MS: "5000" });
+    assert.equal(
+      healthPropagation.status,
+      0,
+      `smoke:live must pass when /api/health returns 404 then 200 within the retry window\nstdout:\n${healthPropagation.stdout}\nstderr:\n${healthPropagation.stderr}`,
+    );
+    assertNoCredentials(healthPropagation, "health propagation retry");
+    const healthAttempts =
+      state.requests.filter((req) => req === "GET /api/health").length - healthBefore;
+    assert.ok(
+      healthAttempts >= 2,
+      `smoke:live must retry transient /api/health 404 (attempts: ${healthAttempts})`,
+    );
+
+    state.loginStatuses = [404, 200];
+    const loginBefore = state.requests.filter((req) => req === "GET /login").length;
+    const loginPropagation = await runSmoke({ SMOKE_LIVE_TIMEOUT_MS: "5000" });
+    assert.equal(
+      loginPropagation.status,
+      0,
+      `smoke:live must pass when /login returns 404 then 200 within the retry window\nstdout:\n${loginPropagation.stdout}\nstderr:\n${loginPropagation.stderr}`,
+    );
+    assertNoCredentials(loginPropagation, "login propagation retry");
+    const loginAttempts =
+      state.requests.filter((req) => req === "GET /login").length - loginBefore;
+    assert.ok(
+      loginAttempts >= 2,
+      `smoke:live must retry transient /login 404 (attempts: ${loginAttempts})`,
+    );
+
+    // Persistent transient failure fails closed within the short configured window.
     state.healthStatus = 503;
     state.healthBody = JSON.stringify({ status: "error", database: "unavailable" });
-    const badHealth = await runNpmAsync(["run", "smoke:live"], { env, timeout: 90_000 });
+    const badHealth = await runSmoke();
     assert.notEqual(badHealth.status, 0, "smoke:live must fail when /api/health returns 503");
+    assert.ok(!badHealth.timedOut, "smoke:live must fail within the configured retry timeout");
+    assert.match(
+      `${badHealth.stdout}\n${badHealth.stderr}`,
+      /HTTP 503/,
+      "persistent /api/health failure must report the final HTTP status",
+    );
+    assertNoCredentials(badHealth, "persistent 503 health");
 
+    // Non-transient failures (non-JSON, wrong JSON, redirects, missing hint) stay fail-closed.
     state.healthStatus = 200;
+    state.healthBody = "not json";
+    const nonJsonHealth = await runSmoke();
+    assert.notEqual(nonJsonHealth.status, 0, "smoke:live must fail when /api/health is not JSON");
+    assert.match(
+      `${nonJsonHealth.stdout}\n${nonJsonHealth.stderr}`,
+      /HTTP 200/,
+      "non-JSON /api/health failure must report the final HTTP status",
+    );
+    assertNoCredentials(nonJsonHealth, "non-JSON health");
+
     state.healthBody = JSON.stringify({ status: "ok", database: "down" });
-    const wrongHealth = await runNpmAsync(["run", "smoke:live"], { env, timeout: 90_000 });
+    const wrongHealth = await runSmoke();
     assert.notEqual(wrongHealth.status, 0, "smoke:live must fail when /api/health JSON is not exact ok/ok");
+    assert.match(
+      `${wrongHealth.stdout}\n${wrongHealth.stderr}`,
+      /HTTP 200/,
+      "wrong /api/health JSON failure must report the final HTTP status",
+    );
+    assertNoCredentials(wrongHealth, "wrong health JSON");
 
     state.healthBody = JSON.stringify({ status: "ok", database: "ok" });
     state.loginStatus = 404;
     state.loginBody = "not found";
-    const badLogin = await runNpmAsync(["run", "smoke:live"], { env, timeout: 90_000 });
+    const badLogin = await runSmoke();
     assert.notEqual(badLogin.status, 0, "smoke:live must fail when /login returns 404");
+    assert.ok(!badLogin.timedOut, "persistent /login 404 must fail within the configured retry timeout");
+    assert.match(
+      `${badLogin.stdout}\n${badLogin.stderr}`,
+      /HTTP 404/,
+      "persistent /login failure must report the final HTTP status",
+    );
+    assertNoCredentials(badLogin, "persistent 404 login");
+
+    state.loginStatus = 200;
+    state.loginBody = "<html><body>Sign in</body></html>";
+    const missingBrand = await runSmoke();
+    assert.notEqual(missingBrand.status, 0, "smoke:live must fail when /login lacks harbourline");
+    assert.match(
+      `${missingBrand.stdout}\n${missingBrand.stderr}`,
+      /HTTP 200/,
+      "missing harbourline /login failure must report the final HTTP status",
+    );
+    assertNoCredentials(missingBrand, "login missing harbourline");
 
     state.loginStatus = 302;
     state.loginBody = "";
-    const redirectLogin = await runNpmAsync(["run", "smoke:live"], { env, timeout: 90_000 });
+    const redirectLogin = await runSmoke();
     assert.notEqual(
       redirectLogin.status,
       0,
       "smoke:live must fail on redirect/non-200 for /login (no redirect following)",
     );
+    assert.match(
+      `${redirectLogin.stdout}\n${redirectLogin.stderr}`,
+      /HTTP 302/,
+      "redirected /login must report the non-200 status without following the redirect",
+    );
+    assertNoCredentials(redirectLogin, "redirected login");
+
+    // Missing WORKER_URL fails immediately without any HTTP request.
+    const requestsBeforeMissing = state.requests.length;
+    const missingUrl = await runSmoke({ WORKER_URL: "" });
+    assert.notEqual(missingUrl.status, 0, "smoke:live must fail when WORKER_URL is missing");
+    assert.match(
+      `${missingUrl.stdout}\n${missingUrl.stderr}`,
+      /WORKER_URL is required/,
+      "missing WORKER_URL must fail with a clear error",
+    );
+    assert.equal(
+      state.requests.length,
+      requestsBeforeMissing,
+      "missing WORKER_URL must fail before making any HTTP request",
+    );
+    assertNoCredentials(missingUrl, "missing WORKER_URL");
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

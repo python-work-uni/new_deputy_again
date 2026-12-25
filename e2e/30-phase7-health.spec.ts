@@ -14,3 +14,14 @@ test("AC-38 health: unauthenticated /api/health returns exact ok JSON on the hea
   });
   expect(res.text).not.toMatch(/stack|scrypt|harbourline_session|demo1234/i);
 });
+
+// AC-38/AC-37 production privacy: the production login page must not advertise
+// local demo credentials or demo accounts.
+test("AC-38/AC-37 production login: /login HTML does not expose demo credentials or demo accounts", async () => {
+  const anon = newClient();
+  const res = await anon.get("/login", { headers: { accept: "text/html" } });
+  expect(res.status, "GET /login must return 200 without authentication").toBe(200);
+  expect(res.headers.get("content-type") ?? "").toMatch(/text\/html/i);
+  expect(res.text).toMatch(/harbourline/i);
+  expect(res.text).not.toMatch(/demo1234|maya@kestrel\.test|owen@kestrel\.test|demo workspace:/i);
+});

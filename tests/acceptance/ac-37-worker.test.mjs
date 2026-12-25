@@ -315,6 +315,11 @@ test("AC-37: local Worker preview smoke boots built Worker against isolated loca
     const loginPage = await httpRequest("/login", { headers: { accept: "text/html" } });
     assert.equal(loginPage.status, 200, "Worker preview must serve /login");
     assert.match(loginPage.text, /harbourline/i);
+    assert.doesNotMatch(
+      loginPage.text,
+      /demo1234|maya@kestrel\.test|owen@kestrel\.test|demo workspace:/i,
+      "production Worker /login HTML must not advertise demo credentials or the demo hint",
+    );
 
     const manifest = await httpRequest("/manifest.webmanifest");
     assert.equal(manifest.status, 200, "Worker preview must serve /manifest.webmanifest");
