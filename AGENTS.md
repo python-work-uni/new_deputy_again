@@ -45,7 +45,9 @@ npm run test:e2e
 - `src/components/` — client UI (shell, login, staff directory, settings,
   profile, service-worker registration).
 - `src/lib/` — SQLite connection/migrations/seed, password hashing, sessions,
-  auth guards, validation, consistent API errors and data access.
+  auth guards, validation, consistent API errors and data access (including
+  Phase 5 pure `team.ts`, `dashboard.ts`, `offline.ts` helpers and team/
+  dashboard stores).
 - `scripts/reset-db.ts` — `npm run db:reset` entry point.
 - `public/` — service worker `/sw.js` and PNG PWA icons.
 - `tests/acceptance/` — Node acceptance tests (do not weaken or skip).
@@ -89,9 +91,17 @@ npm run test:e2e
 - New UI should include visible labels, keyboard focus-visible styles, touch
   targets of at least 40px on mobile and no horizontal overflow at 390px or
   1280px.
-- The Phase 1 service worker (`public/sw.js`) precaches the offline shell,
-  manifest and icons only. Authenticated schedule/timesheet caching is deferred
-  to Phase 5; do not cache `/api/*` responses.
+- The Phase 5 service worker (`public/sw.js`, shell cache
+  `harbourline-shell-v2`) precaches the offline shell, manifest and icons and
+  caches authenticated GET responses only for `/api/schedule`, `/api/calendar`
+  and `/api/timesheets` network-first under per-user
+  `harbourline-user-<id>-v2` caches. Never cache or queue mutations (`POST`
+  etc.), auth/login or other API paths; offline writes fail cleanly with a
+  visible online-only `role="alert"` and no replay. Logout/session change
+  clears `harbourline-user-*` caches while keeping the shell cache.
+- Production registers `/sw.js` at scope `/`; local dev stays dev-safe. The
+  authenticated shell shows an offline `role="status"` banner when
+  `navigator.onLine === false`.
 - Never weaken, skip, delete or rewrite acceptance tests to force a green
   check. If a criterion is contradictory or impossible, stop and report a spec
   defect.

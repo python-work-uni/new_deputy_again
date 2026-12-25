@@ -7,7 +7,7 @@ over time, built with Next.js App Router, TypeScript, Tailwind CSS 4 and SQLite
 (`node:sqlite`). Everything runs locally with Node 24/npm — no external
 accounts, API keys or cloud services.
 
-This repository implements **Phase 1**, **Phase 2**, **Phase 3** and **Phase 4**:
+This repository implements **Phase 1** through **Phase 5**:
 the seeded single-business foundation, authentication/sessions, server-side
 RBAC, manager staff/HR management, business settings with locations/areas, the
 desktop and mobile design shells and PWA baseline, Phase 2 rostering — manager
@@ -18,13 +18,17 @@ notifications — Phase 3 time tracking: server-authoritative clock in/out for
 scheduled or unscheduled work, accumulating unpaid breaks, clock notes, weekly
 employee timesheets with edit/resubmit flows, manager review with filters,
 manual entries, approve/reject with required reasons, transactional bulk
-approval, pay-run locked reopen guard, and timesheet notifications — and
-Phase 4 Australian payroll: manager payroll settings and public holidays,
-seeded 2025–26 PAYG estimate brackets and Medicare levy, a pure integer-cent
+approval, pay-run locked reopen guard, and timesheet notifications — Phase 4
+Australian payroll: manager payroll settings and public holidays, seeded
+2025–26 PAYG estimate brackets and Medicare levy, a pure integer-cent
 calculation engine (ordinary/overtime/penalty, super, PAYG and net), draft pay
 runs with adjustments and live preview, atomic finalisation with immutable
 frozen payslips/snapshots, timesheet locking, own-only employee payslips, CSV
-export and `payslip_issued` notifications.
+export and `payslip_issued` notifications — and Phase 5 team hub: manager news
+announcements with create/edit/delete, company channels and 1:1 direct
+messages with unread counts, filters and read markers, role-aware manager and
+employee dashboards, read-only offline PWA caching with per-user cache
+isolation and online-only write blocking, and accessibility/responsive polish.
 
 ## Quick start
 
@@ -226,8 +230,61 @@ password `demo1234` in Phase 1 (password reset flows arrive later).
     payslip URL returns `404` without leaking data; employees receive `403`
     from manager payroll APIs and never see manager controls.
 11. **Offline behaviour:** payroll/pay-run writes require the network and fail
-    cleanly when offline; no offline mutation queue or `/api/*` response
-    caching is introduced (Phase 5 adds offline read caching).
+    cleanly when offline with an accessible online-only error; nothing is
+    optimistically mutated, queued or replayed. Phase 5 caches only selected
+    schedule/calendar/timesheet GET responses read-only per signed-in user.
+
+### Phase 5 walkthrough (team news, messaging, dashboards and offline PWA)
+
+1. Run `npm run db:reset && npm run dev`, then sign in as manager
+   `maya@kestrel.test` / `demo1234`. **Home** now shows the manager dashboard:
+   today's on-shift and scheduled counts, open shifts, pending approvals
+   (leave, accepted offers/swaps awaiting review and timesheets), the
+   current-week scheduled hours and labour-cost estimate (published payable
+   minutes × employee base rate in integer cents), quick links to Schedule,
+   Timesheets, Payroll, Leave and Team, plus the clock card and upcoming
+   shifts. Values refresh on reload/actions and never include another role's
+   payload.
+2. Open **Team** for the news feed and messaging hub. The seeded welcome
+   announcement is shown newest-first with author and timestamp. Managers can
+   **New announcement**, **Edit** or **Delete** posts (blank/overlong input
+   shows an accessible alert and writes nothing); employees see a read-only
+   feed with no manager controls.
+3. Messaging shows the seeded company **Team** channel and the seeded Maya–Owen
+   1:1 direct message with last-message previews, times and per-user unread
+   badges. Use the **All / Unread / Direct / Channels** filter chips, open a
+   conversation to mark it read (persists across reload), type a message in
+   **Message** and click **Send**. **New direct message** starts or reuses a
+   canonical 1:1 DM with an active teammate; managers also have **New channel**
+   for case-insensitively unique company channels. Non-participants cannot read,
+   send or mark another user's DM read, and inactive users cannot be messaged.
+4. Sign in as employee `owen@kestrel.test` / `demo1234`: **Home** shows the
+   employee dashboard (own week scheduled vs worked minutes, pending
+   timesheets/leave/offers/swaps/notifications, clock card and upcoming
+   published shifts only — drafts and other employees' data are excluded).
+   **Team** shows all company channels plus only Owen's own DMs; employee DMs
+   never appear in another user's list and manager channel creation is hidden
+   and rejected by the API with `403`.
+5. **Offline PWA (production build):** run `npm run build && npm run start`
+   (the Playwright suite runs the production build). Sign in, load **Schedule**
+   and **Timesheets** online so `/api/schedule` and `/api/timesheets` GET
+   responses are cached under the signed-in user's
+   `harbourline-user-<id>-v2` cache alongside the `harbourline-shell-v2` shell
+   precache. Go offline: a visible offline banner explains that cached data is
+   read-only and writes are online-only, cached schedule/timesheet data remains
+   available, and every write surface fails with a visible `role="alert"`
+   message (no optimistic change, no offline queue or replay). Reconnect and
+   reload to refresh the cache; logging out clears all `harbourline-user-*`
+   caches (keeping the shell cache) so the next user never sees a prior user's
+   cached data.
+6. **Accessibility and responsive checks:** verify keyboard focus-visible
+   outlines, labelled inputs and named buttons, `aria-pressed` filter chips,
+   focus-trapped dialogs (New announcement, Edit announcement, New channel, New
+   direct message) that close on Escape/backdrop and restore focus, reduced
+   motion, text (not colour-only) status cues, mobile touch targets ≥40px and
+   no horizontal overflow at 1280px and 390px. Payroll figures remain
+   deterministic **estimates only** (not ATO-certified; no STP/ATO lodgement or
+   bank payments).
 
 ## Commands
 
@@ -274,19 +331,34 @@ records.
 - There is no public signup, tenant creation or organisation switcher; the app
   serves the single seeded business only.
 
-## PWA baseline
+## PWA and offline behaviour
 
 - `/manifest.webmanifest` is public and exposes the name `harbourline`,
   standalone display, taste theme/background colours and 192px, 512px and
   maskable PNG icons under `/public/icons/`.
-- `/sw.js` is served at scope `/` and registers from the app in production. The
-  Phase 1 worker precaches the offline shell page (`/offline`), manifest and
-  icons, and serves `/offline` as a navigation fallback when disconnected. It
-  does **not** cache authenticated data or `/api/*` responses yet; offline
-  read-only schedule/timesheet caching and per-user cache clearing are planned
-  for Phase 5.
-- Fonts are self-hosted via `@fontsource/inter` and `@fontsource/roboto`; the
-  app makes no external requests at runtime.
+- `/sw.js` is served at scope `/` and registers from the app in production (the
+  dev server stays dev-safe and does not register a stale worker). The Phase 5
+  worker precaches the shell cache `harbourline-shell-v2` (`/offline`, manifest
+  and icons), deletes stale `harbourline-*` caches on activation and falls back
+  to `/offline` for offline navigations.
+- The authenticated shell syncs the signed-in user id to the service worker.
+  Network-first GET requests only to `/api/schedule`, `/api/calendar` and
+  `/api/timesheets` are cached under the per-user cache
+  `harbourline-user-<userId>-v2`; successful online responses refresh the cache
+  and offline/network failures serve the cached response or a `503` JSON error.
+  Mutations (`POST/PUT/PATCH/DELETE`), auth/login and all other API paths are
+  never cached or queued.
+- Authenticated pages show a `role="status"` offline banner when
+  `navigator.onLine === false`. Cached schedule/timesheet views remain
+  read-only while offline. Every write surface (clock in/out, breaks, notes,
+  timesheets, payroll, news, channels and messages) is blocked offline with a
+  visible accessible online-only error, no optimistic mutation and no queued
+  replay.
+- Logging out clears all `harbourline-user-*` caches (keeping the shell cache)
+  and clears the service worker's current user; when the signed-in user changes,
+  stale per-user caches for other users are deleted. The app makes no external
+  requests at runtime; fonts are self-hosted via `@fontsource/inter` and
+  `@fontsource/roboto`.
 - Design tokens live as CSS custom properties on `:root` in
   `src/app/globals.css` (`--hl-desktop-*` and `--hl-mobile-*`). Desktop uses
   Inter with a 64px top bar and flat active tab; mobile (<=767px) uses Roboto,
@@ -299,20 +371,22 @@ src/app/                 App Router pages, route handlers, manifest, offline pag
 src/app/(app)/           Authenticated shell routes (/home, /schedule, /calendar,
                          /availability, /leave, /notifications, /timesheets,
                          /team, /payroll, /profile, /staff, /settings)
-src/components/          Client/server components (AppShell with notification bell,
-                         ScheduleClient, CalendarClient, AvailabilityClient,
-                         LeaveClient, NotificationsClient, StaffClient,
-                         SettingsClient, ProfileClient, ClockCard,
-                         EmployeeTimesheetsClient, ManagerTimesheetsClient,
-                         TimesheetEditDialog, PayrollManagerClient,
-                         PayrollEmployeeView, PayslipDetailView, LoginForm,
-                         Modal)
+src/components/          Client/server components (AppShell with notification bell
+                         and offline banner, OfflineGuard, ScheduleClient,
+                         CalendarClient, AvailabilityClient, LeaveClient,
+                         NotificationsClient, StaffClient, SettingsClient,
+                         ProfileClient, ClockCard, EmployeeTimesheetsClient,
+                         ManagerTimesheetsClient, TimesheetEditDialog,
+                         PayrollManagerClient, PayrollEmployeeView,
+                         PayslipDetailView, TeamClient, LoginForm, Modal)
 src/lib/                 SQLite db/migrations/seed, password hashing, sessions,
                          guards, validation, API errors and data stores; Phase 2
                          rostering helpers/stores; Phase 3 pure timesheet
                          helpers (timesheets.ts), timesheet/clock store/types;
                          Phase 4 pure payroll engine (payroll.ts) and payroll
-                         store (payroll-store.ts)
+                         store (payroll-store.ts); Phase 5 pure team/dashboard/
+                         offline helpers (team.ts, dashboard.ts, offline.ts)
+                         with team-store/dashboard-store and client-offline
 scripts/reset-db.ts      npm run db:reset entry point
 public/                  sw.js and PWA icons
 tests/acceptance/        Node acceptance tests (AC-1, AC-34, etc.)
@@ -321,28 +395,28 @@ e2e/                     Playwright acceptance specs and support helpers
 
 ## Phase scope notes
 
-Phase 4 is implemented on `factory/phase-4-payroll`: additive migration
-`004_phase4_payroll` adds `payroll_settings` (seeded single row), seeded 2026
-NSW `public_holidays`, seeded 2025–26 `tax_brackets`, `pay_runs`,
-`pay_run_adjustments`, `payslips` and `payslip_lines`, and uses the existing
-nullable `timesheet_entries.pay_run_id` lock hook. All money is stored,
-computed and returned as integer AUD cents and all durations/thresholds as
-integer minutes; rates and multipliers are integer basis points. The pure
-engine in `src/lib/payroll.ts` allocates payable time across local Sydney
-midnights (DST-aware), aggregates per employee/local day, splits daily
-ordinary/overtime at the threshold, applies public holiday > Saturday > Sunday
-> weekday day-type priority, rounds half-up at the cent, computes super on
-ordinary-time earnings only (excluding overtime and allowances), and estimates
-PAYG withholding by annualising taxable gross, applying the seeded resident
-brackets plus 2% Medicare levy, and de-annualising for the period. Allowances
-add to gross and taxable gross; deductions reduce net post-tax only. Finalised
-pay runs freeze immutable payslips/lines/settings/totals snapshots and lock
-included timesheets. Payroll calculations and PAYG/super figures are estimates
-only and are not ATO-certified; STP/ATO lodgement and bank payments are out of
-scope. The service worker still does not cache or queue `/api/*` requests or
-authenticated data; offline payroll writes fail cleanly and are never replayed
-(Phase 5 adds offline read-only caching). Routes `/team` and remaining
-placeholders are unchanged for later phases so navigation has no dead ends.
+Phase 5 is implemented on `factory/phase-5-team-offline-polish` additively over
+the verified Phase 1–4 schema and seed: migration `005_phase5_team` adds
+`news_posts`, `channels`, `conversations`, `conversation_participants`,
+`messages` and `read_markers` with deterministic seeded welcome news, company
+`Team` channel and Maya–Owen 1:1 DM. `/team` provides manager news CRUD and
+all-user company channels/DMs with strict participant/active-user/RBAC checks
+and persistent per-user read markers; `/api/dashboard` and `/home` provide
+role-scoped manager/employee aggregations in business-timezone local dates with
+integer minutes/cents. `public/sw.js` moved to `harbourline-shell-v2` with
+network-first, per-user (`harbourline-user-<id>-v2`) read-only caching of
+schedule/calendar/timesheet GETs only, offline banner and online-only write
+blocking with no mutation queue. Existing Phase 4 payroll notes apply: all money
+is integer AUD cents, durations/thresholds integer minutes, rates/multipliers
+integer basis points; the pure engine in `src/lib/payroll.ts` allocates payable
+time across local Sydney midnights (DST-aware), splits ordinary/overtime,
+applies public-holiday/Saturday/Sunday/weekday priority, rounds half-up at the
+cent, computes super on ordinary-time earnings only and estimates PAYG via
+annualised seeded brackets plus 2% Medicare levy. Allowances add to gross and
+taxable gross; deductions reduce net post-tax only. Finalised pay runs freeze
+immutable payslips/lines/settings/totals snapshots and lock included
+timesheets. Payroll calculations and PAYG/super figures are estimates only and
+are not ATO-certified; STP/ATO lodgement and bank payments are out of scope.
 
 All work in this repository is local-only until explicit Board approval; do not
 push, open a PR or merge.
