@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Modal } from "@/components/Modal";
 import {
@@ -59,6 +60,7 @@ interface ScheduleClientProps {
   initialAreas: AreaOption[];
   initialStaff: StaffOption[];
   timezone: string;
+  businessName?: string;
 }
 
 const SHORT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
@@ -582,6 +584,7 @@ export function ScheduleClient({
   initialAreas,
   initialStaff,
   timezone,
+  businessName = "Workplace",
 }: ScheduleClientProps) {
   const [weekStart, setWeekStart] = useState(initialWeekStart);
   const [locationId, setLocationId] = useState(initialLocationId);
@@ -607,6 +610,10 @@ export function ScheduleClient({
   const [assignTargets, setAssignTargets] = useState<Record<number, string>>({});
   const [busyAction, setBusyAction] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [mobileView, setMobileView] = useState<"day" | "week">("day");
+  const [monthOpen, setMonthOpen] = useState(false);
+  const [monthCursor, setMonthCursor] = useState(() => initialWeekStart.slice(0, 7));
+  const [pendingDates, setPendingDates] = useState<string[]>([]);
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
@@ -620,6 +627,58 @@ export function ScheduleClient({
 
   const isManager = role === "manager";
   const days = useMemo(() => weekBounds(weekStart, "monday").days, [weekStart]);
+
+  useEffect(() => {
+    function toggleView() {
+      setMobileView((current) => (current === "day" ? "week" : "day"));
+    }
+    function goTodayFromTopbar() {
+      const today = todayInTimezone(timezone);
+      const currentWeek = weekBounds(today, "monday").startDate;
+      setWeekStart(currentWeek);
+      setSelectedDate(today);
+      setMonthCursor(currentWeek.slice(0, 7));
+      const params = new URLSearchParams();
+      params.set("weekStart", currentWeek);
+      if (locationId) params.set("locationId", locationId);
+      window.history.replaceState(null, "", `/schedule?${params.toString()}`);
+      setMonthOpen(false);
+    }
+    window.addEventListener("harbourline:schedule-toggle-view", toggleView);
+    window.addEventListener("harbourline:schedule-today", goTodayFromTopbar);
+    return () => {
+      window.removeEventListener("harbourline:schedule-toggle-view", toggleView);
+      window.removeEventListener("harbourline:schedule-today", goTodayFromTopbar);
+    };
+  }, [timezone, locationId]);
+
+  useEffect(() => {
+    if (isManager) return;
+    let cancelled = false;
+    async function loadTimesheetStatus() {
+      try {
+        const response = await fetch("/api/timesheets");
+        if (!response.ok) return;
+        const data = (await response.json().catch(() => ({}))) as {
+          weeks?: Array<{ entries?: Array<{ status?: string; workDate?: string }> }>;
+        };
+        if (cancelled) return;
+        const dates = new Set<string>();
+        for (const week of data.weeks ?? []) {
+          for (const entry of week.entries ?? []) {
+            if (entry.status === "pending" && entry.workDate) dates.add(entry.workDate);
+          }
+        }
+        setPendingDates(Array.from(dates));
+      } catch {
+        // Pending badges are a visual hint only; schedule remains usable offline.
+      }
+    }
+    void loadTimesheetStatus();
+    return () => {
+      cancelled = true;
+    };
+  }, [isManager, reloadKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -891,6 +950,326 @@ export function ScheduleClient({
     );
   }
 
+  function compactTime(time: string): string {
+    const [hoursRaw, minutesRaw] = time.split(":").map(Number);
+    const hours = Number.isFinite(hoursRaw) ? hoursRaw : 0;
+    const minutes = Number.isFinite(minutesRaw) ? minutesRaw : 0;
+    const suffix = hours >= 12 ? "pm" : "am";
+    const hour12 = hours % 12 === 0 ? 12 : hours % 12;
+    return `${hour12}:${String(minutes).padStart(2, "0")}${suffix === "am" ? "a" : "pm"}`;
+  }
+
+  function monthGrid(cursor: string): Array<{ date: string; inMonth: boolean }> {
+    const [year, month] = cursor.split("-").map(Number);
+    const first = new Date(Date.UTC(year, month - 1, 1));
+    const leading = weekdayIndexMondayFirst(
+      `${year}-${String(month).padStart(2, "0")}-01`,
+    );
+    const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+    const cells: Array<{ date: string; inMonth: boolean }> = [];
+    for (let index = 0; index < leading; index += 1) {
+      cells.push({ date: "", inMonth: false });
+    }
+    for (let day = 1; day <= daysInMonth; day += 1) {
+      const date = `${year}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+      cells.push({ date, inMonth: true });
+    }
+    while (cells.length % 7 !== 0) cells.push({ date: "", inMonth: false });
+    void first;
+    return cells;
+  }
+
+  function shiftMonth(delta: number) {
+    const [year, month] = monthCursor.split("-").map(Number);
+    const next = new Date(Date.UTC(year, month - 1 + delta, 1));
+    setMonthCursor(
+      `${next.getUTCFullYear()}-${String(next.getUTCMonth() + 1).padStart(2, "0")}`,
+    );
+  }
+
+  const monthlyCells = useMemo(() => monthGrid(monthCursor), [monthCursor]);
+  const todayDate = todayInTimezone(timezone);
+  const selectedDayShifts = filteredShifts.filter((shift) => shift.date === selectedDate);
+  const dayAreaGroups = Array.from(
+    selectedDayShifts.reduce((map, shift) => {
+      const list = map.get(shift.areaName) ?? [];
+      list.push(shift);
+      map.set(shift.areaName, list);
+      return map;
+    }, new Map<string, ShiftRecord[]>()),
+  );
+  const weekAreaGroups = Array.from(
+    filteredShifts.reduce((map, shift) => {
+      const list = map.get(shift.areaName) ?? [];
+      list.push(shift);
+      map.set(shift.areaName, list);
+      return map;
+    }, new Map<string, ShiftRecord[]>()),
+  );
+  const monthLabel = (() => {
+    const [year, month] = monthCursor.split("-").map(Number);
+    return new Intl.DateTimeFormat("en-AU", {
+      timeZone: "UTC",
+      month: "long",
+      year: "numeric",
+    }).format(new Date(Date.UTC(year, month - 1, 1)));
+  })();
+  const selectedLongDate = (() => {
+    const [year, month, day] = selectedDate.split("-").map(Number);
+    return new Intl.DateTimeFormat("en-US", {
+      timeZone: "UTC",
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    }).format(new Date(Date.UTC(year, month - 1, day)));
+  })();
+  const selectedHeaderDate = formatShiftDate(selectedDate);
+  const mobileWeekDays = days;
+
+  function initialsOf(name: string | null): string {
+    if (!name) return "OS";
+    const parts = name.trim().split(/\s+/).filter(Boolean);
+    if (parts.length === 0) return "?";
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  }
+
+  function renderMonthCalendar() {
+    if (!monthOpen) return null;
+    return (
+      <div className="hl-dep-calendar" data-testid="deputy-month-calendar">
+        <div className="hl-dep-calendar-head">
+          <button
+            type="button"
+            className="hl-dep-calendar-month"
+            onClick={() => setMonthOpen(false)}
+          >
+            {monthLabel} <span aria-hidden="true">▾</span>
+          </button>
+          <div className="hl-dep-calendar-nav">
+            <button type="button" aria-label="Previous month" onClick={() => shiftMonth(-1)}>
+              ‹
+            </button>
+            <button type="button" aria-label="Next month" onClick={() => shiftMonth(1)}>
+              ›
+            </button>
+          </div>
+        </div>
+        <div className="hl-dep-calendar-weekdays" aria-hidden="true">
+          {["M", "T", "W", "T", "F", "S", "S"].map((label, index) => (
+            <span key={`${label}-${index}`}>{label}</span>
+          ))}
+        </div>
+        <div className="hl-dep-calendar-grid">
+          {monthlyCells.map((cell, index) =>
+            cell.inMonth ? (
+              <button
+                key={`${cell.date}-${index}`}
+                type="button"
+                className="hl-dep-calendar-day"
+                aria-label={cell.date}
+                data-date={cell.date}
+                data-today={cell.date === todayDate ? "true" : undefined}
+                data-selected={cell.date === selectedDate ? "true" : undefined}
+                onClick={() => {
+                  changeSelectedDay(cell.date);
+                  setMonthCursor(cell.date.slice(0, 7));
+                  setMonthOpen(false);
+                }}
+              >
+                {Number(cell.date.slice(8))}
+              </button>
+            ) : (
+              <span key={`blank-${index}`} className="hl-dep-calendar-blank" />
+            ),
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  function renderEmployeeMobile() {
+    return (
+      <section className="hl-dep-schedule" data-testid="mobile-schedule">
+        {mobileView === "day" ? (
+          <div className="hl-dep-datebar">
+            <button
+              type="button"
+              aria-label="Previous day"
+              onClick={() => changeSelectedDay(addDays(selectedDate, -1))}
+            >
+              ‹
+            </button>
+            <button
+              type="button"
+              className="hl-dep-datebar-label"
+              onClick={() => setMonthOpen((open) => !open)}
+            >
+              {selectedHeaderDate}
+            </button>
+            <button
+              type="button"
+              aria-label="Next day"
+              onClick={() => changeSelectedDay(addDays(selectedDate, 1))}
+            >
+              ›
+            </button>
+            <span className="hl-dep-datebar-handle" aria-hidden="true" />
+          </div>
+        ) : (
+          <button
+            type="button"
+            className="hl-dep-month-handle"
+            aria-label="Toggle month calendar"
+            onClick={() => setMonthOpen((open) => !open)}
+          />
+        )}
+
+        {renderMonthCalendar()}
+
+        {mobileView === "day" ? (
+          <div className="hl-dep-day-content">
+            <h2 className="hl-dep-visually-hidden">Day list</h2>
+            {dayAreaGroups.length === 0 ? (
+              <div className="hl-dep-schedule-empty">
+                <p>
+                  There aren&apos;t any shifts at {businessName} on {selectedLongDate}.
+                </p>
+                <button
+                  type="button"
+                  className="hl-dep-link-button"
+                  onClick={() => setReloadKey((key) => key + 1)}
+                >
+                  Refresh
+                </button>
+              </div>
+            ) : (
+              dayAreaGroups.map(([areaName, areaShifts]) => (
+                <section key={areaName} className="hl-dep-area-section" aria-label={areaName}>
+                  <h3 className="hl-dep-area-band">{areaName}</h3>
+                  {areaShifts.map((shift) => (
+                    <Link
+                      key={shift.id}
+                      href={`/shifts/${shift.id}`}
+                      className="hl-mobile-shift hl-dep-shift-row"
+                      data-testid="mobile-shift"
+                      data-shift-id={shift.id}
+                      data-status={shift.status}
+                      data-open={shift.isOpen ? "true" : "false"}
+                      {...(shift.employeeId !== null ? { "data-employee-id": shift.employeeId } : {})}
+                    >
+                      <span
+                        className={`hl-dep-avatar ${shift.isOpen ? "hl-dep-avatar-open" : ""}`}
+                        aria-hidden="true"
+                      >
+                        {shift.isOpen ? "👤" : initialsOf(shift.employeeName)}
+                      </span>
+                      <span className="hl-dep-shift-copy">
+                        <strong>{shift.isOpen ? "Open Shift" : shift.employeeName}</strong>
+                        <span>
+                          {formatTime12h(shift.startTime)} - {formatTime12h(shift.endTime)} at{" "}
+                          {areaName}
+                        </span>
+                      </span>
+                      <span className="hl-dep-row-chevron" aria-hidden="true">
+                        ›
+                      </span>
+                    </Link>
+                  ))}
+                </section>
+              ))
+            )}
+          </div>
+        ) : (
+          <div className="hl-dep-weekgrid-wrap" data-testid="deputy-week-grid">
+            <div className="hl-dep-week-strip" data-testid="mobile-week-strip">
+              {mobileWeekDays.map((date) => {
+                const [year, month] = date.split("-");
+                const monthShort = new Intl.DateTimeFormat("en-AU", {
+                  timeZone: "UTC",
+                  month: "short",
+                })
+                  .format(new Date(`${year}-${month}-01T00:00:00.000Z`))
+                  .toUpperCase();
+                const dayName = (SHORT_DAYS[weekdayIndexMondayFirst(date)] ?? "").toUpperCase();
+                return (
+                  <button
+                    key={date}
+                    type="button"
+                    className="hl-dep-week-day"
+                    data-testid="mobile-day-chip"
+                    data-date={date}
+                    data-selected={selectedDate === date ? "true" : "false"}
+                    aria-pressed={selectedDate === date}
+                    onClick={() => setSelectedDate(date)}
+                  >
+                    <span>{dayName}</span>
+                    <strong>{date.slice(8)}</strong>
+                    <span>{monthShort}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="hl-dep-weekgrid">
+              {weekAreaGroups.length === 0 ? (
+                <p className="hl-dep-schedule-empty">
+                  There aren&apos;t any shifts at {businessName} this week.
+                </p>
+              ) : (
+                weekAreaGroups.map(([areaName, areaShifts]) => (
+                  <section key={areaName} className="hl-dep-week-area">
+                    <h3 className="hl-dep-area-pill">
+                      {areaName} - {areaShifts[0]?.locationName ?? businessName}
+                    </h3>
+                    <div className="hl-dep-week-cols">
+                      {mobileWeekDays.map((date) => (
+                        <div
+                          key={`${areaName}-${date}`}
+                          className="hl-dep-week-cell"
+                          data-selected={selectedDate === date ? "true" : undefined}
+                        >
+                          {areaShifts
+                            .filter((shift) => shift.date === date)
+                            .map((shift) => (
+                              <Link
+                                key={shift.id}
+                                href={`/shifts/${shift.id}`}
+                                className="hl-dep-week-block"
+                                data-testid="deputy-week-block"
+                                data-shift-id={shift.id}
+                              >
+                                <span>{compactTime(shift.startTime)}</span>
+                                <span>{compactTime(shift.endTime)}</span>
+                                {shift.isOpen ? (
+                                  <span className="hl-dep-block-person">👤 1</span>
+                                ) : (
+                                  <span className="hl-dep-block-name">
+                                    {(shift.employeeName ?? "").split(" ")[0]}
+                                  </span>
+                                )}
+                                {shift.isOpen ? (
+                                  <span className="hl-dep-block-badge hl-dep-badge-open">OPEN</span>
+                                ) : pendingDates.includes(shift.date) ? (
+                                  <span className="hl-dep-block-badge hl-dep-badge-pending">
+                                    PENDING
+                                  </span>
+                                ) : null}
+                              </Link>
+                            ))}
+                        </div>
+                      ))}
+                    </div>
+                  </section>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+    );
+  }
+
   return (
     <div className="hl-stack">
       {loadError ? (
@@ -1056,6 +1435,7 @@ export function ScheduleClient({
       ) : null}
 
       {isMobile ? (
+        isManager ? (
       <section className="hl-sched-mobile" data-testid="mobile-schedule">
         <div className="hl-sched-nav">
           <button
@@ -1139,6 +1519,9 @@ export function ScheduleClient({
           ) : null}
         </div>
       </section>
+        ) : (
+          renderEmployeeMobile()
+        )
       ) : null}
 
       {isManager ? (

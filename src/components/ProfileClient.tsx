@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import type { StaffRecord } from "@/lib/store";
 
 export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord }) {
@@ -14,9 +14,23 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
   const [passwordError, setPasswordError] = useState<string | null>(null);
   const [passwordSaved, setPasswordSaved] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
-  async function saveProfile(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  useEffect(() => {
+    function handleTopbarSave() {
+      if (window.matchMedia("(max-width: 767px)").matches) {
+        setProfileError(null);
+        setProfileSaved(false);
+        setConfirmOpen(true);
+      } else {
+        document.querySelector<HTMLFormElement>(".hl-profile-form")?.requestSubmit();
+      }
+    }
+    window.addEventListener("harbourline:profile-save", handleTopbarSave);
+    return () => window.removeEventListener("harbourline:profile-save", handleTopbarSave);
+  }, []);
+
+  async function commitProfile() {
     setProfileError(null);
     setProfileSaved(false);
     setBusy(true);
@@ -40,6 +54,20 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
     } finally {
       setBusy(false);
     }
+  }
+
+  async function saveProfile(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (
+      window.matchMedia("(max-width: 767px)").matches &&
+      document.querySelector(".hl-app--employee")
+    ) {
+      setProfileError(null);
+      setProfileSaved(false);
+      setConfirmOpen(true);
+      return;
+    }
+    await commitProfile();
   }
 
   async function changePassword(event: FormEvent<HTMLFormElement>) {
@@ -110,7 +138,7 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
         <h2 id="profile-edit-title" className="hl-card-title">
           Edit profile
         </h2>
-        <form className="hl-stack" onSubmit={saveProfile}>
+        <form className="hl-stack hl-profile-form" onSubmit={saveProfile}>
           <div className="hl-form-grid">
             <div className="hl-field">
               <label className="hl-label" htmlFor="profile-preferred-name">
@@ -205,6 +233,30 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
           </div>
         </form>
       </section>
+      {confirmOpen ? (
+        <div className="dep-confirm-scrim" role="dialog" aria-modal="true" aria-label="Edit Profile">
+          <div className="dep-confirm-dialog">
+            <h2>Edit Profile</h2>
+            <p>Your changes will apply to all businesses you&apos;re connected to.</p>
+            <div className="dep-confirm-actions">
+              <button type="button" className="dep-confirm-cancel" onClick={() => setConfirmOpen(false)}>
+                CANCEL
+              </button>
+              <button
+                type="button"
+                className="dep-confirm-save"
+                disabled={busy}
+                onClick={() => {
+                  setConfirmOpen(false);
+                  void commitProfile();
+                }}
+              >
+                SAVE CHANGES
+              </button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }

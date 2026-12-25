@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { clearUserCaches, syncServiceWorkerUser } from "@/lib/client-offline";
+import { useDeputyPreferences } from "@/lib/deputy-preferences";
 
 export interface ShellUser {
   id: number;
@@ -115,6 +116,7 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { prefs: deputyPrefs, theme: deputyTheme } = useDeputyPreferences();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const [isMobile, setIsMobile] = useState(false);
@@ -278,7 +280,10 @@ export function AppShell({
       if (event.key === "Escape") setMenuOpen(false);
     }
     function handlePointerDown(event: MouseEvent) {
-      if (!menuContainerRef.current?.contains(event.target as Node)) setMenuOpen(false);
+      const target = event.target as Node;
+      if (menuContainerRef.current?.contains(target)) return;
+      if (target instanceof Element && target.closest(".hl-dep-drawer")) return;
+      setMenuOpen(false);
     }
     document.addEventListener("keydown", handleKeyDown);
     document.addEventListener("mousedown", handlePointerDown);
@@ -300,9 +305,214 @@ export function AppShell({
   }
 
   const navItems = isManager ? [...BASE_NAV, ...MANAGER_NAV] : [...BASE_NAV];
+  const employeeMobile = isMobile && !isManager;
+
+  let mobileTitle = businessName;
+  let mobileSubtitle = "";
+  let mobileBack = false;
+  if (pathname === "/home") {
+    mobileTitle = "Home";
+    mobileSubtitle = businessName;
+  } else if (pathname === "/team") {
+    mobileTitle = "Team";
+    mobileSubtitle = businessName;
+  } else if (pathname === "/schedule") {
+    mobileTitle = businessName;
+  } else if (pathname === "/timesheets") {
+    mobileTitle = "Timesheets";
+  } else if (pathname === "/calendar") {
+    mobileTitle = "Calendar";
+    mobileBack = true;
+  } else if (pathname === "/leave") {
+    mobileTitle = "Leave Request";
+    mobileBack = true;
+  } else if (pathname === "/availability") {
+    mobileTitle = "Availability";
+    mobileBack = true;
+  } else if (pathname === "/payroll") {
+    mobileTitle = "Payroll";
+    mobileBack = true;
+  } else if (pathname === "/profile") {
+    mobileTitle = "Edit Profile";
+    mobileBack = true;
+  } else if (pathname === "/preferences") {
+    mobileTitle = "Preferences";
+    mobileBack = true;
+  } else if (pathname === "/notifications") {
+    mobileTitle = "Notifications";
+    mobileBack = true;
+  } else if (pathname === "/upcoming") {
+    mobileTitle = "Upcoming shifts";
+    mobileBack = true;
+  } else if (pathname === "/available") {
+    mobileTitle = "Available shifts";
+    mobileBack = true;
+  } else if (pathname.startsWith("/payroll/payslips/")) {
+    mobileTitle = "Payslip";
+    mobileBack = true;
+  } else if (pathname.startsWith("/shifts/")) {
+    mobileTitle = "Shift details";
+    mobileBack = true;
+  } else {
+    mobileTitle = "harbourline";
+    mobileSubtitle = businessName;
+    mobileBack = true;
+  }
+
+  const todayNumber = new Intl.DateTimeFormat("en-AU", {
+    timeZone: timezone,
+    day: "numeric",
+  }).format(new Date());
+
+  function dispatchDeputyEvent(name: string) {
+    window.dispatchEvent(new Event(name));
+  }
 
   return (
-    <>
+    <div
+      className={`hl-app hl-app--${user.role}`}
+      data-dep-theme={deputyTheme}
+      data-dep-snow={deputyPrefs.snow ? "true" : "false"}
+      data-dep-lights={deputyPrefs.lights ? "true" : "false"}
+    >
+      {employeeMobile ? (
+        <header className="hl-dep-topbar" data-testid="deputy-topbar">
+          {mobileBack ? (
+            <Link href="/home" className="hl-dep-iconbtn" aria-label="Back">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path
+                  d="M15 5 8 12l7 7"
+                  stroke="currentColor"
+                  strokeWidth="2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+            </Link>
+          ) : pathname === "/schedule" ? (
+            <button
+              type="button"
+              className="hl-dep-iconbtn"
+              aria-label="Open account menu"
+              onClick={() => setMenuOpen(true)}
+            >
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M4 7h16M4 12h16M4 17h16" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+              </svg>
+            </button>
+          ) : null}
+          <div className="hl-dep-topbar-copy">
+            <h1 className="hl-dep-topbar-title">
+              {mobileTitle}
+              {pathname === "/schedule" || pathname === "/home" || pathname === "/team" ? (
+                <span className="hl-dep-chevron" aria-hidden="true">
+                  ⌄
+                </span>
+              ) : null}
+            </h1>
+            {mobileSubtitle ? <span className="hl-dep-topbar-subtitle">{mobileSubtitle}</span> : null}
+          </div>
+          <div className="hl-dep-topbar-actions">
+            {pathname === "/schedule" ? (
+              <>
+                <button
+                  type="button"
+                  className="hl-dep-iconbtn hl-dep-today-btn"
+                  aria-label="Jump to today"
+                  onClick={() => dispatchDeputyEvent("harbourline:schedule-today")}
+                >
+                  {todayNumber}
+                </button>
+                <button
+                  type="button"
+                  className="hl-dep-iconbtn"
+                  aria-label="Toggle schedule view"
+                  onClick={() => dispatchDeputyEvent("harbourline:schedule-toggle-view")}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <rect x="4" y="4" width="7" height="7" rx="1.2" stroke="currentColor" strokeWidth="1.8" />
+                    <rect x="13" y="4" width="7" height="7" rx="1.2" stroke="currentColor" strokeWidth="1.8" />
+                    <rect x="4" y="13" width="7" height="7" rx="1.2" stroke="currentColor" strokeWidth="1.8" />
+                    <rect x="13" y="13" width="7" height="7" rx="1.2" stroke="currentColor" strokeWidth="1.8" />
+                  </svg>
+                </button>
+              </>
+            ) : null}
+            {pathname === "/timesheets" ? (
+              <button
+                type="button"
+                className="hl-dep-iconbtn"
+                aria-label="New timesheet"
+                onClick={() => dispatchDeputyEvent("harbourline:timesheets-new")}
+              >
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </button>
+            ) : null}
+            {pathname === "/team" ? (
+              <button
+                type="button"
+                className="hl-dep-iconbtn"
+                aria-label="New news post or message"
+                onClick={() => dispatchDeputyEvent("harbourline:team-new")}
+              >
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </button>
+            ) : null}
+            {pathname === "/profile" ? (
+              <button
+                type="button"
+                className="hl-dep-iconbtn"
+                aria-label="Save profile"
+                onClick={() => dispatchDeputyEvent("harbourline:profile-save")}
+              >
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path
+                    d="m5 12.5 4.5 4.5L19 7.5"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </button>
+            ) : null}
+            {pathname === "/availability" ? (
+              <button
+                type="button"
+                className="hl-dep-iconbtn"
+                aria-label="Add availability"
+                onClick={() => dispatchDeputyEvent("harbourline:availability-add")}
+              >
+                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                  <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+                </svg>
+              </button>
+            ) : null}
+            <Link href="/notifications" className="hl-dep-iconbtn" aria-label="Notifications">
+              <BellIcon />
+              {unreadCount > 0 ? (
+                <span className="hl-notify-badge" data-testid="notification-badge">
+                  {unreadCount}
+                </span>
+              ) : null}
+            </Link>
+            <button
+              type="button"
+              className="hl-dep-avatar-btn"
+              aria-label="Account menu"
+              aria-haspopup="dialog"
+              aria-expanded={menuOpen}
+              onClick={() => setMenuOpen((open) => !open)}
+            >
+              {initials || "h"}
+            </button>
+          </div>
+        </header>
+      ) : (
       <header className="hl-app-header">
         <Link className="hl-brand" href="/home">
           <span className="hl-brand-mark" aria-hidden="true">
@@ -421,6 +631,9 @@ export function AppShell({
                 <Link className="hl-account-item" href="/payroll" onClick={() => setMenuOpen(false)}>
                   Payroll
                 </Link>
+                <Link className="hl-account-item" href="/preferences" onClick={() => setMenuOpen(false)}>
+                  Preferences
+                </Link>
                 {isManager ? (
                   <>
                     <Link className="hl-account-item" href="/staff" onClick={() => setMenuOpen(false)}>
@@ -439,6 +652,83 @@ export function AppShell({
           </div>
         </div>
       </header>
+      )}
+
+      {employeeMobile && menuOpen ? (
+        <div
+          className="hl-dep-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Account menu"
+          data-testid="deputy-account-drawer"
+        >
+          <button
+            type="button"
+            className="hl-dep-drawer-close"
+            aria-label="Close account menu"
+            onClick={() => setMenuOpen(false)}
+          >
+            ✕
+          </button>
+          <Link
+            href="/profile"
+            className="hl-dep-drawer-profile"
+            aria-label="Profile"
+            onClick={() => setMenuOpen(false)}
+          >
+            <span className="hl-dep-drawer-avatar" aria-hidden="true">
+              {initials || "h"}
+            </span>
+            <span className="hl-dep-drawer-profile-copy">
+              <strong>{displayName.toUpperCase()}</strong>
+              <span>
+                {user.email} <span aria-hidden="true">▾</span>
+              </span>
+            </span>
+          </Link>
+          <div className="hl-dep-drawer-divider" />
+          <section aria-labelledby="deputy-businesses-title">
+            <h2 id="deputy-businesses-title" className="hl-dep-drawer-micro">
+              Businesses
+            </h2>
+            <div className="hl-dep-business-pill">
+              <span className="hl-dep-business-icon" aria-hidden="true">
+                🏬
+              </span>
+              <span>{businessName}</span>
+            </div>
+          </section>
+          <section aria-labelledby="deputy-options-title">
+            <h2 id="deputy-options-title" className="hl-dep-drawer-micro">
+              Options
+            </h2>
+            <Link
+              href="/preferences"
+              className="hl-dep-drawer-option"
+              onClick={() => setMenuOpen(false)}
+            >
+              <span aria-hidden="true">⚙</span> Preferences
+            </Link>
+            <Link
+              href="/payroll"
+              className="hl-dep-drawer-option"
+              onClick={() => setMenuOpen(false)}
+            >
+              <span aria-hidden="true">💳</span> Payroll
+            </Link>
+            <button
+              type="button"
+              className="hl-dep-drawer-option"
+              onClick={() => setMenuOpen(false)}
+            >
+              <span aria-hidden="true">🎁</span> Refer and earn $100
+            </button>
+            <button type="button" className="hl-dep-drawer-option" onClick={handleLogout}>
+              <span aria-hidden="true">🚪</span> Log out
+            </button>
+          </section>
+        </div>
+      ) : null}
 
       {!isOnline ? (
         <div className="hl-offline-banner" role="status" data-testid="offline-banner">
@@ -454,6 +744,7 @@ export function AppShell({
       <nav className="hl-mobile-nav" aria-label="Mobile navigation">
         {MOBILE_NAV.map((item) => {
           const active = pathname === item.href;
+          const useFilled = employeeMobile && active;
           return (
             <Link
               key={item.href}
@@ -461,12 +752,14 @@ export function AppShell({
               className="hl-mobile-nav-link"
               aria-current={active ? "page" : undefined}
             >
-              <MobileIcon kind={item.icon} />
+              <span className={useFilled ? "hl-dep-nav-icon-filled" : undefined}>
+                <MobileIcon kind={item.icon} />
+              </span>
               <span>{item.name}</span>
             </Link>
           );
         })}
       </nav>
-    </>
+    </div>
   );
 }

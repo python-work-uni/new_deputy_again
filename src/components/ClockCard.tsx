@@ -18,9 +18,10 @@ function formatClockNow(timezone: string): string {
     timeZone: timezone,
     hour: "numeric",
     minute: "2-digit",
-    second: "2-digit",
     hour12: true,
-  }).format(new Date());
+  })
+    .format(new Date())
+    .toLowerCase();
 }
 
 function formatElapsed(minutes: number): string {
@@ -246,19 +247,49 @@ export function ClockCard({ timezone }: { timezone: string }) {
       aria-labelledby="clock-card-title"
     >
       <div className="hl-ts-week-head">
-        <div className="hl-stack" style={{ gap: 2 }}>
+        <div className="hl-stack hl-dep-clock-heading" style={{ gap: 2 }}>
           <span className="hl-page-kicker">Time clock</span>
           <h2 id="clock-card-title" className="hl-card-title">
             Clock in / out
           </h2>
         </div>
         <div className="hl-clock-now-wrap">
-          <span className="hl-meta hl-muted">Local time</span>
+          <span className="hl-meta hl-muted hl-dep-clock-time-label">Local time</span>
           <strong data-testid="clock-now" className="hl-clock-now" suppressHydrationWarning>
             {clockNow}
           </strong>
         </div>
       </div>
+
+      {!activeSession ? (
+        <div className="hl-dep-clock-hero hl-dep-only-mobile">
+          <p className="hl-dep-clock-caption">
+            {context
+              ? context.scheduledShifts.length > 0
+                ? `Today: ${formatTime12h(context.scheduledShifts[0].startTime)} – ${formatTime12h(
+                    context.scheduledShifts[0].endTime,
+                  )} · ${context.scheduledShifts[0].areaName}`
+                : "No scheduled shifts"
+              : "Loading clock status…"}
+          </p>
+          <button
+            type="button"
+            className="hl-btn hl-dep-unscheduled-cta"
+            onClick={() => {
+              setMode("unscheduled");
+              setError(null);
+              window.setTimeout(() => {
+                document.getElementById("clock-location")?.scrollIntoView({
+                  behavior: "smooth",
+                  block: "center",
+                });
+              }, 0);
+            }}
+          >
+            Start unscheduled shift
+          </button>
+        </div>
+      ) : null}
 
       {error ? (
         <div className="hl-alert" role="alert" data-testid="clock-error">
