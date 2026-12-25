@@ -222,9 +222,12 @@ AC-19, AC-20, AC-21, AC-22, AC-23.
 
 ## Phase 4: Australia payroll-ready payroll
 
-**Status:** IN PROGRESS — Acceptance → Implement → Independent Verify chain
-launched on `factory/phase-4-payroll` (detailed tasks P4-T1–P4-T5 in
-`TASKS.md`).
+**Status:** COMPLETE — Independent Verifier PASS at `d72d051` on
+`factory/phase-4-payroll` (`.pipeline/verify-d72d051.md`; AC-24..AC-28 +
+regression AC-1..AC-23, AC-33, AC-34, AC-35 met; 0 gaps; 0 verify ⇄ fix rounds
+used of 3). Board-authorized acceptance correction `d72d051` aligned three
+contradictory test expectations only; verifier confirmed them spec-correct.
+Detailed tasks P4-T1–P4-T5 in `TASKS.md`.
 
 **Branch:** `factory/phase-4-payroll` (from verified Phase 3 HEAD)
 
@@ -290,6 +293,10 @@ AC-24, AC-25, AC-26, AC-27, AC-28.
   values.
 
 ## Phase 5: Team messaging, news feed, offline PWA, dashboard and accessibility polish
+
+**Status:** IN PROGRESS — Acceptance → Implement → Independent Verify chain
+launched on `factory/phase-5-team-offline-polish` (detailed tasks P5-T1–P5-T5
+in `TASKS.md`).
 
 **Branch:** `factory/phase-5-team-offline-polish` (from verified Phase 4 HEAD)
 

@@ -2,10 +2,10 @@
 
 ## Current phase
 
-**Phase 4 — Australia payroll-ready payroll**
-(planned 2026-12-25 after Phase 3 verified PASS; executing on phase branch
-`factory/phase-4-payroll` from Phase 3 branch HEAD on
-`factory/phase-3-timesheets`).
+**Phase 5 — Team messaging, news feed, offline PWA, dashboard and accessibility polish**
+(planned 2026-12-25 after Phase 4 verified PASS; executing on phase branch
+`factory/phase-5-team-offline-polish` from Phase 4 branch HEAD on
+`factory/phase-4-payroll`).
 
 **Phase 1 status:** VERIFIED PASS at commit `cdf4251` on
 `factory/phase-1-foundation` (Independent Verifier report
@@ -34,14 +34,29 @@ clock-out bypass removed (payable = duration − breaks, consistent variance) an
 explicit `End date` controls added to edit/manual-entry dialogs for overnight
 entries. Non-blocking advisories: manual subjective taste review remains manual.
 
-Execution chain for Phase 4 (Paperclip sub-issues): Acceptance Engineer →
+**Phase 4 status:** VERIFIED PASS at commit `d72d051` on
+`factory/phase-4-payroll` (Independent Verifier report
+`.pipeline/verify-d72d051.md`; RYA-44 → RYA-45 → RYA-46 PASS, 0 verify ⇄ fix
+rounds used of the 3-round cap). Covers AC-24..AC-28 plus Phase 1–3 regression;
+0 open findings, 0 gaps. Board-authorized acceptance correction `d72d051`
+aligned three contradictory test expectations (frozen adjustment count, Tessa
+draft preview net, CSV export content-type assertion) with no production-code
+change; verifier confirmed them spec-correct. Non-blocking advisories: manual
+subjective taste/print/CSV-spreadsheet review remains manual; `getPeriodDays`
+relies on API calendar-date validation; adjustments-only employees may appear
+in drafts with zero minutes; settings/holiday edits apply on next
+Recalculate/refetch; PAYG/superannuation remain estimates only.
+
+Execution chain for Phase 5 (Paperclip sub-issues): Acceptance Engineer →
 Implementer (blocked by Acceptance) → Independent Verifier (blocked by
 Implementer). Local-only; no push, merge or PR without explicit Board approval.
 
-Phase 4 is detailed below (P4-T1–P4-T5). Later Phase 5 is described only in
-`ROADMAP.md` and will be detailed here after the previous phase receives an
-independent verified `PASS`. Tasks are marked complete only from verified PASS
-evidence, never from an implementer report alone.
+Phase 5 is detailed below (P5-T1–P5-T5). This is the final phase of the
+roadmap (5 of 5 in this autonomous Zone 2 batch); after an independent verified
+`PASS`, the Factory Lead launches assessment-only PR-readiness and presents the
+result to the Board for explicit approval before any push, PR or merge. Tasks
+are marked complete only from verified PASS evidence, never from an implementer
+report alone.
 
 ## Approved Zone 1 decisions (Board answers, 2026-12-24)
 
@@ -78,7 +93,232 @@ and `Q-010` in `ANSWERS.md`):
   `maya@kestrel.test` and eight seeded employee accounts, all password
   `demo1234` documented in `README.md`.
 
-## Phase 4 tasks (planned 2026-12-25)
+## Phase 5 tasks (planned 2026-12-25)
+
+Phase 5 builds on verified Phase 4 (migrations `001`–`004`, `AppShell.tsx`,
+`/team` placeholder and `/home` clock/upcoming route, Phase 2 notification
+store, Phase 3 clock card and timesheets, Phase 4 payroll, `public/sw.js` shell
+precache, `ServiceWorkerRegister.tsx`, existing Phase 1–4 auth/RBAC/validation
+conventions and tests). All Phase 5 work stays local on
+`factory/phase-5-team-offline-polish`. Dates/timestamps are UTC ISO in SQLite
+and rendered/grouped in the business timezone (`Australia/Sydney` default).
+Messaging is not real-time: refresh on navigation/action/explicit refresh only;
+no websockets/push. Keep Phase 1–4 tests, acceptance contracts, schema and
+behaviour intact (additive migration `005` only). Offline caching is read-only
+for schedule/timesheets; **no offline mutation queue/sync** — every write must
+fail cleanly with an online-only message. Do not push, open a PR or merge.
+
+### P5-T1 Migration 005, team/news schema, seed and pure helpers
+
+- **Scope:** add additive migration `005_phase5_team` (keep Phase 1–4 schema/
+  tests intact):
+  - `news_posts`: `id, title, body, author_id` (FK users), `created_at,
+    updated_at`; seeded deterministic welcome post authored by the seeded
+    manager (no random seed IDs).
+  - `channels`: `id, name` (non-empty, unique case-insensitively), `created_by`
+    (nullable FK users), `created_at, updated_at`; seeded deterministic
+    company channel `Team`, accessible to all active users.
+  - `channel_members` (optional/auxiliary membership table if needed for
+    company-channel access/new users; otherwise contract pins implicit active-
+    user access — keep schema/seed compatible with seeded channel) and
+    `conversations` (DM 1:1: `id, type` default `'direct'`, unique canonical
+    participant pair, `created_at, updated_at`) + `conversation_participants`
+    (`conversation_id, user_id`, unique pair, FKs).
+  - `messages`: `id, channel_id` (nullable FK), `conversation_id` (nullable
+    FK), `author_id` (FK users), `body` (non-empty trimmed text), `created_at,
+    updated_at`; CHECK exactly one of channel_id/conversation_id is non-null;
+    indexes for channel/conversation + created_at ordering.
+  - `read_markers` (per-user per-channel/conversation last read timestamp or
+    message id, unique per user+scope, `updated_at`) used to derive unread
+    counts.
+  - Deterministic seed: welcome news post, `Team` channel with seeded messages
+    from seeded users, and a seeded 1:1 DM conversation with seeded messages
+    (per SPEC seed requirements); idempotent on reset/re-open; no Phase 1–4
+    seed/test breakage.
+- **Pure helpers (testable, no DB/React imports — e.g. `src/lib/team.ts`):**
+  conversation list filter/count/sort logic (All/Unread/Direct/Channels), unread
+  count from messages after a read marker excluding own messages, canonical DM
+  pair ordering/lookup helper, news newest-first ordering/validation helpers.
+  Exact exported names/interfaces pinned by the Phase 5 acceptance contract.
+- **Acceptance criteria:** AC-29, AC-30, AC-33.
+- **Automated validation:** `npm test` (migration idempotence/upgrade from
+  Phase 4 DB, deterministic seed checks, pure helper unit tests, existing
+  Phase 1–4 tests); `npm run db:reset`; `npm run gate`.
+- **Manual validation:** `npm run db:reset` clean on existing Phase 4 DB and
+  fresh DB; no DB files tracked.
+- **Dependencies or blockers:** verified Phase 4 HEAD (`d72d051`).
+- **Rollback:** revert P5-T1 commits; migration additive and `db:reset`
+  restores baseline.
+
+### P5-T2 News feed and team messaging APIs + Team UI (desktop + mobile)
+
+- **Scope:** authenticated APIs with Phase 1–4 auth/validation/error
+  conventions (exact paths pinned in the Phase 5 acceptance contract):
+  - News feed: `GET` list newest-first (`author` name, timestamp, title, body);
+    manager-only create/edit/delete with non-empty trimmed title/body validation
+    (max lengths per contract), employee mutations `403`, unknown id `404`,
+    invalid body `400` no partial writes; edits/deletes reflect immediately on
+    next fetch; seeded welcome post visible.
+  - Messaging: list caller-accessible conversations (all company channels
+    visible to active users + caller's own DMs) with last message preview/time
+    and per-caller unread counts; filter support for All/Unread/Direct/Channels
+    (server or client per contract); manager-only create channel with unique
+    non-empty name validation (employee `403`, duplicate `409`); create 1:1 DM
+    with another active user (self/inactive rejected, canonical pair reuse or
+    `409` per contract); list thread messages ordered oldest-first/newest per
+    contract with author/avatar/timestamp; send message (non-empty trimmed body
+    max length, persists, updates list/unread, `400`/`403`/`404` as contract);
+    mark conversation read/unread reset when opening a thread (persists, own
+    only); strict participant/visibility authorization on every read/write —
+    DMs inaccessible to non-participants (`403`/`404` without leaking content),
+    channels only existing ones, unknown conversation `404`, unauth `401`;
+    inactive users rejected as appropriate; no offline write queue.
+  - UI: `/team` (desktop) and mobile Team tab — news feed newest-first with
+    author/timestamp and manager create/edit/delete controls (forms/dialogs,
+    validation errors `role="alert"`, accessible names); messaging
+    conversation list with last message/time/unread badge and filter chips
+    `All`, `Unread`, `Direct`, `Channels`; thread view with messages
+    author/avatar/timestamp, composer send, DM creation with active users,
+    manager channel creation; opening resets unread; responsive two-pane
+    desktop and stacked mobile; no horizontal overflow 1280px/390px; accessible
+    labels/focus/Escape/backdrop; touch targets >=40px.
+- **Acceptance criteria:** AC-29, AC-30, AC-3, AC-33, AC-35.
+- **Automated validation:** `npm test` (validation, uniqueness, participant/
+  role authorization, unread/read persistence, deterministic ordering);
+  `npm run test:e2e` (manager news create/edit/delete + employee read-only;
+  seeded channel/DM send/read/unread/filter; DM create; non-participant denied;
+  employee forbidden manager actions; reload persistence; desktop 1280px +
+  mobile 390px no overflow); `npm run gate`.
+- **Manual validation:** Team news + messaging desktop two-pane and 390px
+  stacked visual review against `deputy_extract_taste/`; keyboard focus/Escape
+  dialog checks.
+- **Dependencies or blockers:** P5-T1.
+- **Rollback:** revert P5-T2 commits; `/team` reverts to placeholder/read-only
+  state; seeded rows remain inert.
+
+### P5-T3 Role-aware dashboards/Home for manager and employee
+
+- **Scope:** server-side dashboard aggregations (pure/DB helpers, integer
+  cents/minutes) and `/home` UI for both roles (exact data shape pinned in the
+  Phase 5 acceptance contract):
+  - Manager Home: today's on-shift and scheduled counts (current local day in
+    business timezone, published assigned shifts), open shifts count, pending
+    approvals breakdown (leave requests pending; accepted offers/swaps awaiting
+    manager decision; timesheets pending), current-week (Mon–Sun local week)
+    scheduled hours and labour cost = published shifts' payable hours ×
+    employee base hourly rate (integer AUD cents, manager profile rate if
+    assigned; deterministic rounding), quick links to Schedule, Timesheets,
+    Payroll, Leave/Team where role-appropriate; values match underlying data
+    and refresh after actions.
+  - Employee Home: existing current clock time/clock-in-out card
+    (`[data-testid="clock-card"]`) and upcoming published shifts
+    (`[data-testid="upcoming-shifts"]`) retained, plus current-week scheduled/
+    worked total and pending actions/items for the signed-in employee (own
+    pending timesheets/leave/offers/swaps/notifications per contract); manager
+    may have both role capabilities where contract specifies; no leakage of
+    other employees' private data to employees.
+  - Ensure dashboard updates after clock in/out, approval, publish,
+    leave/swap decisions on next load/action; no caching of mutation responses.
+- **UI:** replace `/home` content for manager and employee with role-aware
+  dashboard cards/sections matching desktop/mobile taste; responsive 1280px/
+  390px no overflow; accessible headings/labels/keyboard; keep Phase 2/3 Home
+  test contracts (clock card, upcoming shifts) intact.
+- **Acceptance criteria:** AC-31, AC-12, AC-19, AC-33, AC-35.
+- **Automated validation:** `npm test` (aggregation math, today/week bounds
+  in timezone, labour cost cents, role scoping/isolation); `npm run test:e2e`
+  (manager dashboard counts/costs vs seeded/live data and updates after
+  actions; employee dashboard clock card/upcoming/weekly total/pending actions;
+  RBAC isolation; desktop/mobile no overflow); `npm run gate`.
+- **Manual validation:** Home desktop + 390px visual review against taste;
+  confirm dashboard arithmetic against schedule/timesheet data.
+- **Dependencies or blockers:** P5-T1, P5-T2 (Team quick links/data); Phase 1–4
+  data.
+- **Rollback:** revert P5-T3 commits; `/home` reverts to prior Phase 3
+  clock/upcoming content.
+
+### P5-T4 Offline PWA caching, offline indicator and write blocking
+
+- **Scope:** upgrade `public/sw.js` (version bump, e.g. shell v2) and client
+  integration for AC-32:
+  - Precache app shell/manifest/icons/offline fallback as now; keep `/sw.js`
+    root-scope service worker registration in production build and dev-safe
+    behaviour.
+  - Network-first caching of authenticated schedule and timesheet GET responses
+    (schedule/calendar/timesheet APIs per contract) — successful online
+    responses refresh cache; offline/fetch failure falls back to cached data;
+    never cache mutation requests (`POST/PUT/PATCH/DELETE`), auth/login, or
+    unrelated API responses; network-first for navigations with offline
+    fallback as today.
+  - Per-user cache namespacing/isolation: cache keys/names include a per-user
+    identifier; caches cleared on logout/session change/version bump so a
+    subsequent user never sees prior user's cached schedule/timesheets. Pin
+    exact mechanism in contract (e.g. user-namespaced cache prefix + clear
+    hook on logout).
+  - Offline indicator/banner visible in app shell/views when offline (online/
+    offline event handling + initial state), with clear read-only/online-only
+    message; cached schedule/timesheet views render last cached data while
+    offline.
+  - Block/deny write actions while offline across clock in/out/breaks/notes,
+    timesheet edits/approvals/manual entries/reopen, payroll mutations, news/
+    messaging sends/composer: visible online-only/network error
+    (`role="alert"`/message matching `/online|network|offline/i`), no optimistic
+    local state mutation, no queued replay after reconnect; existing Phase 3
+    offline clock checks remain green.
+  - Playwright tests in production build context (`context.setOffline(true)` /
+    route abort simulation) covering: online load caches schedule + timesheets;
+    offline navigation/views show cached data + offline indicator; offline
+    writes fail visibly and mutate nothing/queue nothing; online refresh updates
+    cache; logout clears user cache and another user sees no cached data.
+- **Acceptance criteria:** AC-32, AC-8, AC-19 (offline writes), AC-33, AC-35.
+- **Automated validation:** `npm test` (SW/cache-helper logic where pure,
+  existing PWA tests updated compatibly); `npm run test:e2e`
+  (offline production-build cache/read-only/write-block/isolation/logout-clear
+  flows); `npm run gate`.
+- **Manual validation:** install/load PWA in Chromium, go offline after viewing
+  schedule/timesheets, verify cached read-only views + indicator + failed
+  writes; confirm cache cleared on logout and online refresh.
+- **Dependencies or blockers:** P5-T1–P5-T3 (Team/dashboard writes included in
+  online-only blocking); Phase 1–4 pages/APIs.
+- **Rollback:** revert P5-T4 commits; service worker returns to shell-only
+  precache; no offline mutation queue exists at any point.
+
+### P5-T5 Accessibility hardening, final regression, docs and PR-readiness evidence
+
+- **Scope:** final Phase 5 quality gate for the whole app:
+  - Accessibility pass (AC-35) across main flows — login, schedule, clock,
+    timesheet, payroll, messaging/news, dashboards, dialogs/popovers: labels,
+    keyboard reachability, visible `:focus-visible`, dialog/popover focus trap/
+    Escape/backdrop/restore, reduced-motion, non-colour status cues, mobile
+    primary touch targets >=40px; fix gaps found; add automated accessible-name
+    and keyboard checks on main flows including messaging/news.
+  - Consolidate/extend unit + E2E coverage for AC-29..AC-32, AC-35 (desktop
+    1280px + mobile 390px); explicit auth/RBAC/participant/own-resource tests
+    on every new endpoint/page; verify offline write blocking has no queue;
+    verify all Phase 1–4 tests/contracts unchanged and green.
+  - Update `README.md` (Team news/messaging usage, dashboard overview, offline
+    PWA behavior/online-only writes and cache isolation, demo accounts,
+    payroll estimate-only disclaimers, walkthrough) and `AGENTS.md` if commands
+    or notes change; `git diff --check`; no secrets/generated DBs/`.pipeline`/
+    taste files tracked.
+  - Full local gate from clean state: `npm run db:reset`, `npm run gate`,
+    `npm run test:e2e`, `git diff --check`, `git status --short`; record
+    manual validation evidence and prepare the PR-readiness summary for the
+    assessment-only Independent Verifier review on the final phase HEAD (no
+    push/PR/merge; explicit Board approval required before release actions).
+- **Acceptance criteria:** AC-29, AC-30, AC-31, AC-32, AC-35 + regression
+  AC-1..AC-28, AC-33, AC-34.
+- **Automated validation:** `npm run db:reset`; `npm run gate`;
+  `npm run test:e2e`; `git diff --check`; `git status --short`.
+- **Manual validation:** manager + employee walkthrough from fresh `db:reset`
+  (news CRUD, channel/DM messaging/unread/filters/authorization, dashboards,
+  offline PWA read-only + online-only writes + logout cache clear, payroll
+  spot-check, accessibility keyboard pass); desktop 1280px + handset 390px
+  visual/taste review; confirm no horizontal overflow or untracked junk.
+- **Dependencies or blockers:** P5-T1–P5-T4.
+- **Rollback:** revert specific task commits; final Phase 5 rollback is
+  reverting all `factory/phase-5-team-offline-polish` commits locally.
+
+## Phase 4 tasks (completed — verified PASS at d72d051)
 
 Phase 4 builds on verified Phase 3 (`timesheet_entries` approved/pending/
 rejected states with nullable `pay_run_id` lock hook, `/payroll` placeholder
@@ -2456,3 +2696,27 @@ of brittle automated assertions:
   entries not timing-PATCHable; active clock session with shift deletion
   `ON DELETE SET NULL` worth revisiting with Phase 4 locks; single-process
   clock-out race guard noted; manual subjective taste review remains manual.
+
+### Phase 4 — Australia payroll-ready payroll (VERIFIED PASS)
+
+- **Verified commit:** `d72d051667280d52e078f28329e38353f4658bb5` on
+  `factory/phase-4-payroll` (implementation `e9104d5` → `d73ecaf` → `afdfc3a`
+  with docs `24c786b`, acceptance `225e6ea`, Board-authorized acceptance
+  correction `d72d051`).
+- **Independent Verifier evidence:** `.pipeline/verify-d72d051.md` (round 1) —
+  Verdict `PASS`, 0 blocking gaps, 0 open findings, 5 advisories. Commands
+  passed: `npm run db:reset`, `npm run gate` (32/32 unit tests, 52-route
+  build), `npm run test:e2e` (105/105 Chromium), `git diff --check`;
+  independent pure-engine, migration-upgrade and store/finalise/CSV/lock probes
+  passed. Acceptance correction `d72d051` (three spec-correct test fixes, no
+  production change) was audited and confirmed intact.
+- **ACs verified:** AC-24, AC-25, AC-26, AC-27, AC-28 + regression AC-1..AC-23,
+  AC-33, AC-34, AC-35 new-screen quality.
+- **Tasks complete:** P4-T1, P4-T2, P4-T3, P4-T4, P4-T5 (verified through
+  RYA-44 → RYA-45 → RYA-46).
+- **Verify ⇄ fix rounds used:** 0 of max 3 (round 1 passed).
+- **Non-blocking advisories carried forward:** manual subjective taste/print/
+  CSV-spreadsheet review remains manual; `getPeriodDays` relies on API date
+  validation; adjustments-only employees may appear in drafts with zero
+  minutes; settings/holiday edits apply on next Recalculate/refetch;
+  PAYG/superannuation remain estimates only.
