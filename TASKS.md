@@ -2,8 +2,7 @@
 
 ## Current phase
 
-**Phase 8 — Employee Home clock card refinement (RYA-62)** — implementation
-verified PASS at `8a99565`; awaiting merge/push + production deploy.
+**Phase 8 — Employee Home clock card refinement (RYA-62)** — COMPLETE.
 Board answered all five clarification questions on 2026-12-26 via interaction
 `0acebcf9-3a81-402f-a59a-049ceebae820` (recorded in `ANSWERS.md` Q-012):
 role+time only keeping `Clock in`, auto-use earliest shift, unscheduled flow
@@ -11,8 +10,9 @@ only when no shift with button revealing the form, remove all clock-notes UI
 from the employee card, scope employee Home mobile+desktop with manager Home
 unchanged. Planning `bd4d9c4`, acceptance `e1c6a91`, implementation `8a99565`;
 RYA-65 Independent Verifier PASS (`.pipeline/verify-8a99565.md`, 0 open
-findings). Merging/pushing `main` for Cloudflare production deploy via GitHub
-Actions.
+findings). Docs PASS record `035b0e5` merged/pushed to `main`; GitHub Actions
+deploy run `51860618677` green (gate → migrations → build/deploy `digipark` →
+live smoke); live at `https://digipark.digipark.workers.dev`.
 
 **Phase 7 — Cloudflare Workers + D1 hosting, clean production bootstrap and automated deployment**
 (implementation verified PASS 2026-12-26 at `0d8b002`; phase branch
@@ -4177,7 +4177,16 @@ of brittle automated assertions:
   `Start unscheduled shift`, form revealed on tap only when no shift today;
   all clock-notes UI removed from employee card with backend notes APIs and
   manager legacy card unchanged; scope employee Home mobile + desktop.
-- **Release:** merging/pushing verified HEAD to `main` and watching the GitHub
-  Actions gate → migrate → build/deploy `digipark` → `smoke:live` pipeline per
-  the Board's RYA-62 push/deploy direction; live deployment evidence to be
-  recorded after the run completes.
+- **Release completed 2026-12-26:** `035b0e5` (docs PASS record) merged
+  fast-forward into `main` and pushed; GitHub Actions run `51860618677` green —
+  gate PASS, remote D1 migrations PASS (no schema changes), Worker
+  build/deploy `digipark` PASS, live `smoke:live` PASS. Live post-deploy
+  verification at `https://digipark.digipark.workers.dev`: `/api/health` 200
+  exact `{"status":"ok","database":"ok"}` with `cache-control: no-store`;
+  `/login` 200 HTML containing `harbourline` with zero demo-credential hint
+  matches; unauthenticated `/home` 307 → `/login`; manifest/service worker and
+  `/icons/icon-192.png`, `/icons/icon-512.png`, `/icons/icon-maskable-512.png`
+  all 200; served Phase 8 client chunk
+  `/_next/static/chunks/CD0FWM5-.js` 200 and contains `No scheduled shifts`
+  and `Start unscheduled shift`. Remaining human follow-up: manual
+  handset/desktop visual review (subjective/device check).

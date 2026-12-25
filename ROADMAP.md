@@ -471,8 +471,11 @@ regression AC-1..AC-39 met; 0 open findings; 0 verify ⇄ fix rounds used of 3).
 Board clarification answers received 2026-12-26 via Paperclip interaction
 `0acebcf9-3a81-402f-a59a-049ceebae820` (recorded in `ANSWERS.md` Q-012).
 Planning `bd4d9c4`, acceptance `e1c6a91`, implementation `8a99565`; RYA-63 →
-RYA-64 → RYA-65 done. Merge/push to `main` and Cloudflare production deploy
-pending completion record.
+RYA-64 → RYA-65 done. Docs PASS record `035b0e5` merged/pushed to `main`;
+GitHub Actions run `51860618677` green; live at
+`https://digipark.digipark.workers.dev` (health/login/PWA/new Phase 8 chunk
+smoke checks passed). Manual handset/desktop visual review remains a human
+follow-up.
 
 **Branch:** `factory/phase-8-home-clock-card` (from `main` `c952be1`)
 
