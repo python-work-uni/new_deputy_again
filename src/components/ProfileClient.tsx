@@ -36,7 +36,7 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
       setPhone(data.profile.phone);
       setProfileSaved(true);
     } catch {
-      setProfileError("Could not save profile right now.");
+      setProfileError("Network error: could not save profile right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -62,7 +62,7 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
       setNewPassword("");
       setPasswordSaved(true);
     } catch {
-      setPasswordError("Could not change password right now.");
+      setPasswordError("Network error: could not change password right now. Check your connection.");
     } finally {
       setBusy(false);
     }

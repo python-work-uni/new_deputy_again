@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { clearUserCaches, syncServiceWorkerUser } from "@/lib/client-offline";
 
 export interface ShellUser {
   id: number;
@@ -117,6 +118,7 @@ export function AppShell({
   const [menuOpen, setMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
   const [isMobile, setIsMobile] = useState(false);
+  const [isOnline, setIsOnline] = useState(true);
   const [unreadCount, setUnreadCount] = useState(0);
   const [notifyOpen, setNotifyOpen] = useState(false);
   const [notifications, setNotifications] = useState<ShellNotification[]>([]);
@@ -137,6 +139,38 @@ export function AppShell({
     media.addEventListener("change", update);
     return () => media.removeEventListener("change", update);
   }, []);
+
+  useEffect(() => {
+    function update() {
+      setIsOnline(typeof navigator === "undefined" ? true : navigator.onLine !== false);
+    }
+    update();
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    function syncUser() {
+      if (cancelled) return;
+      void syncServiceWorkerUser(user.id);
+    }
+    syncUser();
+    if (typeof navigator !== "undefined" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.addEventListener("controllerchange", syncUser);
+      return () => {
+        cancelled = true;
+        navigator.serviceWorker.removeEventListener("controllerchange", syncUser);
+      };
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [user.id]);
 
   useEffect(() => {
     let cancelled = false;
@@ -256,6 +290,7 @@ export function AppShell({
 
   async function handleLogout() {
     setMenuOpen(false);
+    await clearUserCaches();
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } finally {
@@ -405,7 +440,16 @@ export function AppShell({
         </div>
       </header>
 
-      <main className="hl-main">{children}</main>
+      {!isOnline ? (
+        <div className="hl-offline-banner" role="status" data-testid="offline-banner">
+          You are offline. Cached schedule and timesheet data is available read-only; changes
+          require an online connection.
+        </div>
+      ) : null}
+
+      <main className="hl-main" aria-hidden={menuOpen ? "true" : undefined}>
+        {children}
+      </main>
 
       <nav className="hl-mobile-nav" aria-label="Mobile navigation">
         {MOBILE_NAV.map((item) => {

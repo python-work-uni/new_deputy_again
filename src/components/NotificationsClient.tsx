@@ -47,7 +47,7 @@ export function NotificationsClient({ timezone }: { timezone: string }) {
           window.dispatchEvent(new Event("harbourline:notifications-read"));
         }
       } catch {
-        if (!cancelled) setError("Could not load notifications right now.");
+        if (!cancelled) setError("Network error: could not load notifications right now. Check your connection.");
       } finally {
         if (!cancelled) setLoading(false);
       }

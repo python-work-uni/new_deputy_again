@@ -45,7 +45,7 @@ export function LeaveClient({ role }: { role: "manager" | "employee" }) {
       setRequests(data.requests ?? []);
       setError(null);
     } catch {
-      setError("Could not load leave requests right now.");
+      setError("Network error: could not load leave requests right now. Check your connection.");
     } finally {
       setLoading(false);
     }
@@ -70,7 +70,7 @@ export function LeaveClient({ role }: { role: "manager" | "employee" }) {
         setRequests(data.requests ?? []);
         setError(null);
       } catch {
-        if (!cancelled) setError("Could not load leave requests right now.");
+        if (!cancelled) setError("Network error: could not load leave requests right now. Check your connection.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -106,7 +106,7 @@ export function LeaveClient({ role }: { role: "manager" | "employee" }) {
       setReason("");
       await load();
     } catch {
-      setFormError("Could not submit the leave request right now.");
+      setFormError("Network error: could not submit the leave request right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -128,7 +128,7 @@ export function LeaveClient({ role }: { role: "manager" | "employee" }) {
       }
       await load();
     } catch {
-      setError("Could not cancel the leave request right now.");
+      setError("Network error: could not cancel the leave request right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -151,7 +151,7 @@ export function LeaveClient({ role }: { role: "manager" | "employee" }) {
       setManagerNotes((current) => ({ ...current, [id]: "" }));
       await load();
     } catch {
-      setError("Could not complete the decision right now.");
+      setError("Network error: could not complete the decision right now. Check your connection.");
     } finally {
       setBusy(false);
     }

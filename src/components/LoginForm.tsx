@@ -37,7 +37,7 @@ export function LoginForm() {
       router.replace("/home");
       router.refresh();
     } catch {
-      setError("Unable to sign in right now. Please try again.");
+      setError("Network error: unable to sign in right now. Check your connection.");
       setSubmitting(false);
     }
   }

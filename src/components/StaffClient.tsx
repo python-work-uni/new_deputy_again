@@ -165,7 +165,7 @@ export function StaffClient({
       );
       setEditing(null);
     } catch {
-      setError("Could not save staff member right now.");
+      setError("Network error: could not save staff member right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -194,7 +194,7 @@ export function StaffClient({
       const saved = data.staff;
       setStaff((current) => current.map((item) => (item.id === saved.id ? saved : item)));
     } catch {
-      setError("Could not update staff status right now.");
+      setError("Network error: could not update staff status right now. Check your connection.");
     } finally {
       setBusy(false);
     }

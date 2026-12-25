@@ -76,7 +76,7 @@ export function SettingsClient({
       setSavedMessage("Business settings saved.");
       router.refresh();
     } catch {
-      setError("Could not save business settings right now.");
+      setError("Network error: could not save business settings right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -115,7 +115,7 @@ export function SettingsClient({
       setLocationForm(null);
       setSavedMessage("Location saved.");
     } catch {
-      setError("Could not save location right now.");
+      setError("Network error: could not save location right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -135,7 +135,7 @@ export function SettingsClient({
       }
       setLocations((current) => current.filter((item) => item.id !== location.id));
     } catch {
-      setError("Could not delete location right now.");
+      setError("Network error: could not delete location right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -167,7 +167,7 @@ export function SettingsClient({
       setAreaForm(null);
       setSavedMessage("Area saved.");
     } catch {
-      setError("Could not save area right now.");
+      setError("Network error: could not save area right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -187,7 +187,7 @@ export function SettingsClient({
       }
       setAreas((current) => current.filter((item) => item.id !== area.id));
     } catch {
-      setError("Could not delete area right now.");
+      setError("Network error: could not delete area right now. Check your connection.");
     } finally {
       setBusy(false);
     }

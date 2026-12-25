@@ -65,7 +65,7 @@ export function AvailabilityClient({
       if (data.dateBlocks) setDateBlocks(data.dateBlocks);
       setMessage("Availability saved.");
     } catch {
-      setError("Could not save availability right now.");
+      setError("Network error: could not save availability right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -98,7 +98,7 @@ export function AvailabilityClient({
       );
       setNewDate("");
     } catch {
-      setError("Could not add the unavailable date right now.");
+      setError("Network error: could not add the unavailable date right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -117,7 +117,7 @@ export function AvailabilityClient({
       }
       setDateBlocks((current) => current.filter((block) => block.id !== id));
     } catch {
-      setError("Could not remove the unavailable date right now.");
+      setError("Network error: could not remove the unavailable date right now. Check your connection.");
     } finally {
       setBusy(false);
     }

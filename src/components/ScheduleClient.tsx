@@ -136,7 +136,7 @@ function ShiftDialog({
       }
       onSaved();
     } catch {
-      setError("Could not save shift right now.");
+      setError("Network error: could not save shift right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -158,7 +158,7 @@ function ShiftDialog({
       }
       onSaved();
     } catch {
-      setError("Could not complete the action right now.");
+      setError("Network error: could not complete the action right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -385,7 +385,7 @@ function OfferReviewDialog({
       }
       onDone();
     } catch {
-      setError("Could not complete the review right now.");
+      setError("Network error: could not complete the review right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -493,7 +493,7 @@ function SwapReviewDialog({
       }
       onDone();
     } catch {
-      setError("Could not complete the review right now.");
+      setError("Network error: could not complete the review right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -667,7 +667,7 @@ export function ScheduleClient({
           if (!cancelled) setOpenRequests(Object.fromEntries(entries));
         }
       } catch {
-        if (!cancelled) setLoadError("Could not load the schedule right now.");
+        if (!cancelled) setLoadError("Network error: could not load the schedule right now. Check your connection.");
       }
     }
     void load();
@@ -736,7 +736,7 @@ export function ScheduleClient({
       }
       setReloadKey((key) => key + 1);
     } catch {
-      setActionError("Could not publish drafts right now.");
+      setActionError("Network error: could not publish drafts right now. Check your connection.");
     } finally {
       setBusyAction(false);
     }
@@ -761,7 +761,7 @@ export function ScheduleClient({
       }
       setReloadKey((key) => key + 1);
     } catch {
-      setActionError("Could not assign the shift right now.");
+      setActionError("Network error: could not assign the shift right now. Check your connection.");
     } finally {
       setBusyAction(false);
     }

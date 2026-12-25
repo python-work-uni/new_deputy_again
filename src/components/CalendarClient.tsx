@@ -158,7 +158,7 @@ function OfferDialog({
       }
       onDone();
     } catch {
-      setError("Could not send the offer right now.");
+      setError("Network error: could not send the offer right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -266,7 +266,7 @@ function SwapDialog({
       }
       onDone();
     } catch {
-      setError("Could not send the swap request right now.");
+      setError("Network error: could not send the swap request right now. Check your connection.");
     } finally {
       setBusy(false);
     }
@@ -419,7 +419,7 @@ export function CalendarClient({
           }
         }
       } catch {
-        if (!cancelled) setError("Could not load your calendar right now.");
+        if (!cancelled) setError("Network error: could not load your calendar right now. Check your connection.");
       }
     }
     void load();
@@ -464,7 +464,7 @@ export function CalendarClient({
       }
       setReloadKey((key) => key + 1);
     } catch {
-      setActionError("Could not complete the action right now.");
+      setActionError("Network error: could not complete the action right now. Check your connection.");
     } finally {
       setBusy(false);
     }

@@ -11,6 +11,7 @@ import "@fontsource/roboto/700.css";
 import "./globals.css";
 import { RouteAnnouncerGuard } from "@/components/RouteAnnouncerGuard";
 import { ServiceWorkerRegister } from "@/components/ServiceWorkerRegister";
+import { OfflineGuard } from "@/components/OfflineGuard";
 
 const ROOT_TOKENS = {
   "--hl-desktop-ground": "#ffffff",
@@ -64,6 +65,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         {children}
         <RouteAnnouncerGuard />
         <ServiceWorkerRegister />
+        <OfflineGuard />
       </body>
     </html>
   );
