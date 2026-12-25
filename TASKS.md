@@ -7,9 +7,10 @@
 `factory/phase-7-cloudflare-hosting` from merged `origin/main` `ba9c801`
 including RYA-51 / PR #2). Acceptance → Implement → Independent Verify chain
 completed under RYA-52 (RYA-53/56 → RYA-54/57 → RYA-55/58; PASS round 2).
-Live Cloudflare provisioning, GitHub Actions secrets, push/auto-deploy and
-live smoke remain Factory Lead post-verifier release steps pending
-PR-readiness/Board release gate and account access; not yet performed.
+Release completed 2026-12-26: PR-readiness PASS at `eaecb86`; live at
+`https://digipark.digipark.workers.dev`; release-hardening fix round RYA-60/61
+independently verified PASS at `2d9fe72` and auto-deployed green (GitHub
+Actions run `51800729538`).
 
 **Phase 6 note (out-of-band enhancement):** RYA-51 "Implement Deputy employee
 mobile UI/UX findings" ran on `factory/phase-6-deputy-uiux` from verified
@@ -89,10 +90,11 @@ Independent Verify FAIL at `d61fdd8` (`.pipeline/verify-d61fdd8.md`, 2 gaps) →
 RYA-57 fix round 1 (`137a451`, `0d8b002`) → RYA-58 round-2 PASS. 1 verify ⇄
 fix round used of the 3-round cap. Tasks P7-T1–P7-T5 are complete from this
 verified evidence. Cloudflare hosting decisions (2026-12-25) are recorded
-below; live provisioning, GitHub Actions secrets, verified push/auto-deploy
-and live smoke remain Factory Lead post-verifier release steps pending
-PR-readiness/Board release gate and account access, and have not been
-performed yet.
+below. Release completed 2026-12-26: PR-readiness PASS at `eaecb86`, live at
+`https://digipark.digipark.workers.dev`; the deploy-surfaced smoke propagation
+race and production `/login` demo hint were fixed in `2d9fe72` (RYA-60),
+independently verified PASS (RYA-61), merged to `main`, and auto-deployed
+green (run `51800729538`). See the Phase 7 completion record below.
 
 Phase 5 is detailed below (P5-T1–P5-T5) and completed (5 of 5 in the original
 autonomous Zone 2 batch); after its independent verified `PASS`, the Factory
@@ -3840,16 +3842,39 @@ of brittle automated assertions:
   D1 paths rely on HTTP/envelope success checks while batch checks per-entry
   `success:false`; `vite.config.ts` strips `node:fs` imports post-build rather
   than failing on unexpected Node-only imports.
-- **Post-verifier release steps (not yet performed):** PR-readiness
-  assessment on the final docs HEAD, then Factory Lead live Cloudflare
-  provisioning (Workers Free, fresh D1 `harbourline`, binding `DB`, Worker
-  `digipark` → exact `https://digipark.<account-subdomain>.workers.dev`),
-  GitHub Actions secrets `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` +
-  variable `CLOUDFLARE_WORKERS_SUBDOMAIN`, remote `db:migrate:remote` and
-  one-time private manager bootstrap (no demo seed/`demo1234`), verified
-  push/auto-deploy, live `smoke:live`, rollback/rotation check, live URL
-  confirmation and manual handset/desktop smoke. Board deploy authority
-  (2026-12-25, `ANSWERS.md` Q-011): push + auto-deploy after independent
-  verifier PASS via GitHub Actions; other release actions keep explicit gates.
-  No push, PR, merge, deploy, remote migration/bootstrap or Cloudflare
-  provisioning occurred during Phase 7 implementation/verification.
+- **Release completion (2026-12-26):**
+  - **PR-readiness:** Independent Verifier PASS at `eaecb86`
+    (`.pipeline/pr-readiness-eaecb86.md`, 0 findings).
+  - **Provisioning:** Workers Free Worker `digipark` + fresh D1 `harbourline`
+    (binding `DB`); remote migrations `001_phase1_foundation` …
+    `005_phase5_team` applied; one-time private manager bootstrap
+    `manager01@digipark.com.au` (user id 1; only account, 0 demo users,
+    business `Kestrel Pavilion`, no demo seed). GitHub Actions secrets
+    `CLOUDFLARE_API_TOKEN`/`CLOUDFLARE_ACCOUNT_ID` and variable
+    `CLOUDFLARE_WORKERS_SUBDOMAIN=digipark` set (no values recorded).
+  - **Release-hardening fix round:** first auto-deploy (`eaecb86`, run
+    `51797623560`) deployed the Worker but the immediate live smoke hit a
+    propagation 404, and live `/login` still rendered the static demo-credential
+    hint. RYA-60 implemented bounded fail-closed retry in `scripts/smoke-live.ts`
+    and gated the hint to non-production in `src/app/login/page.tsx` at
+    `2d9fe72`; RYA-61 independently verified PASS (`.pipeline/verify-2d9fe72.md`,
+    0 open findings; `npm run gate` 60/60, `test:e2e` 127/127,
+    `test:worker` 5/5, credential-free deploy dry-run `ISR: none`).
+  - **Final deploy:** `2d9fe72` merged fast-forward into `main` and pushed;
+    GitHub Actions run `51800729538` green — gate PASS, remote D1 migrations
+    PASS, Worker build/deploy `digipark` PASS, live `smoke:live` PASS.
+  - **Live post-deploy verification at `https://digipark.digipark.workers.dev`:**
+    `/api/health` 200 exact `{"status":"ok","database":"ok"}` with
+    `cache-control: no-store`; `/login` 200 HTML containing `harbourline` and
+    zero occurrences of `demo1234`/`maya@kestrel.test`/`owen@kestrel.test`/
+    `Demo workspace`/`hl-login-hint`; unauthenticated `/home` 307 → `/login`;
+    `/manifest.webmanifest`, `/sw.js`, icon-192/512 → 200; manager login 200,
+    wrong password 401, `/api/staff` 200 returning only the single manager,
+    profile PATCH persisted across a fresh request and restored, logout 200 then
+    `/api/staff` 401. Rollback/rotation steps are documented in
+    `docs/CLOUDFLARE_DEPLOYMENT.md`.
+  - **Remaining human follow-up:** manual handset/desktop smoke of login and PWA
+    install on the live URL (subjective/device check).
+  - Board deploy authority (2026-12-25, `ANSWERS.md` Q-011): push + auto-deploy
+    after independent verifier PASS via GitHub Actions; other release actions
+    keep explicit gates. No secrets were recorded in comments or repo files.
