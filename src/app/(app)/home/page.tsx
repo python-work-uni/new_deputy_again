@@ -5,6 +5,7 @@ import { listUpcomingShiftsForUser } from "@/lib/schedule-store";
 import { formatTime12h, todayInTimezone } from "@/lib/rostering";
 import { getBusinessSettings, getStaffById } from "@/lib/store";
 import { ClockCard } from "@/components/ClockCard";
+import { EmployeeClockCard } from "@/components/EmployeeClockCard";
 import { DeputyFestive } from "@/components/DeputyFestive";
 
 export const metadata = { title: "Home" };
@@ -309,7 +310,7 @@ export default async function HomePage() {
 
       <DeputyFestive />
 
-      <ClockCard timezone={timezone} />
+      <EmployeeClockCard timezone={timezone} />
 
       <UpcomingShifts shifts={upcoming} />
 

@@ -1924,6 +1924,33 @@ textarea {
   min-width: 0;
 }
 
+.hl-emp-clock-scheduled,
+.hl-emp-clock-unscheduled {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hl-emp-clock-shift {
+  margin: 0;
+  font-size: 15px;
+  line-height: 22px;
+  font-weight: 600;
+  color: #1e163c;
+}
+
+.hl-emp-clock-empty {
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  color: #6c6a72;
+}
+
+.hl-emp-clock-form {
+  gap: 12px;
+}
+
 .hl-clock-now-wrap {
   display: flex;
   flex-direction: column;
@@ -3645,6 +3672,34 @@ textarea {
     color: var(--dep-unsched-ink);
     font-size: 15px;
     font-weight: 600;
+  }
+
+  .hl-app--employee .hl-emp-clock-scheduled,
+  .hl-app--employee .hl-emp-clock-unscheduled {
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+  }
+
+  .hl-app--employee .hl-emp-clock-shift {
+    color: var(--dep-ink);
+    font-size: 16px;
+    line-height: 22px;
+  }
+
+  .hl-app--employee .hl-emp-clock-empty {
+    color: var(--dep-muted);
+    font-size: 14px;
+    line-height: 20px;
+  }
+
+  .hl-app--employee .hl-emp-clock-actions {
+    justify-content: center;
+  }
+
+  .hl-app--employee .hl-emp-clock-form {
+    width: 100%;
+    gap: 12px;
   }
 
   .hl-app--employee .hl-clock-card form,
