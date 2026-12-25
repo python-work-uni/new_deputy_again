@@ -294,9 +294,10 @@ AC-24, AC-25, AC-26, AC-27, AC-28.
 
 ## Phase 5: Team messaging, news feed, offline PWA, dashboard and accessibility polish
 
-**Status:** IN PROGRESS — Acceptance → Implement → Independent Verify chain
-launched on `factory/phase-5-team-offline-polish` (detailed tasks P5-T1–P5-T5
-in `TASKS.md`).
+**Status:** COMPLETE — Independent Verifier PASS at `f78f9a8` on
+`factory/phase-5-team-offline-polish` (`.pipeline/verify-f78f9a8.md`;
+AC-29..AC-32, AC-35 + regression AC-1..AC-28, AC-33, AC-34 met; 0 gaps; 0
+verify ⇄ fix rounds used of 3). Detailed tasks P5-T1–P5-T5 in `TASKS.md`.
 
 **Branch:** `factory/phase-5-team-offline-polish` (from verified Phase 4 HEAD)
 

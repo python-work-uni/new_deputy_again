@@ -3,7 +3,7 @@
 ## Current phase
 
 **Phase 5 — Team messaging, news feed, offline PWA, dashboard and accessibility polish**
-(planned 2026-12-25 after Phase 4 verified PASS; executing on phase branch
+(completed 2026-12-25 after Phase 4 verified PASS; executed on phase branch
 `factory/phase-5-team-offline-polish` from Phase 4 branch HEAD on
 `factory/phase-4-payroll`).
 
@@ -47,15 +47,29 @@ relies on API calendar-date validation; adjustments-only employees may appear
 in drafts with zero minutes; settings/holiday edits apply on next
 Recalculate/refetch; PAYG/superannuation remain estimates only.
 
+**Phase 5 status:** VERIFIED PASS at commit `f78f9a8` on
+`factory/phase-5-team-offline-polish` (Independent Verifier report
+`.pipeline/verify-f78f9a8.md`; RYA-47 → RYA-48 → RYA-49 PASS, 0 verify ⇄ fix
+rounds used of the 3-round cap). Covers AC-29..AC-32, AC-35 plus Phase 1–4
+regression; 0 open findings, 0 gaps. Non-blocking advisories: manual subjective
+visual/taste review of `/team` and `/home` remains manual; installed-PWA
+handset walkthrough and human keyboard-only walkthrough remain manual; messaging
+is not real-time (refresh on navigation/action); simultaneous duplicate channel
+create race could surface a generic 500 rather than 409; service-worker
+cacheable responses arriving before the user-set hook are held in memory and
+flushed when it arrives (no mutation queue exists).
+
 Execution chain for Phase 5 (Paperclip sub-issues): Acceptance Engineer →
 Implementer (blocked by Acceptance) → Independent Verifier (blocked by
-Implementer). Local-only; no push, merge or PR without explicit Board approval.
+Implementer); RYA-47 → RYA-48 → RYA-49 all done (PASS). Local-only; no push,
+merge or PR without explicit Board approval; assessment-only PR-readiness review
+follows the verified PASS on the final HEAD.
 
 Phase 5 is detailed below (P5-T1–P5-T5). This is the final phase of the
-roadmap (5 of 5 in this autonomous Zone 2 batch); after an independent verified
-`PASS`, the Factory Lead launches assessment-only PR-readiness and presents the
+roadmap (5 of 5 in this autonomous Zone 2 batch); after the independent verified
+`PASS`, the Factory Lead launched assessment-only PR-readiness and presents the
 result to the Board for explicit approval before any push, PR or merge. Tasks
-are marked complete only from verified PASS evidence, never from an implementer
+are marked complete from verified PASS evidence, never from an implementer
 report alone.
 
 ## Approved Zone 1 decisions (Board answers, 2026-12-24)
@@ -93,7 +107,7 @@ and `Q-010` in `ANSWERS.md`):
   `maya@kestrel.test` and eight seeded employee accounts, all password
   `demo1234` documented in `README.md`.
 
-## Phase 5 tasks (planned 2026-12-25)
+## Phase 5 tasks (completed — verified PASS at f78f9a8)
 
 Phase 5 builds on verified Phase 4 (migrations `001`–`004`, `AppShell.tsx`,
 `/team` placeholder and `/home` clock/upcoming route, Phase 2 notification
@@ -3204,3 +3218,28 @@ of brittle automated assertions:
   validation; adjustments-only employees may appear in drafts with zero
   minutes; settings/holiday edits apply on next Recalculate/refetch;
   PAYG/superannuation remain estimates only.
+
+### Phase 5 — Team messaging, news feed, offline PWA, dashboard and accessibility polish (VERIFIED PASS)
+
+- **Verified commit:** `f78f9a8abbc7c885415f1f02976720cdf81bae45` on
+  `factory/phase-5-team-offline-polish` (acceptance `64fc1cb`, implementation
+  `aa728e2` → `d4317f4` → `4c84cea` → `46aec80` → `f78f9a8`).
+- **Independent Verifier evidence:** `.pipeline/verify-f78f9a8.md` (round 1) —
+  Verdict `PASS`, 0 blocking gaps, 0 open findings, 4 advisories. Commands
+  passed: `npm run db:reset`, `npm run gate` (39/39 unit tests, 56-route
+  build), `npm run test:e2e` (121/121 Chromium), `git diff --check`;
+  independent API probe (99 assertions), production-build offline browser
+  probe (32 assertions) and Phase 4 → Phase 5 upgrade probe passed (Phase 1–4
+  tables/seed preserved).
+- **ACs verified:** AC-29, AC-30, AC-31, AC-32, AC-35 + regression AC-1..AC-28,
+  AC-33, AC-34.
+- **Tasks complete:** P5-T1, P5-T2, P5-T3, P5-T4, P5-T5 (verified through
+  RYA-47 → RYA-48 → RYA-49).
+- **Verify ⇄ fix rounds used:** 0 of max 3 (round 1 passed).
+- **Non-blocking advisories carried forward:** manual subjective visual/taste
+  review of `/team` and `/home` remains manual; installed-PWA handset
+  walkthrough and human keyboard-only walkthrough remain manual; messaging is
+  not real-time (refresh on navigation/action); simultaneous duplicate channel
+  create race could surface a generic 500 rather than 409; service-worker
+  cacheable responses arriving before the user-set hook are held in memory and
+  flushed when it arrives (no mutation queue exists).
