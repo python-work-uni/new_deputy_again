@@ -11,6 +11,7 @@ import {
   deleteHolidayRaw,
   deletePayRunRaw,
   exportPayRunCsvRaw,
+  exportPayRunCsvText,
   finalisePayRunRaw,
   getPayrollSettings,
   snapshotPhase4,
@@ -191,7 +192,25 @@ test("AC-3 / AC-33: employees are forbidden from manager payroll settings/holida
     );
     expectJsonError(await exportPayRunCsvRaw(owen, draft.id), 403);
     expectJsonError(await exportPayRunCsvRaw(tessa, draft.id), 403);
-    expectJsonContent(await exportPayRunCsvRaw(manager, draft.id), 200);
+    const csvText = exportPayRunCsvText(await exportPayRunCsvRaw(manager, draft.id));
+    expect(csvText.replace(/\r\n/g, "\n").split("\n")[0].split(",")).toEqual([
+      "employee",
+      "email",
+      "period_start",
+      "period_end",
+      "ordinary_hours",
+      "overtime_hours",
+      "ordinary_pay",
+      "overtime_pay",
+      "allowances",
+      "deductions",
+      "gross",
+      "super",
+      "payg",
+      "net",
+    ]);
+    expect(csvText).toContain("owen@kestrel.test");
+    expect(csvText).toContain("tessa@kestrel.test");
     expectJsonError(await owen.get(`/api/payroll/payslips/${tessaPayslipId}`), 403);
     expectJsonError(await tessa.get(`/api/payroll/payslips/${owenPayslipId}`), 403);
     expectJsonError(await owen.get("/api/payroll/payslips?employeeId=999999"), 403);

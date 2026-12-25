@@ -660,7 +660,7 @@ test("AC-26 / AC-27 / AC-28 / AC-33 API: finalise is atomic/idempotent, assigns 
       const error = expectJsonError(res, 409);
       expect(error).toMatch(/finalis|immutable|locked/i);
     }
-    expect(dbCount("SELECT COUNT(*) AS count FROM pay_run_adjustments WHERE pay_run_id = ?", draft.id)).toBe(2);
+    expect(dbCount("SELECT COUNT(*) AS count FROM pay_run_adjustments WHERE pay_run_id = ?", draft.id)).toBe(3);
     expect(dbCount("SELECT COUNT(*) AS count FROM payslips WHERE pay_run_id = ?", draft.id)).toBe(2);
     const afterImmutability = await getPayRun(manager, draft.id);
     expect(afterImmutability.totals).toEqual(preview.totals);

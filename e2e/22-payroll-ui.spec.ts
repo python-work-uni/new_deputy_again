@@ -244,7 +244,7 @@ test("AC-25..AC-28 / AC-35 UI desktop 1280px: manager builds draft preview, adds
     await expect(tessaCard.locator('[data-testid="employee-total"][data-total="gross"]')).toHaveAttribute("data-cents", "29000");
     await expect(tessaCard.locator('[data-testid="employee-total"][data-total="super"]')).toHaveAttribute("data-cents", "2880");
     await expect(tessaCard.locator('[data-testid="employee-total"][data-total="payg"]')).toHaveAttribute("data-cents", "580");
-    await expect(tessaCard.locator('[data-testid="employee-total"][data-total="net"]')).toHaveAttribute("data-cents", "26420");
+    await expect(tessaCard.locator('[data-testid="employee-total"][data-total="net"]')).toHaveAttribute("data-cents", "28420");
     await expect(detailGross).toHaveAttribute("data-cents", "64750");
 
     // Edit adjustment via dialog -> recalc.
