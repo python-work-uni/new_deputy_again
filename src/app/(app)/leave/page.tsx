@@ -1,4 +1,6 @@
 import { LeaveClient } from "@/components/LeaveClient";
+import { DeputyLeave } from "@/components/DeputyLeave";
+import { MobileEmployeeSwitch } from "@/components/MobileEmployeeSwitch";
 import { requirePageUser } from "@/lib/auth";
 
 export const metadata = { title: "Leave" };
@@ -19,7 +21,12 @@ export default async function LeavePage() {
           </p>
         </div>
       </div>
-      <LeaveClient role={user.role} />
+      <MobileEmployeeSwitch
+        role={user.role}
+        mobile={<DeputyLeave />}
+      >
+        <LeaveClient role={user.role} />
+      </MobileEmployeeSwitch>
     </div>
   );
 }

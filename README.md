@@ -7,7 +7,7 @@ over time, built with Next.js App Router, TypeScript, Tailwind CSS 4 and SQLite
 (`node:sqlite`). Everything runs locally with Node 24/npm — no external
 accounts, API keys or cloud services.
 
-This repository implements **Phase 1** through **Phase 5**:
+This repository implements **Phase 1** through **Phase 6**:
 the seeded single-business foundation, authentication/sessions, server-side
 RBAC, manager staff/HR management, business settings with locations/areas, the
 desktop and mobile design shells and PWA baseline, Phase 2 rostering — manager
@@ -24,11 +24,17 @@ Australian payroll: manager payroll settings and public holidays, seeded
 calculation engine (ordinary/overtime/penalty, super, PAYG and net), draft pay
 runs with adjustments and live preview, atomic finalisation with immutable
 frozen payslips/snapshots, timesheet locking, own-only employee payslips, CSV
-export and `payslip_issued` notifications — and Phase 5 team hub: manager news
+export and `payslip_issued` notifications — Phase 5 team hub: manager news
 announcements with create/edit/delete, company channels and 1:1 direct
 messages with unread counts, filters and read markers, role-aware manager and
 employee dashboards, read-only offline PWA caching with per-user cache
-isolation and online-only write blocking, and accessibility/responsive polish.
+isolation and online-only write blocking, and accessibility/responsive polish
+— and Phase 6 employee mobile UI/UX: the Deputy-style employee handset
+experience from `docs/deputy-ui-ux-spec.md` (light/dark theme tokens,
+floating pill bottom navigation, account drawer, preferences and festive
+mode, Home card stack, schedule day list/week grid with expandable month
+calendar and shift details, Availability/Leave sheets, Team hub with news
+carousel and chat thread overlay, and a New Timesheet sheet).
 
 ## Quick start
 
@@ -286,6 +292,44 @@ password `demo1234` in Phase 1 (password reset flows arrive later).
    deterministic **estimates only** (not ATO-certified; no STP/ATO lodgement or
    bank payments).
 
+### Phase 6 walkthrough (employee mobile Deputy UI/UX)
+
+The employee handset UI/UX findings are documented in
+[`docs/deputy-ui-ux-spec.md`](docs/deputy-ui-ux-spec.md). The implementation is
+scoped to the employee mobile viewport (`<=767px`); desktop, manager views and
+login keep the Phase 1–5 design.
+
+1. Sign in as employee `owen@kestrel.test` / `demo1234` at a 390px viewport.
+   **Home** shows the sticky Employee top bar, Clock-In card with live time and
+   `Start unscheduled shift`, the Shifts card (upcoming preview, `All upcoming
+   Shifts` count badge, `Available Shifts`, `Timesheets`), plus Pay, Time off
+   and Tasks cards. The floating pill bottom nav exposes Home, Team, Schedule
+   and Timesheets only.
+2. Tap the top-right avatar to open the account drawer with the signed-in
+   profile, BUSINESSES (Kestrel Pavilion) and OPTIONS (Preferences, Payroll,
+   Profile, Log out). In **Preferences**, enable **Override theme** then
+   **Dark theme** to persist the `#140C2C` dark palette in `localStorage`, or
+   enable **Snow**/**Lights** for festive Home decorations.
+3. **Schedule** defaults to the Day List with an expandable inline month
+   calendar, date stepper, area bands and shift rows; the top bar toggles to
+   the 7-column Week Grid with area pills, shift blocks and OPEN/PENDING tags.
+   Opening a shift shows the Deputy-style detail rows, `Can't work` for own
+   shifts, `Request shift`/`Withdraw request` for open shifts, and a read-only
+   view for coworkers.
+4. **Availability** shows One off and Recurring cards; the top-bar `+` opens
+   the Add availability sheet (`Available`/`Unavailable`, dates, All day
+   switch, Repeat dropdown, comment), and recurring rows open the Edit sheet.
+   **Leave** shows the empty state, floating `+` FAB and Leave Request sheet.
+   **Team** shows the News feed carousel (`See all` full-screen), Messages
+   filter chips and channel/DM threads with Back navigation. **Timesheets**
+   opens a New Timesheet sheet from the top-bar `+` that creates an employee
+   entry via `POST /api/timesheets/self`.
+5. New employee routes: `/upcoming` (grouped week cards with totals),
+   `/available` (open-shift cards with Requested/Available/Approved pills),
+   `/shifts/[id]`, and `/preferences`. Existing employee pages (`/home`,
+   `/schedule`, `/availability`, `/leave`, `/team`, `/timesheets`, `/profile`)
+   switch to the Deputy components only on employee handsets.
+
 ## Commands
 
 | Command | Purpose |
@@ -370,7 +414,10 @@ records.
 src/app/                 App Router pages, route handlers, manifest, offline page
 src/app/(app)/           Authenticated shell routes (/home, /schedule, /calendar,
                          /availability, /leave, /notifications, /timesheets,
-                         /team, /payroll, /profile, /staff, /settings)
+                         /team, /payroll, /profile, /staff, /settings,
+                         /upcoming, /available, /shifts/[id], /preferences)
+docs/                    Deputy employee mobile UI/UX specification
+                         (deputy-ui-ux-spec.md)
 src/components/          Client/server components (AppShell with notification bell
                          and offline banner, OfflineGuard, ScheduleClient,
                          CalendarClient, AvailabilityClient, LeaveClient,
@@ -417,6 +464,22 @@ taxable gross; deductions reduce net post-tax only. Finalised pay runs freeze
 immutable payslips/lines/settings/totals snapshots and lock included
 timesheets. Payroll calculations and PAYG/super figures are estimates only and
 are not ATO-certified; STP/ATO lodgement and bank payments are out of scope.
+
+Phase 6 is implemented on `factory/phase-6-deputy-uiux` over the merged Phase 5
+baseline without schema changes: `src/app/globals.css` adds the scoped
+`hl-app--employee` light/dark token system and Deputy component styles;
+`AppShell` adds the employee mobile top bar, account drawer and pill bottom
+nav; `PreferencesClient` persists theme/device-timezone/snow/lights locally;
+`DeputyFestive` overlays snow/lights; `ClockCard` adds the hero readout and
+`Start unscheduled shift` flow; `ScheduleClient` adds the mobile Day List,
+expandable month calendar, Week Grid and shift links; new routes `/upcoming`,
+`/available`, `/shifts/[id]` and `/preferences` plus employee-only
+`POST /api/timesheets/self` and `DELETE /api/open-shifts/[id]/requests` back
+the Upcoming/Available/Shift detail/New Timesheet flows; `DeputyAvailability`,
+`DeputyLeave`, `TeamClient`, `EmployeeTimesheetsClient` and `ProfileClient`
+provide the remaining handset sheets/cards; `MobileEmployeeSwitch` swaps the
+employee mobile components without changing desktop or manager views. E2E
+coverage lives in `e2e/29-deputy-ui-ux.spec.ts`.
 
 All work in this repository is local-only until explicit Board approval; do not
 push, open a PR or merge.

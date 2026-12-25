@@ -703,6 +703,28 @@ export function createOpenShiftRequest(
   return { request: mapOpenShiftRequestRow(row) };
 }
 
+export function withdrawOpenShiftRequest(
+  shiftId: number,
+  user: { id: number; role: string },
+): { ok: true } {
+  if (user.role !== "employee") {
+    throw new ApiError(403, "Only employees can withdraw open shift requests");
+  }
+  const db = getDb();
+  const shift = db.prepare("SELECT id FROM shifts WHERE id = ?").get(shiftId);
+  if (!shift) throw new ApiError(404, "Shift not found");
+  const pending = db
+    .prepare(
+      "SELECT id FROM open_shift_requests WHERE shift_id = ? AND employee_id = ? AND status = 'pending'",
+    )
+    .get(shiftId, user.id) as Row | undefined;
+  if (!pending) throw new ApiError(404, "No pending request to withdraw for this shift");
+  db.prepare(
+    "UPDATE open_shift_requests SET status = 'withdrawn', updated_at = ? WHERE id = ?",
+  ).run(new Date().toISOString(), Number(pending.id));
+  return { ok: true };
+}
+
 export function listOpenShiftsForUser(
   user: { id: number; role: string },
   filters: { locationId?: number; weekStart?: string },

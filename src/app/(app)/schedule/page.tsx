@@ -65,6 +65,7 @@ export default async function SchedulePage({
         initialAreas={areas.map((area) => ({ id: area.id, name: area.name, colour: area.colour }))}
         initialStaff={staff}
         timezone={settings.timezone || "Australia/Sydney"}
+        businessName={settings.businessName}
       />
     </div>
   );

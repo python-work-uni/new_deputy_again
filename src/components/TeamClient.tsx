@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Modal } from "./Modal";
 import { isClientOffline, ONLINE_ONLY_MESSAGE } from "@/lib/client-offline";
 import {
@@ -71,6 +71,8 @@ export function TeamClient({
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
   const [filter, setFilter] = useState<ConversationFilter>("all");
+  const [filterLoading, setFilterLoading] = useState(false);
+  const [mobileNewsExpanded, setMobileNewsExpanded] = useState(false);
   const [conversations, setConversations] = useState<ConversationSummary[]>(
     () => sortConversations(initialConversations),
   );
@@ -83,6 +85,14 @@ export function TeamClient({
   const [channelDialogOpen, setChannelDialogOpen] = useState(false);
   const openTokenRef = useRef(0);
   const listTokenRef = useRef(0);
+
+  useEffect(() => {
+    function handleTeamNew() {
+      if (!isManager) setDmDialogOpen(true);
+    }
+    window.addEventListener("harbourline:team-new", handleTeamNew);
+    return () => window.removeEventListener("harbourline:team-new", handleTeamNew);
+  }, [isManager]);
 
   async function refreshConversations(filterToUse: ConversationFilter = filter): Promise<void> {
     const token = ++listTokenRef.current;
@@ -112,7 +122,12 @@ export function TeamClient({
   async function applyFilter(next: ConversationFilter): Promise<void> {
     setFilter(next);
     setMessagingError(null);
-    await refreshConversations(next);
+    setFilterLoading(true);
+    try {
+      await refreshConversations(next);
+    } finally {
+      setFilterLoading(false);
+    }
   }
 
   async function openConversation(conversation: ConversationSummary): Promise<void> {
@@ -291,19 +306,30 @@ export function TeamClient({
               News
             </h2>
           </div>
-          {isManager ? (
-            <button
-              type="button"
-              className="hl-btn hl-btn-primary"
-              data-testid="news-new-button"
-              onClick={() => {
-                setNewsError(null);
-                setAnnouncementDialog({ mode: "new" });
-              }}
-            >
-              New announcement
-            </button>
-          ) : null}
+          <div className="hl-row">
+            {!isManager ? (
+              <button
+                type="button"
+                className="hl-dep-seeall hl-dep-mobile-only"
+                onClick={() => setMobileNewsExpanded((value) => !value)}
+              >
+                {mobileNewsExpanded ? "Back" : "See all"}
+              </button>
+            ) : null}
+            {isManager ? (
+              <button
+                type="button"
+                className="hl-btn hl-btn-primary"
+                data-testid="news-new-button"
+                onClick={() => {
+                  setNewsError(null);
+                  setAnnouncementDialog({ mode: "new" });
+                }}
+              >
+                New announcement
+              </button>
+            ) : null}
+          </div>
         </div>
 
         {!announcementDialog && newsError ? (
@@ -312,7 +338,7 @@ export function TeamClient({
           </div>
         ) : null}
 
-        <div className="hl-news-feed" data-testid="news-feed">
+        <div className="hl-news-feed" data-testid="news-feed" data-expanded={mobileNewsExpanded ? "true" : "false"}>
           {news.length === 0 ? (
             <p className="hl-empty-note" data-testid="news-empty">
               No announcements yet. Check back soon for team news.
@@ -340,6 +366,11 @@ export function TeamClient({
                 <p className="hl-news-body" data-testid="news-body">
                   {post.body}
                 </p>
+                <div className="hl-dep-news-counters hl-dep-mobile-only" aria-hidden="true">
+                  <span>😀 0</span>
+                  <span>💬 0</span>
+                  <span>🖼️ 0</span>
+                </div>
                 <div className="hl-news-meta">
                   <span className="hl-news-author" data-testid="news-author">
                     {post.authorName}
@@ -373,7 +404,7 @@ export function TeamClient({
         </div>
       </section>
 
-      <section className="hl-card" data-testid="messaging" aria-labelledby="team-messaging-title">
+      <section className="hl-card" data-testid="messaging" data-thread-open={selected ? "true" : "false"} aria-labelledby="team-messaging-title">
         <div className="hl-row hl-row-between">
           <div className="hl-stack" style={{ gap: 2 }}>
             <span className="hl-page-kicker">Team conversations</span>
@@ -421,6 +452,14 @@ export function TeamClient({
           ))}
         </div>
 
+        {filterLoading ? (
+          <div className="hl-dep-shimmer-list" role="status" aria-label="Loading conversations">
+            {Array.from({ length: 4 }).map((_, index) => (
+              <span key={index} className="hl-dep-shimmer-row" />
+            ))}
+          </div>
+        ) : null}
+
         {messagingError ? (
           <div className="hl-alert" role="alert" data-testid="messaging-error">
             {messagingError}
@@ -453,6 +492,9 @@ export function TeamClient({
                     aria-current={active ? "true" : undefined}
                     onClick={() => void openConversation(conversation)}
                   >
+                    <span className="hl-dep-conversation-avatar" aria-hidden="true">
+                      {initialsFor(conversation.name)}
+                    </span>
                     <span className="hl-conversation-main">
                       <span className="hl-conversation-top">
                         <span className="hl-conversation-name" data-testid="conversation-name">
@@ -484,6 +526,14 @@ export function TeamClient({
           {selected ? (
             <div className="hl-thread" data-testid="thread">
               <div className="hl-thread-head">
+                <button
+                  type="button"
+                  className="hl-dep-thread-back hl-dep-mobile-only"
+                  aria-label="Back to messages"
+                  onClick={() => setSelected(null)}
+                >
+                  ←
+                </button>
                 <h3 className="hl-card-title" data-testid="thread-title">
                   {selected.name}
                 </h3>

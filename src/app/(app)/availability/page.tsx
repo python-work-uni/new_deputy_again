@@ -1,12 +1,16 @@
 import { AvailabilityClient } from "@/components/AvailabilityClient";
 import { requirePageUser } from "@/lib/auth";
 import { getAvailability } from "@/lib/availability-store";
+import { getBusinessSettings } from "@/lib/store";
+import { DeputyAvailability } from "@/components/DeputyAvailability";
+import { MobileEmployeeSwitch } from "@/components/MobileEmployeeSwitch";
 
 export const metadata = { title: "Availability" };
 
 export default async function AvailabilityPage() {
   const user = await requirePageUser();
   const availability = getAvailability(user.id);
+  const settings = getBusinessSettings();
 
   return (
     <div className="hl-page">
@@ -17,7 +21,18 @@ export default async function AvailabilityPage() {
           <p className="hl-subtitle">Set your usual weekly availability and date-specific unavailable days.</p>
         </div>
       </div>
-      <AvailabilityClient role={user.role} initialAvailability={availability} />
+      <MobileEmployeeSwitch
+        role={user.role}
+        mobile={
+          <DeputyAvailability
+            initialAvailability={availability}
+            businessName={settings.businessName}
+            timezone={settings.timezone || "Australia/Sydney"}
+          />
+        }
+      >
+        <AvailabilityClient role={user.role} initialAvailability={availability} />
+      </MobileEmployeeSwitch>
     </div>
   );
 }
