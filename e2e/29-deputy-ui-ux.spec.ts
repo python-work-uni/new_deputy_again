@@ -56,10 +56,20 @@ test.describe("Deputy employee mobile UI/UX", () => {
 
     const clockCard = page.locator('[data-testid="clock-card"]');
     await expect(clockCard).toBeVisible();
-    await expect(clockCard.getByRole("button", { name: /^start unscheduled shift$/i })).toBeVisible();
-    await clockCard.getByRole("button", { name: /^start unscheduled shift$/i }).click();
-    await expect(clockCard.getByRole("radio", { name: /^unscheduled shift$/i })).toBeChecked();
+    await expect(clockCard.getByText(/^No scheduled shifts$/)).toBeVisible();
+    await expect(clockCard.getByRole("radio")).toHaveCount(0);
+    await expect(clockCard.getByLabel(/^today's shift$/i)).toHaveCount(0);
+    await expect(clockCard.getByLabel(/^clock location$/i)).toBeHidden();
+    await expect(clockCard.getByLabel(/^clock area$/i)).toBeHidden();
+    await expect(clockCard.getByRole("button", { name: /^clock in$/i })).toBeHidden();
+    const unscheduledCta = clockCard.getByRole("button", { name: /^start unscheduled shift$/i });
+    await expect(unscheduledCta).toBeVisible();
+    await unscheduledCta.click();
+    await expect(clockCard.getByRole("radio")).toHaveCount(0);
     await expect(clockCard.getByLabel(/^clock location$/i)).toBeVisible();
+    await expect(clockCard.getByLabel(/^clock area$/i)).toBeVisible();
+    await expect(clockCard.getByRole("button", { name: /^clock in$/i })).toBeVisible();
+    await expect(clockCard.getByLabel(/^clock notes$/i)).toHaveCount(0);
 
     await expect(page.locator('[data-testid="upcoming-shifts"]')).toBeVisible();
     await expect(page.getByRole("link", { name: /^all upcoming shifts$/i })).toBeVisible();

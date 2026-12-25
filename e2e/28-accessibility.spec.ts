@@ -258,6 +258,13 @@ test("AC-35 accessibility: labels, accessible names, keyboard focus-visible, red
     await expect(page.locator('[data-testid="employee-dashboard"]')).toBeVisible();
     await expect(page.locator('[data-testid="clock-card"]')).toBeVisible();
     await expect(page.locator('[data-testid="clock-now"]')).toBeVisible();
+    await expect(page.locator('[data-testid="clock-card"]').getByText(/^No scheduled shifts$/)).toBeVisible();
+    // AC-40: see the unscheduled form first so Clock in exists and is labelled.
+    await page
+      .locator('[data-testid="clock-card"]')
+      .getByRole("button", { name: /^start unscheduled shift$/i })
+      .click();
+    await expect(page.locator('[data-testid="clock-card"]').getByLabel(/^clock location$/i)).toBeVisible();
     await expectAccessibleControls(page, "employee /home");
     await expectKeyboardFocusVisible(
       page,
@@ -368,9 +375,15 @@ test("AC-35 messaging/news dialogs: focus trap, Escape/backdrop close + focus re
     await signIn(page, "owen@kestrel.test", SEED_PASSWORD);
     await page.goto("/home");
     await expect(page.locator('[data-testid="employee-dashboard"]')).toBeVisible();
-    const clockButton = page
-      .locator('[data-testid="clock-card"]')
-      .getByRole("button", { name: /^clock in$/i });
+    const employeeCard = page.locator('[data-testid="clock-card"]');
+    await expect(employeeCard.getByText(/^No scheduled shifts$/)).toBeVisible();
+    const revealButton = employeeCard.getByRole("button", { name: /^start unscheduled shift$/i });
+    const revealBox = await revealButton.boundingBox();
+    expect(revealBox).not.toBeNull();
+    expect(revealBox!.height, "mobile Start unscheduled shift touch target >= 40px").toBeGreaterThanOrEqual(40);
+    await revealButton.click();
+    const clockButton = employeeCard.getByRole("button", { name: /^clock in$/i });
+    await expect(clockButton).toBeVisible();
     const clockBox = await clockButton.boundingBox();
     expect(clockBox).not.toBeNull();
     expect(clockBox!.height, "mobile Clock in touch target >= 40px").toBeGreaterThanOrEqual(40);

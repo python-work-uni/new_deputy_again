@@ -300,7 +300,7 @@ test("AC-19 / AC-20 API: scheduled & unscheduled clock lifecycles, single active
   }
 });
 
-test("AC-19 / AC-20 / AC-35 UI mobile: Home clock card scheduled clock-in, break state, notes, clock-out and offline write failure", async ({
+test("AC-19 / AC-20 / AC-35 / AC-40 UI mobile: Home clock card scheduled auto clock-in, note-free break state, clock-out and offline write failure", async ({
   page,
   context,
 }) => {
@@ -328,12 +328,16 @@ test("AC-19 / AC-20 / AC-35 UI mobile: Home clock card scheduled clock-in, break
     await expect(card).toBeVisible();
     await expect(card.locator('[data-testid="clock-now"]')).toBeVisible();
 
-    // Scheduled clock-in via mobile Home.
-    await card.getByRole("radio", { name: /^scheduled shift$/i }).check();
-    const shiftSelect = card.getByLabel(/^today's shift$/i);
-    await expect(shiftSelect).toBeVisible();
-    await shiftSelect.selectOption(String(shift.id));
-    await card.getByLabel(/^clock notes$/i).fill("AC19 mobile clock note");
+    // AC-40: scheduled mode auto-binds the earliest shift with no radios,
+    // Today's shift select or clock-notes UI.
+    const scheduledLine = card.locator('[data-testid="clock-scheduled-shift"]');
+    await expect(scheduledLine).toBeVisible();
+    await expect(scheduledLine).toHaveText("Floor Lead, 9:00 am \u2013 5:00 pm");
+    await expect(card.getByRole("radio")).toHaveCount(0);
+    await expect(card.getByLabel(/^today's shift$/i)).toHaveCount(0);
+    await expect(card.getByRole("button", { name: /^start unscheduled shift$/i })).toHaveCount(0);
+    await expect(card.getByLabel(/^clock notes$/i)).toHaveCount(0);
+    await expect(card.getByRole("button", { name: /^save notes$/i })).toHaveCount(0);
 
     const clockInButton = card.getByRole("button", { name: /^clock in$/i });
     await expect(clockInButton).toBeVisible();
@@ -347,11 +351,15 @@ test("AC-19 / AC-20 / AC-35 UI mobile: Home clock card scheduled clock-in, break
     await expect(active).toHaveAttribute("data-on-break", "false");
     await expect(active.locator('[data-testid="clock-elapsed"]')).toBeVisible();
     await expect(active.locator('[data-testid="clock-break-state"]')).toHaveText(/^working$/i);
+    await expect(active.getByLabel(/^clock notes$/i)).toHaveCount(0);
+    await expect(active.getByRole("button", { name: /^save notes$/i })).toHaveCount(0);
+    await expect(card.locator("textarea")).toHaveCount(0);
     await expect(card.getByRole("button", { name: /^clock in$/i })).toHaveCount(0);
 
     const activeClock = await getClock(owen);
     const sessionId = Number(activeClock.activeSession.id);
     expect(Number(activeClock.activeSession.shiftId)).toBe(Number(shift.id));
+    expect(activeClock.activeSession.notes).toBe("");
 
     // Start/end break updates break state and controls.
     const startBreakButton = active.getByRole("button", { name: /^start break$/i });
@@ -367,22 +375,15 @@ test("AC-19 / AC-20 / AC-35 UI mobile: Home clock card scheduled clock-in, break
     await expect(active).toHaveAttribute("data-on-break", "false");
     await expect(active.locator('[data-testid="clock-break-state"]')).toHaveText(/^working$/i);
 
-    // Notes saved while active persist across reload.
-    await active.getByLabel(/^clock notes$/i).fill("AC19 mobile note updated");
-    await active.getByRole("button", { name: /^save notes$/i }).click();
-    await expect
-      .poll(async () => (await getClock(owen)).activeSession?.notes)
-      .toBe("AC19 mobile note updated");
-
-    // Backdate the active session to 2h ago via fixture hook; reload shows elapsed.
+    // Backdate the active session to 2h ago via fixture hook; reload shows
+    // elapsed, and the active card stays note-free.
     setClockSessionStartedMinutesAgo(sessionId, 120);
     await page.reload();
     const activeAfterReload = page.locator('[data-testid="active-clock"]');
     await expect(activeAfterReload).toBeVisible();
     await expect(activeAfterReload.locator('[data-testid="clock-elapsed"]')).toHaveText(/^2h 0[0-1]m$/);
-    await expect(activeAfterReload.getByLabel(/^clock notes$/i)).toHaveValue(
-      "AC19 mobile note updated",
-    );
+    await expect(activeAfterReload.getByLabel(/^clock notes$/i)).toHaveCount(0);
+    await expect(activeAfterReload.getByRole("button", { name: /^save notes$/i })).toHaveCount(0);
 
     const clockOutButton = activeAfterReload.getByRole("button", { name: /^clock out$/i });
     const clockOutBox = await clockOutButton.boundingBox();
@@ -390,25 +391,26 @@ test("AC-19 / AC-20 / AC-35 UI mobile: Home clock card scheduled clock-in, break
     await clockOutButton.click();
     await expect(page.locator('[data-testid="active-clock"]')).toHaveCount(0);
     await expect(card.getByRole("button", { name: /^clock in$/i })).toBeVisible();
+    await expect(card.locator('[data-testid="clock-scheduled-shift"]')).toBeVisible();
 
-    // Pending linked entry created with payable hours = actual - breaks.
+    // Pending linked entry created with payable hours = actual - breaks and no
+    // UI-entered notes (backend notes API coverage stays in the API test).
     const list = await listTimesheets(owen);
     const entry = (list.entries as Array<any>).find(
-      (item) => item.notes === "AC19 mobile note updated",
+      (item) => Number(item.id) > snapshot.entryId && Number(item.shiftId) === Number(shift.id),
     );
-    expect(entry, "clock-out must create a pending timesheet entry with saved notes").toBeTruthy();
+    expect(entry, "clock-out must create a pending timesheet entry for the scheduled shift").toBeTruthy();
     expect(entry.status).toBe("pending");
     expect(Number(entry.shiftId)).toBe(Number(shift.id));
+    expect(entry.notes).toBe("");
     expect(Number(entry.payableMinutes)).toBeGreaterThanOrEqual(118);
     expect(Number(entry.payableMinutes)).toBeLessThanOrEqual(121);
     expect(Number(entry.varianceMinutes)).toBe(
       Number(entry.payableMinutes) - Number(entry.scheduledPayableMinutes),
     );
 
-    // Offline clock-in fails cleanly with an alert, no active state and no queued write.
-    await card.getByRole("radio", { name: /^unscheduled shift$/i }).check();
-    await card.getByLabel(/^clock location$/i).selectOption({ label: "Kestrel Pavilion" });
-    await card.getByLabel(/^clock area$/i).selectOption({ label: "Floor Lead" });
+    // Offline scheduled clock-in fails cleanly with an alert, no active state
+    // and no queued write.
     await context.setOffline(true);
     await card.getByRole("button", { name: /^clock in$/i }).click();
     const error = card.locator('[data-testid="clock-error"]');
@@ -428,7 +430,7 @@ test("AC-19 / AC-20 / AC-35 UI mobile: Home clock card scheduled clock-in, break
   }
 });
 
-test("AC-19 / AC-20 UI desktop: Home clock card unscheduled clock-in/out at 1280px with no overflow", async ({
+test("AC-19 / AC-20 / AC-40 UI desktop: Home clock card unscheduled reveal, note-free clock-in/out at 1280px with no overflow", async ({
   page,
 }) => {
   const manager = await managerClient();
@@ -445,30 +447,48 @@ test("AC-19 / AC-20 UI desktop: Home clock card unscheduled clock-in/out at 1280
     const card = page.locator('[data-testid="clock-card"]');
     await expect(card).toBeVisible();
     await expect(card.locator('[data-testid="clock-now"]')).toBeVisible();
-    await card.getByRole("radio", { name: /^unscheduled shift$/i }).check();
+    await expect(card.getByText(/^No scheduled shifts$/)).toBeVisible();
+    await expect(card.getByRole("radio")).toHaveCount(0);
+    await expect(card.getByLabel(/^today's shift$/i)).toHaveCount(0);
+    await expect(card.getByLabel(/^clock notes$/i)).toHaveCount(0);
+    await expect(card.getByRole("button", { name: /^save notes$/i })).toHaveCount(0);
+
+    const revealButton = card.getByRole("button", { name: /^start unscheduled shift$/i });
+    await expect(revealButton).toBeVisible();
+    await expect(card.getByLabel(/^clock location$/i)).toBeHidden();
+    await expect(card.getByLabel(/^clock area$/i)).toBeHidden();
+    await expect(card.getByRole("button", { name: /^clock in$/i })).toBeHidden();
+    await revealButton.click();
+    await expect(card.getByLabel(/^clock location$/i)).toBeVisible();
+    await expect(card.getByLabel(/^clock area$/i)).toBeVisible();
+    await expect(card.getByRole("button", { name: /^clock in$/i })).toBeVisible();
     await card.getByLabel(/^clock location$/i).selectOption({ label: "Kestrel Pavilion" });
     await card.getByLabel(/^clock area$/i).selectOption({ label: "Guest Desk" });
-    await card.getByLabel(/^clock notes$/i).fill("AC19 desktop unscheduled");
     await card.getByRole("button", { name: /^clock in$/i }).click();
 
     const active = card.locator('[data-testid="active-clock"]');
     await expect(active).toBeVisible();
+    await expect(active.getByLabel(/^clock notes$/i)).toHaveCount(0);
+    await expect(active.getByRole("button", { name: /^save notes$/i })).toHaveCount(0);
     const activeClock = await getClock(tessa);
     const sessionId = Number(activeClock.activeSession.id);
     expect(activeClock.activeSession.shiftId).toBeNull();
+    expect(activeClock.activeSession.notes).toBe("");
     setClockSessionStartedMinutesAgo(sessionId, 45);
     await page.reload();
     await expect(active).toBeVisible();
     await expect(active.locator('[data-testid="clock-elapsed"]')).toHaveText(/^0h 4[4-6]m$/);
+    await expect(active.getByLabel(/^clock notes$/i)).toHaveCount(0);
     await active.getByRole("button", { name: /^clock out$/i }).click();
     await expect(page.locator('[data-testid="active-clock"]')).toHaveCount(0);
 
     const list = await listTimesheets(tessa);
     const entry = (list.entries as Array<any>).find(
-      (item) => item.notes === "AC19 desktop unscheduled",
+      (item) => Number(item.id) > snapshot.entryId && item.source === "clock",
     );
     expect(entry).toBeTruthy();
     expect(entry.shiftId).toBeNull();
+    expect(entry.notes).toBe("");
     expect(entry.status).toBe("pending");
     expect(Number(entry.payableMinutes)).toBeGreaterThanOrEqual(44);
     expect(Number(entry.payableMinutes)).toBeLessThanOrEqual(46);

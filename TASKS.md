@@ -192,6 +192,187 @@ exact test inventory) before implementation.
   (gate → migrations → Worker build/deploy → smoke), and verify the live
   `https://digipark.digipark.workers.dev` smoke check.
 
+## Phase 8 acceptance contract (adopted at /acceptance, 2026-12-26)
+
+These are the exact implementer-facing interfaces addressed by the Phase 8
+red acceptance tests in `e2e/31-phase8-home-clock-card.spec.ts` and the updated
+employee assertions in `e2e/15-clock.spec.ts`, `e2e/18-phase3-rbac.spec.ts`,
+`e2e/27-offline.spec.ts`, `e2e/28-accessibility.spec.ts` and
+`e2e/29-deputy-ui-ux.spec.ts`. They derive from `SPEC.md` AC-40/AC-41, the
+Phase 8 tasks P8-T1..P8-T3, the Board decision in `ANSWERS.md` Q-012 and the
+"Employee Home clock card decisions" above. All existing Phase 1–7 terms,
+schema, seed, APIs, backend clock/notes behavior, acceptance tests and E2E
+coverage remain unchanged and must stay green. No specific component prop or
+component-API name is required; behavior, accessible roles/labels, stable
+hooks and the UI scope (employee Home only) are what the tests pin.
+
+### Employee Home card contract (AC-40)
+
+**Scope.** The simplified note-free card applies to employee Home on both
+mobile (≤767px; test viewport 390x844) and desktop (1280x800). Manager Home
+keeps the unchanged legacy clock card (AC-41 below). `src/**` remains at the
+planning baseline `bd4d9c4` in the acceptance commit.
+
+**Retained hooks and accessible labels.**
+
+- `[data-testid="clock-card"]`, `[data-testid="clock-now"]`,
+  `[data-testid="active-clock"]` with `data-on-break="true"|"false"`,
+  `[data-testid="clock-elapsed"]`, `[data-testid="clock-break-state"]`
+  (`Working` / `On break`), `[data-testid="clock-break-total"]`
+  (`Break: N min`), and `[data-testid="clock-error"]` with `role="alert"`.
+- Card heading `Clock in / out` (accessible heading `clock in / out`), button
+  names `Clock in`, `Start break`, `End break`, `Clock out`,
+  `Start unscheduled shift`; select labels `Clock location` and `Clock area`.
+- Mobile primary controls (`Start unscheduled shift`, `Clock in`, `Start
+  break`, `End break`, `Clock out`) have a rendered height ≥40px; the card has
+  no horizontal overflow at 390px and 1280px.
+
+**Scheduled today (≥1 published assigned shift today).**
+
+- The card renders exactly one scheduled line with
+  `[data-testid="clock-scheduled-shift"]` whose exact text is
+  `{areaName}, {start} – {end}` (en dash U+2013 surrounded by single spaces,
+  using existing `formatTime12h` lowercase `am`/`pm`, e.g.
+  `Guest Desk, 11:00 am – 3:00 pm`). The chosen shift is the earliest
+  `startTime` (tie-break lowest `id`) from the `scheduledShifts` returned by
+  `GET /api/clock`; later shifts are not rendered in the card. Tests create a
+  later shift first and an earlier shift second to prove selection is by
+  start time, not creation order.
+- The existing `Clock in` button is visible. There are no mode radios
+  (`Scheduled shift` / `Unscheduled shift`), no `Today's shift` label/select
+  (nor `#clock-shift`), no `Start unscheduled shift` button, no `Starting in`
+  text, no `Start shift` button, no chevron/ellipsis/popup menu (`menu`,
+  `more`, `options`, `[aria-haspopup]`, `…`/`⋮`/`›` glyphs), and no selects in
+  the scheduled state.
+- Clicking `Clock in` posts `POST /api/clock-in` with `{ shiftId:
+  <earliest shift id> }` and **omits** the `notes` property. The active
+  session has `shiftId` equal to the earliest shift id and `notes === ""`.
+
+**No scheduled shift today.**
+
+- With no active session and no published assigned shift today, the card shows
+  the visible exact text `No scheduled shifts` (a `[data-testid="clock-no-shifts"]`
+  hook is optional; tests locate the visible text) above an enabled
+  `Start unscheduled shift` button (vertical order asserted).
+- Before `Start unscheduled shift` is activated, the `Clock location` select,
+  `Clock area` select and `Clock in` button are not visible (tests use
+  `toBeHidden()`, accepting absent-from-DOM or hidden rendering), and there are
+  no mode radios, no `Today's shift` select and no clock-notes UI.
+- Activating `Start unscheduled shift` reveals the `Clock location` and
+  `Clock area` selects and `Clock in` button. Clocking in requires both
+  selections: while missing either, `Clock in` is disabled or clicking it
+  creates no active session (and shows a visible alert); tests never accept a
+  session created without both selections.
+- Successful clock-in posts `POST /api/clock-in` with `{ locationId, areaId }`
+  for the selected `Kestrel Pavilion` + area and **omits** both `shiftId` and
+  `notes`. The active session has `shiftId === null`, the selected
+  location/area ids and `notes === ""`.
+
+**Note-free employee UI (pre-clock-in and active).**
+
+- The employee card never renders a `Clock notes` label/field, any `textarea`,
+  or a `Save notes` button in scheduled pre-clock-in, unscheduled revealed,
+  active-session (initial or after reload) or post-clock-out states.
+- Active view keeps `clock-elapsed` (`Nh NNm`), `clock-break-state`,
+  `clock-break-total`, `Start break` / `End break`, and `Clock out`, and
+  removes `Clock in`.
+- Clicking `Clock out` in the employee UI posts `POST /api/clock-out` **without**
+  a `notes` property (no notes override). It creates a pending timesheet entry
+  (`status: "pending"`, `source: "clock"`) linked to the earliest `shiftId` for
+  scheduled clock-in (or `shiftId: null` for unscheduled), with
+  `notes === ""` when no backend notes were set.
+- Backend notes remain unchanged and independent: `PATCH /api/clock/notes`
+  during an active employee session persists the note on the session, and a
+  subsequent UI `Clock out` (with no `notes` override) produces the pending
+  entry with that backend-saved note intact.
+
+**Offline behavior.** With `navigator.onLine === false`, the employee clock-in
+attempt shows a visible `[data-testid="clock-error"]` with `role="alert"`
+matching `/online|network|offline/i`, creates no clock session and queues no
+replay after reconnect + reload. `e2e/27-offline.spec.ts` reveals the
+unscheduled form via `Start unscheduled shift` before the offline attempt.
+
+### Manager Home preservation and regression (AC-41)
+
+- Manager Home (`maya@kestrel.test`) at both 390x844 and 1280x800 keeps the
+  legacy card: visible `Scheduled shift` and `Unscheduled shift` radios,
+  `Today's shift` select, pre-clock-in `Clock notes` textarea, `Clock in`
+  button; selecting unscheduled shows `Clock location` / `Clock area`; after
+  clock-in the active view keeps the `Clock notes` textarea (prefilled with the
+  pre-clock-in note) and `Save notes` button; saving notes via UI persists via
+  `PATCH /api/clock/notes`, survives reload, and clock-out creates a pending
+  entry retaining the saved note.
+- Existing backend clock/timesheet API tests (`AC-19/AC-20`, validation, notes
+  `PATCH`, RBAC, offline write protection) remain unchanged and passing. All
+  existing `tests/acceptance/*.test.mjs` and E2E specs not named below remain
+  unchanged. Post-implementation, `npm run db:reset`, `npm run gate` and
+  `npm run test:e2e` must pass.
+
+### Test inventory
+
+New spec `e2e/31-phase8-home-clock-card.spec.ts`:
+
+1. `AC-40 / AC-41 employee Home scheduled multiple shifts — mobile 390x844` —
+   earliest of two published shifts, forbidden legacy UI/notes absence, mobile
+   touch targets/overflow, auto scheduled clock-in request body, active note-free
+   state, break start/end, backend notes PATCH surviving UI clock-out, pending
+   linked entry with backend-saved note.
+2. `AC-40 / AC-41 employee Home scheduled multiple shifts — desktop 1280x800` —
+   same scheduled/earliest/note-free lifecycle at desktop with empty notes on
+   the pending entry, request bodies omitting notes, no overflow.
+3. `AC-40 / AC-41 employee Home no scheduled shifts reveals unscheduled form —
+   mobile 390x844` — `No scheduled shifts` above enabled CTA, hidden selects/
+   `Clock in` before reveal, reveal on tap, required selections, unscheduled
+   request body/`shiftId: null`/empty notes, active note-free state, pending
+   `shiftId: null` entry, touch targets/overflow.
+4. `AC-40 / AC-41 employee Home no scheduled shifts reveals unscheduled form —
+   desktop 1280x800` — same no-shift/reveal/unscheduled lifecycle at desktop.
+5. `AC-41 manager Home legacy clock card unchanged — mobile 390x844` — legacy
+   radios/select/pre- and active-session notes/`Save notes` persistence and
+   entry retention.
+6. `AC-41 manager Home legacy clock card unchanged — desktop 1280x800` — same
+   manager legacy contract at desktop.
+
+Updated existing specs (only superseded employee assertions; API coverage
+unchanged):
+
+- `e2e/15-clock.spec.ts` — API lifecycle/notes test unchanged; mobile UI test
+  now uses scheduled auto-clock-in, note-free active UI, empty entry notes, and
+  offline scheduled failure; desktop UI test uses no-shift CTA reveal,
+  unscheduled note-free clock-in/out and empty notes.
+- `e2e/18-phase3-rbac.spec.ts` — manager branch keeps legacy radio/select/
+  notes assertions; employee branch asserts no radios/select/notes plus
+  scheduled line or `No scheduled shifts` + primary action.
+- `e2e/27-offline.spec.ts` — reveals the unscheduled form via `Start
+  unscheduled shift` before offline clock-in; alert/no-session/no-replay
+  assertions preserved.
+- `e2e/28-accessibility.spec.ts` — employee desktop/mobile checks reveal the
+  unscheduled form via CTA first (when no shift is scheduled), preserving
+  accessible-control, focus-visible, touch-target and no-overflow coverage.
+- `e2e/29-deputy-ui-ux.spec.ts` — replaces employee radio assertion with
+  no-radio/no-select-before-reveal assertions and CTA reveal of location/area
+  selects and `Clock in`, plus notes-UI absence.
+
+### Manual validation (Phase 8 acceptance)
+
+These are subjective/visual checks not encoded as automated assertions and
+remain manual for the Independent Verifier/Factory Lead:
+
+1. Visual review of employee Home clock card at 390px and 1280px against the
+   Board answers in `ANSWERS.md` Q-012: role + time line only, existing
+   `Clock in` styling, no external-reference extras (`Starting in…`, chevron/
+   ellipsis, green `Start shift`), readable spacing/contrast and no layout
+   regressions.
+2. Visual confirmation that manager Home clock card at desktop and mobile is
+   unchanged from the Phase 7 baseline, including its mode radios, shift
+   select and note controls.
+3. On a real handset/emulator, confirm the unscheduled reveal feels clear and
+   keyboard/screen-reader labels are announced sensibly; confirm local-time
+   display and Sydney DST date boundaries look correct.
+4. Independent Verifier grades the committed phase HEAD read-only against
+   AC-40/AC-41 + AC-1..AC-39 regression and records the verdict report as
+   required by P8-T3.
+
 ## Cloudflare hosting decisions (Board answers, 2026-12-25)
 
 Board answers from Paperclip interaction `4f40ac53-84d4-407f-8617-7bfdd6578d99`

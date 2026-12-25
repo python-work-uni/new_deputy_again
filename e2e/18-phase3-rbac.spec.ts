@@ -205,12 +205,35 @@ test("AC-35 / AC-3: /home clock card and /timesheets load with accessible contro
       await page.setViewportSize(viewport);
       await signIn(page, email, SEED_PASSWORD);
 
-      // Home clock card with accessible radio/labels/primary button.
+      // Home clock card: manager keeps legacy mode radios/select/notes;
+      // employee uses the AC-40 note-free card (no radios, scheduled line or
+      // No scheduled shifts + Start unscheduled shift CTA).
       const card = page.locator('[data-testid="clock-card"]');
       await expect(card, `${email} clock card must render at ${viewport.width}px`).toBeVisible();
-      await expect(card.getByRole("radio", { name: /^scheduled shift$/i })).toBeVisible();
-      await expect(card.getByRole("radio", { name: /^unscheduled shift$/i })).toBeVisible();
-      await expect(card.getByRole("button", { name: /^clock in$/i })).toBeVisible();
+      if (role === "manager") {
+        await expect(card.getByRole("radio", { name: /^scheduled shift$/i })).toBeVisible();
+        await expect(card.getByRole("radio", { name: /^unscheduled shift$/i })).toBeVisible();
+        await expect(card.getByLabel(/^today's shift$/i)).toBeVisible();
+        await expect(card.getByLabel(/^clock notes$/i)).toBeVisible();
+        await expect(card.getByRole("button", { name: /^clock in$/i })).toBeVisible();
+      } else {
+        await expect(card.getByRole("radio")).toHaveCount(0);
+        await expect(card.getByLabel(/^today's shift$/i)).toHaveCount(0);
+        await expect(card.getByLabel(/^clock notes$/i)).toHaveCount(0);
+        await expect(card.getByRole("button", { name: /^save notes$/i })).toHaveCount(0);
+        const scheduledLine = card.locator('[data-testid="clock-scheduled-shift"]');
+        const noShifts = card.getByText(/^No scheduled shifts$/);
+        await expect(
+          scheduledLine.or(noShifts).first(),
+          `${role} card must show the scheduled shift line or No scheduled shifts`,
+        ).toBeVisible();
+        const clockIn = card.getByRole("button", { name: /^clock in$/i });
+        const reveal = card.getByRole("button", { name: /^start unscheduled shift$/i });
+        await expect(
+          clockIn.or(reveal).first(),
+          `${role} card must expose its primary clock action`,
+        ).toBeVisible();
+      }
       await expectNoHorizontalOverflow(page, `${role} home clock card at ${viewport.width}px`);
 
       // Timesheets page with role-appropriate workspace and heading.
