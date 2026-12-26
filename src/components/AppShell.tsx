@@ -360,7 +360,7 @@ export function AppShell({
   } else if (pathname.startsWith("/shifts/")) {
     mobileTitle = "Shift details";
     mobileBack = true;
-    mobileBackHref = "/schedule";
+    mobileBackHref = isManager ? "/schedule" : "/home";
   } else {
     mobileTitle = "harbourline";
     mobileSubtitle = businessName;

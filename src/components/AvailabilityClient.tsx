@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { WEEKDAY_NAMES } from "@/lib/rostering";
 import type {
   AvailabilityWeeklyEntry,
@@ -28,6 +28,19 @@ export function AvailabilityClient({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const unavailableDateRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    function focusUnavailableDate() {
+      const control = unavailableDateRef.current;
+      if (!control) return;
+      control.scrollIntoView({ block: "center", behavior: "auto" });
+      control.focus({ preventScroll: true });
+    }
+    window.addEventListener("harbourline:availability-add", focusUnavailableDate);
+    return () =>
+      window.removeEventListener("harbourline:availability-add", focusUnavailableDate);
+  }, []);
 
   function updateEntry(weekday: string, patch: Partial<AvailabilityWeeklyEntry>) {
     setWeekly((current) =>
@@ -227,6 +240,7 @@ export function AvailabilityClient({
               Unavailable date
             </label>
             <input
+              ref={unavailableDateRef}
               id="unavailable-date"
               className="hl-input"
               type="date"
