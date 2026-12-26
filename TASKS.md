@@ -286,6 +286,14 @@ roles/labels, stable hooks and the manager-mobile scope are what the tests pin.
   `/schedule` `Jump to today`, `Toggle schedule view`, `Open account menu`;
   `/timesheets` `New timesheet`; `/team` `New news post or message`;
   `/profile` `Save profile`; `/availability` `Add availability`.
+- Every route context action is wired, never inert. On manager mobile
+  `/availability` at 390x844, activating topbar `Add availability` must
+  either focus the labelled `Unavailable date` control
+  (`#unavailable-date`, inside the `Unavailable dates` form) and bring it
+  into the viewport, or open a visible add-availability dialog/sheet
+  (`role="dialog"` with accessible name matching
+  `/^(add|new) availability$/i`). A click that leaves the page unchanged or
+  the action inert fails AC-42.
 
 **Mobile navigation and account drawer.**
 
@@ -500,7 +508,9 @@ New spec `e2e/32-phase9-manager-mobile.spec.ts` (11 tests):
    overlays on Home, store reset.
 3. `AC-42: manager mobile route titles, back controls and topbar context
    actions` — titles across manager routes, stacked Back controls, Schedule
-   today/view/menu, Timesheets `+`, Team `+`, Profile save, Availability add.
+   today/view/menu, Timesheets `+`, Team `+`, Profile save, Availability add
+   (click focuses in-viewport `Unavailable date` or opens a labelled
+   add-availability dialog/sheet; not inert).
 4. `AC-43: manager mobile Home Deputy dashboard cards and simplified
    scheduled clock card` — dashboard hooks parity with API, quick links,
    upcoming Shift shortcuts, Manager shortcuts link cards, earliest shift line,

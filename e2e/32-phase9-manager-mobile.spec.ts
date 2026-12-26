@@ -523,10 +523,50 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
 
     await page.goto("/availability");
     const availabilityTopbar = await expectDeputyManagerTopbar(page, /availability/i);
-    await expectTouchTarget(
-      availabilityTopbar.getByRole("button", { name: /^add availability$/i }),
-      "Availability topbar add",
-    );
+    const addAvailability = availabilityTopbar.getByRole("button", {
+      name: /^add availability$/i,
+    });
+    await expectTouchTarget(addAvailability, "Availability topbar add");
+
+    // AC-42: topbar Add availability must not be inert. Activating it either
+    // focuses the labelled Unavailable date control inside the manager
+    // Unavailable dates form and brings it into the viewport, or opens a
+    // visible add-availability dialog/sheet with a labelled accessible name.
+    await addAvailability.click();
+    const addAvailabilityDialog = page.getByRole("dialog", {
+      name: /^(add|new) availability$/i,
+    });
+    await expect
+      .poll(
+        async () => {
+          const dateControlReady = await page.evaluate(() => {
+            const control = document.getElementById("unavailable-date");
+            if (!control) return false;
+            const label = document.querySelector(
+              'label[for="unavailable-date"]',
+            )?.textContent;
+            if (!label || !/^\s*Unavailable date\s*$/i.test(label)) return false;
+            const rect = control.getBoundingClientRect();
+            const inViewport =
+              rect.width > 0 &&
+              rect.height > 0 &&
+              rect.top >= 0 &&
+              rect.bottom <= window.innerHeight;
+            return document.activeElement === control && inViewport;
+          });
+          const dialogVisible = await addAvailabilityDialog
+            .isVisible()
+            .catch(() => false);
+          return dateControlReady || dialogVisible;
+        },
+        {
+          message:
+            "Add availability must focus the in-viewport Unavailable date field or open a labelled add-availability dialog/sheet",
+          timeout: 5_000,
+        },
+      )
+      .toBe(true);
+    await expectNoHorizontalOverflow(page, "manager mobile /availability after add action");
   });
 
   test("AC-43: manager mobile Home Deputy dashboard cards and simplified scheduled clock card", async ({
