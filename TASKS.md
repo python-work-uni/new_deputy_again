@@ -3,8 +3,7 @@
 ## Current phase
 
 **Phase 9 — Manager mobile Deputy shell, Home and shared tabs (RYA-66)** —
-implementation verified PASS at `c1f00fe`; awaiting merge/push + production
-deploy. Board accepted the Zone 1 plan on 2026-12-26 (interaction
+COMPLETE. Board accepted the Zone 1 plan on 2026-12-26 (interaction
 `9197c55d-6d3d-422c-8017-36b661fe77c0`; answers to the five clarification
 questions are recorded in `ANSWERS.md` Q-013, interaction
 `2487b19f-1a5e-43f8-8d13-9504e17aed40`). Branch
@@ -12,9 +11,10 @@ questions are recorded in `ANSWERS.md` Q-013, interaction
 `20da034`, acceptance `401928a` (+ corrections `43f7817`, `ea1f902`),
 implementation `27443c5`, fix round 1 `c1f00fe`; RYA-73 Independent Verifier
 PASS (`.pipeline/verify-c1f00fe.md`, 0 open findings, 1 verify ⇄ fix round used
-of 3). Merging/pushing `main` for Cloudflare production deploy via GitHub
-Actions; Phase 10 (remaining manager mobile routes + regression) starts after
-the Phase 9 release completes.
+of 3). Docs PASS record `61c4580` merged/pushed to `main`; GitHub Actions deploy
+run `51953541798` green (gate → remote D1 migrations → build/deploy `digipark` →
+live `smoke:live`); live at `https://digipark.digipark.workers.dev`. Phase 10
+(remaining manager mobile routes + regression) is unblocked to start.
 
 **Phase 8 — Employee Home clock card refinement (RYA-62)** — COMPLETE.
 Board answered all five clarification questions on 2026-12-26 via interaction
@@ -4766,7 +4766,15 @@ of brittle automated assertions:
   component side effects (employee unscheduled CTA hides after reveal, active
   user DM labels use full names, shift full date comma); manual handset visual
   review remains a human follow-up.
-- **Release:** merging/pushing verified HEAD to `main` and watching the GitHub
-  Actions gate → migrate → build/deploy `digipark` → `smoke:live` pipeline per
-  the Board-approved plan; live deployment evidence to be recorded after the
-  run completes.
+- **Release completed 2026-12-27:** verified HEAD plus docs PASS record
+  `61c4580` merged fast-forward into `main` and pushed; GitHub Actions run
+  `51953541798` green — gate PASS, remote D1 migrations PASS (no schema
+  changes), Worker build/deploy `digipark` PASS, deploy `smoke check digipark`
+  PASS, standalone `WORKER_URL=https://digipark.digipark.workers.dev npm run
+  smoke:live` PASS. Live post-deploy verification: `/api/health` 200
+  `{"status":"ok","database":"ok"}` with `cache-control: no-store`; `/login`
+  200 `Sign in · harbourline`; unauthenticated `/home` 307 → `/login`;
+  `/manifest.webmanifest`, `/sw.js` and icon assets 200. Remaining human
+  follow-up: authenticated manager-mobile handset/desktop visual smoke (private
+  production manager credentials are not exposed to agent runtime beyond the
+  password env) and manual subjective visual review.

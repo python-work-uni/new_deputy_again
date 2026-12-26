@@ -564,8 +564,11 @@ findings; 1 verify ⇄ fix round used of 3). Board approved the Zone 1 plan on
 answers are recorded in `ANSWERS.md` Q-013. Planning `20da034`, acceptance
 `401928a` (+ corrections `43f7817`, `ea1f902`), implementation `27443c5`,
 fix round 1 `c1f00fe`; execution chain RYA-67 → RYA-68 (RYA-70) → RYA-69 FAIL →
-RYA-71 → RYA-72 → RYA-73 PASS. Merge/push to `main` and Cloudflare production
-deploy pending completion record.
+RYA-71 → RYA-72 → RYA-73 PASS. Docs PASS record `61c4580` merged/pushed to
+`main`; GitHub Actions run `51953541798` green (gate → migrations →
+build/deploy `digipark` → `smoke:live`); live at
+`https://digipark.digipark.workers.dev` (health/login/PWA/live smoke checks
+passed). Manual handset/desktop visual review remains a human follow-up.
 
 **Branch:** `factory/phase-9-manager-mobile-shell` (from `main` `ec14cb9` +
 the RYA-66 planning commit)
@@ -673,8 +676,10 @@ preservation applies cumulatively).
 
 ## Phase 10: Manager mobile management routes and regression (RYA-66)
 
-**Status:** PLANNED — second phase of the RYA-66 two-phase plan; starts only
-after Phase 9 reaches verified PASS and is merged to `main`.
+**Status:** PLANNED — second phase of the RYA-66 two-phase plan; Phase 9 is
+independently verified PASS at `c1f00fe`, merged to `main` and deployed
+(`61c4580`, run `51953541798`), so Phase 10 execution is unblocked and may
+start from the merged `main` HEAD.
 
 **Branch:** `factory/phase-10-manager-mobile-admin` (from Phase 9
 verified/merged HEAD)
