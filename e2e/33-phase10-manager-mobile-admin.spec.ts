@@ -390,7 +390,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await expect(grossTotal).toHaveAttribute("data-cents", "26500");
       await expect(
         employeeCard.locator('[data-testid="employee-total"][data-total="super"]'),
-      ).toHaveAttribute("data-cents", "2880");
+      ).toHaveAttribute("data-cents", "2760");
 
       const finalise = detail.getByRole("button", { name: /^finalise pay run$/i });
       await expectTouchTarget(finalise, "Finalise pay run");

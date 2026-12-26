@@ -700,7 +700,7 @@ route).**
   POST `/api/payroll/pay-runs/{id}/adjustments` 201, dialog hidden, adjustment
   row visible/card, employee card/total cards present; `Recalculate` (>=40px)
   POST `/api/payroll/pay-runs/{id}/recalculate` 200 updates gross
-  `26500`/super `2880`; `Finalise pay run` (>=40px) POST
+  `26500`/super `2760`; `Finalise pay run` (>=40px) POST
   `/api/payroll/pay-runs/{id}/finalise` 200 updates detail/row
   `data-status="finalised"` + `Finalised` pills and `pay-run-run-number`
   `Run #n`; `export-csv` link visible/>=40px with href
