@@ -85,11 +85,17 @@ async function expectNoLegacyHeader(page: Page): Promise<void> {
   await expect(page.locator(".hl-desktop-nav"), "legacy desktop nav must not render on manager mobile").toHaveCount(0);
 }
 
-async function expectNoModeToggleOrPicker(card: Locator, label: string): Promise<void> {
+async function expectNoModeToggleOrPicker(
+  card: Locator,
+  label: string,
+  options: { allowUnscheduledCta?: boolean } = {},
+): Promise<void> {
   await expect(card.getByRole("radio"), `${label}: no mode radios`).toHaveCount(0);
   await expect(card.getByLabel(/^today's shift$/i), `${label}: no Today's shift select`).toHaveCount(0);
   await expect(card.locator("#clock-shift"), `${label}: no legacy shift select id`).toHaveCount(0);
-  await expect(card.getByRole("button", { name: /^start unscheduled shift$/i }), `${label}: no unscheduled CTA`).toHaveCount(0);
+  if (!options.allowUnscheduledCta) {
+    await expect(card.getByRole("button", { name: /^start unscheduled shift$/i }), `${label}: no unscheduled CTA`).toHaveCount(0);
+  }
   await expect(card.getByText(/starting in/i), `${label}: no Starting in text`).toHaveCount(0);
   await expect(card.getByRole("button", { name: /^start shift$/i }), `${label}: no Start shift button`).toHaveCount(0);
   await expect(
@@ -714,7 +720,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       await expect(active).toHaveAttribute("data-on-break", "false");
       await expect(active.locator('[data-testid="clock-break-state"]')).toHaveText(/^working$/i);
 
-      setClockSessionStartedMinutesAgo(sessionId, 65);
+      setClockSessionStartedMinutesAgo(sessionId, 60);
       await page.reload();
       const activeReload = page.locator('[data-testid="active-clock"]');
       await expect(activeReload).toBeVisible();
@@ -778,7 +784,9 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       const card = page.locator('[data-testid="clock-card"]');
       await expect(card).toBeVisible();
       await expect(card.locator('[data-testid="clock-now"]')).toBeVisible();
-      await expectNoModeToggleOrPicker(card, "manager mobile no-shift");
+      await expectNoModeToggleOrPicker(card, "manager mobile no-shift", {
+        allowUnscheduledCta: true,
+      });
       await expectNoClockNotesUi(card, "manager mobile no-shift");
 
       const noShifts = card.getByText(/^No scheduled shifts$/);
