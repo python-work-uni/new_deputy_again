@@ -1,6 +1,6 @@
 # Project roadmap
 
-Canonical acceptance criteria live in [SPEC.md](SPEC.md) (`AC-1`–`AC-41`).
+Canonical acceptance criteria live in [SPEC.md](SPEC.md) (`AC-1`–`AC-46`).
 Phases are ordered so each has a demonstrable outcome and its own single phase
 branch (`factory/phase-N-<slug>`). Each phase is executed only after the
 previous phase reaches a verified `PASS`, with the per-phase Acceptance →
@@ -10,7 +10,9 @@ Cloudflare Workers + D1 hosting with push-to-main and auto-deploy after an
 independent verifier PASS via the approved CI/CD pipeline (other release
 actions still require explicit Board approval). RYA-51 added the Deputy
 employee UI/UX enhancement on `factory/phase-6-deputy-uiux` and merged as PR
-#2 (`ba9c801`) before Phase 7 started.
+#2 (`ba9c801`) before Phase 7 started. Phases 9–10 (RYA-66, Board-clarified
+2026-12-26) extend the Deputy mobile UI/UX to manager mobile accounts while
+preserving manager functionality and the desktop manager design.
 
 ## Phase 1: Foundation, authentication, staff/HR and design shell
 
@@ -548,6 +550,194 @@ retained).
 
 - Automated: `npm run db:reset`; `npm run gate`; `npm run test:e2e`; targeted
   Phase 8 Playwright spec; `git diff --check`; `git status --short`.
+- Release: GitHub Actions run on `main` (gate → remote D1 migrations → Worker
+  build/deploy `digipark` → `smoke:live`) green, plus live smoke check against
+  `https://digipark.digipark.workers.dev`.
+
+## Phase 9: Manager mobile Deputy shell, Home and shared tabs (RYA-66)
+
+**Status:** PLANNED — awaiting Zone 1 Board approval of `SPEC.md`
+(AC-42..AC-46) and this two-phase plan. Board clarification answers received
+2026-12-26 via interaction `2487b19f-1a5e-43f8-8d13-9504e17aed40`
+(`ANSWERS.md` Q-013).
+
+**Branch:** `factory/phase-9-manager-mobile-shell` (from `main` `ec14cb9` +
+the RYA-66 planning commit)
+
+### Outcome
+
+At mobile viewports (≤767px, verified at 390×844) manager accounts get the
+same Deputy mobile experience as employees: the Deputy top app bar, account
+drawer (including manager options) and four-tab floating pill navigation
+(Home, Team, Schedule, Timesheets); working Preferences / dark theme / Snow /
+Lights preferences; a Deputy Home with the same simplified note-free clock
+card as employees and manager dashboard content restyled into Deputy cards and
+link rows; and Deputy-styled manager Schedule, Timesheets, Team and Shift
+details. Manager desktop pages and every employee flow remain unchanged.
+
+### Included work
+
+- Widen the mobile Deputy design-system scope in `src/app/globals.css`
+  (currently `.hl-app--employee` inside `@media (max-width: 767px)`) to
+  manager accounts as well (e.g. `.hl-app--employee, .hl-app--manager` or a
+  shared scope class) plus the `body:has(...)` canvas rule; keep every Deputy
+  rule inside the mobile media block so desktop manager is untouched.
+- `src/components/AppShell.tsx`: render the Deputy topbar, drawer and pill nav
+  for manager mobile; manager route titles and context actions (Schedule
+  today/view toggle/menu, Timesheets `+`, Team `+`, Profile save, Availability
+  add); manager account-drawer options (Profile header, Preferences, Payroll,
+  Staff, Settings, Leave, Availability, Calendar, Log out, business pill);
+  preserve the desktop header/menu and the existing employee drawer.
+- `src/app/(app)/home/page.tsx`: manager mobile Deputy Home preserving
+  `data-testid="manager-dashboard"` and existing dashboard test hooks/values
+  (today counts, week scheduled hours/labour cost/published shifts, pending
+  approvals, quick links), upcoming shifts + Shift shortcuts, Deputy link
+  cards (Pay/Payroll, Time off/Leave + Availability, Staff, Settings,
+  Tasks/Timesheets), `DeputyFestive`, and the AC-40 simplified clock card
+  (`EmployeeClockCard` or equivalent) on mobile only; desktop manager Home
+  keeps the legacy `ClockCard` layout/content.
+- `PreferencesClient` / `useDeputyPreferences`: Deputy-styled Preferences for
+  manager mobile with the same persisted preference storage
+  (`harbourline.deputy.preferences.v1`); dark canvas and festive overlays
+  apply to `.hl-app--manager` on mobile.
+- `src/components/ScheduleClient.tsx`: manager mobile uses the Deputy schedule
+  UI (date stepper, month calendar picker, area-banded day list, week grid
+  toggled from the topbar) with all manager actions preserved (Add shift,
+  edit/duplicate/delete shift, draft/publish, publish all drafts, open shifts
+  with requests and assign/approve, warnings, location filter/search, and a
+  manager Edit/manage path from shift rows).
+- `src/components/ManagerTimesheetsClient.tsx`: Deputy mobile cards, status
+  pills and dialogs for manager review (approve, bulk approve, reject with
+  reason, edit, add manual entry, reopen); topbar `+` opens the add
+  manual-entry dialog (wire `harbourline:timesheets-new` or equivalent);
+  preserve existing accessible names/test hooks.
+- `src/components/TeamClient.tsx`: manager mobile Deputy team hub with news
+  authoring (topbar `+`/FAB opens new announcement) and messaging controls
+  (filter chips, conversation list, thread overlay with back, send, new DM).
+- `src/app/(app)/shifts/[id]/page.tsx` (+ `ShiftDetailActions` or manager edit
+  hook): Deputy shift details for managers with back control and a
+  manager-only Edit action; employee actions remain unchanged.
+- Tests/docs: Phase 9 E2E spec (e.g. `e2e/32-phase9-manager-mobile.spec.ts`)
+  covering AC-42..AC-44 at 390×844 + desktop regression; update the superseded
+  manager-mobile assertions in `e2e/06-mobile-shell.spec.ts` (AC-7) and the
+  mobile case of `e2e/31-phase8-home-clock-card.spec.ts` (AC-41) to the new
+  contract without weakening employee or desktop manager coverage; README /
+  planning docs.
+
+### Acceptance criteria covered
+
+AC-42, AC-43, AC-44; regression of AC-1..AC-41 (AC-46 desktop/employee
+preservation applies cumulatively).
+
+### Dependencies and risks
+
+- 443 `.hl-app--employee` selectors in `src/app/globals.css` live inside the
+  mobile media block; broadening must not leak Deputy styles into desktop
+  manager pages.
+- Shared components (`AppShell`, `ClockCard`/`EmployeeClockCard`,
+  `ScheduleClient`, `TeamClient`) serve both roles and both breakpoints;
+  manager Deputy changes must be gated to mobile so existing manager desktop
+  tests stay green.
+- `e2e/06-mobile-shell.spec.ts` (AC-7 legacy mobile shell) and the mobile case
+  of `e2e/31-phase8-home-clock-card.spec.ts` (AC-41 manager legacy clock card)
+  assert the superseded manager-mobile legacy UI; acceptance updates them per
+  AC-46 while keeping employee and desktop manager cases intact.
+- `ManagerTimesheetsClient` currently has no `harbourline:timesheets-new`
+  listener; wire it (or an equivalent visible manual-entry action) for the
+  topbar `+`.
+- Release is gated on Independent Verifier PASS through the approved
+  push-to-`main` → GitHub Actions gate/migrate/build/deploy/smoke pipeline.
+
+### Exit criteria
+
+- Manager mobile satisfies AC-42..AC-44 at 390×844; desktop manager and all
+  employee flows unchanged; `npm run db:reset`, `npm run gate`,
+  `npm run test:e2e`, `git diff --check` pass; Independent Verifier PASS at the
+  phase HEAD.
+- Merge/push verified HEAD to `main`; GitHub Actions deploy run succeeds; live
+  production `/api/health`, `/login` and manager-mobile smoke checks pass.
+
+### Validation
+
+- Automated: `npm run db:reset`; `npm run gate`; `npm run test:e2e`; targeted
+  Phase 9 Playwright spec; `git diff --check`; `git status --short`.
+- Release: GitHub Actions run on `main` (gate → remote D1 migrations → Worker
+  build/deploy `digipark` → `smoke:live`) green, plus live smoke check against
+  `https://digipark.digipark.workers.dev`.
+
+## Phase 10: Manager mobile management routes and regression (RYA-66)
+
+**Status:** PLANNED — second phase of the RYA-66 two-phase plan; starts only
+after Phase 9 reaches verified PASS and is merged to `main`.
+
+**Branch:** `factory/phase-10-manager-mobile-admin` (from Phase 9
+verified/merged HEAD)
+
+### Outcome
+
+Every remaining manager-accessible mobile route uses the Deputy mobile design
+while preserving manager functionality: Payroll workspace and payslip detail,
+Staff, Settings, Leave review, Availability, Calendar, Notifications, Profile,
+Upcoming/Available. Full regression confirms desktop manager and employee
+experiences are unchanged and manager mobile has no legacy shell, unstyled
+screens, horizontal overflow or sub-40px primary touch targets at 390×844.
+
+### Included work
+
+- `PayrollManagerClient` / `PayslipDetailView`: Deputy cards, sections, pills,
+  buttons and dialogs for pay rules/settings, public holidays, pay-run list and
+  draft/detail view, adjustments, recalculate, finalise, CSV export and view
+  payslip; dialogs fit 390px; ≥40px primary touch targets; existing accessible
+  names/test hooks preserved.
+- `StaffClient`: Deputy mobile staff directory/search/filter, add/edit staff
+  forms/dialogs and deactivate/reactivate, usable at 390px.
+- `SettingsClient`: Deputy mobile business settings, locations and areas
+  management at 390px.
+- `LeaveClient`: manager mobile Deputy leave review (approve/reject-with-note,
+  status pills); employee `DeputyLeave` remains employee-only.
+- `AvailabilityClient` (manager mobile Deputy-styled; employee
+  `DeputyAvailability` unchanged), `CalendarClient` (Deputy mobile styling),
+  `NotificationsClient`, `ProfileClient` (topbar save + styled confirmation
+  dialog), and the `/upcoming` / `/available` subpages for managers.
+- Tests/docs: Phase 10 E2E spec (e.g. `e2e/33-phase10-manager-mobile-admin.spec.ts`)
+  covering AC-45 plus cumulative AC-46 regression; update any manager-mobile
+  legacy assertions found while converting `e2e/22-payroll-ui.spec.ts`,
+  `e2e/17-manager-timesheets.spec.ts`, `e2e/03-staff.spec.ts`,
+  `e2e/04-settings.spec.ts`, `e2e/28-accessibility.spec.ts` without weakening
+  coverage; README/planning docs; assessment-only PR-readiness on the Phase 10
+  HEAD.
+
+### Acceptance criteria covered
+
+AC-45, AC-46; cumulative regression of AC-1..AC-44.
+
+### Dependencies and risks
+
+- Phase 10 builds on the Phase 9 shell/CSS scope; do not start until Phase 9
+  reaches verified PASS and is merged.
+- Payroll, Staff, Settings and Timesheets screens contain dense forms/tables;
+  conversions must keep existing accessible names/testids and keep dialogs
+  usable inside 390px.
+- HR/payroll/API semantics stay unchanged: no server routes, schema, seed or
+  RBAC changes are planned.
+- Existing mobile manager flows in `e2e/22-payroll-ui.spec.ts`,
+  `e2e/17-manager-timesheets.spec.ts` and role page-load checks must remain
+  green after restyling.
+
+### Exit criteria
+
+- AC-45 and AC-46 satisfied; `npm run db:reset`, `npm run gate`,
+  `npm run test:e2e`, `git diff --check` pass; Independent Verifier PASS at the
+  Phase 10 HEAD and PR-readiness PASS; no verify ⇄ fix round exceeds the
+  max-3 cap.
+- Merge/push verified HEAD to `main`; GitHub Actions deploy run succeeds; live
+  production smoke checks pass; manual handset visual review remains a human
+  follow-up.
+
+### Validation
+
+- Automated: `npm run db:reset`; `npm run gate`; `npm run test:e2e`; targeted
+  Phase 10 Playwright spec; `git diff --check`; `git status --short`.
 - Release: GitHub Actions run on `main` (gate → remote D1 migrations → Worker
   build/deploy `digipark` → `smoke:live`) green, plus live smoke check against
   `https://digipark.digipark.workers.dev`.

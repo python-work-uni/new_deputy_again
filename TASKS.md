@@ -2,6 +2,16 @@
 
 ## Current phase
 
+**Phase 9 — Manager mobile Deputy shell, Home and shared tabs (RYA-66)** —
+PLANNED, awaiting Zone 1 Board approval of `SPEC.md` (AC-42..AC-46) and the
+Phase 9–10 plan (confirmation card posted on RYA-66; answers to the five
+clarification questions are recorded in `ANSWERS.md` Q-013, interaction
+`2487b19f-1a5e-43f8-8d13-9504e17aed40`). No Zone 2 sub-issues are created and
+no implementation work starts until the Board accepts. Branch planned:
+`factory/phase-9-manager-mobile-shell` from `main` `ec14cb9` + this planning
+commit. Phase 10 (remaining manager mobile routes + regression) follows only
+after Phase 9 reaches verified PASS and is merged.
+
 **Phase 8 — Employee Home clock card refinement (RYA-62)** — COMPLETE.
 Board answered all five clarification questions on 2026-12-26 via interaction
 `0acebcf9-3a81-402f-a59a-049ceebae820` (recorded in `ANSWERS.md` Q-012):
@@ -113,6 +123,174 @@ autonomous Zone 2 batch); after its independent verified `PASS`, the Factory
 Lead launched assessment-only PR-readiness, the Board accepted merge, and PR #1
 merged to `main` (`375bf30`). Phase 7 follows the merged PR #2 baseline
 `ba9c801` and is complete; Phase 8 is the current phase from `main` `c952be1`.
+
+## Manager mobile UI/UX decisions (Board answers, 2026-12-26)
+
+Board answers from Paperclip interaction `2487b19f-1a5e-43f8-8d13-9504e17aed40`
+on RYA-66 (recorded in `ANSWERS.md` Q-013):
+
+1. **Viewport scope (`manager_mobile_only`):** Manager **mobile only**
+   (≤767px); manager desktop pages keep the existing desktop design.
+2. **Manager Home clock card (`same_simplified_as_employees`):** Manager
+   mobile Home uses the same simplified Deputy clock card as employees
+   (AC-40 semantics); desktop manager Home keeps the legacy card.
+3. **Manager navigation (`four_tabs_drawer_and_home`):** Same 4-tab floating
+   pill (Home, Team, Schedule, Timesheets) with Payroll, Staff, Settings,
+   Leave, Availability, Calendar and Preferences in the account drawer, plus
+   manager Home links/cards.
+4. **Screens to convert (`all_manager_routes`):** All manager mobile routes —
+   Home, Schedule, Timesheets, Team, Payroll, Staff, Settings, Leave,
+   Availability, Calendar, Notifications, Profile, Shift details, Payslip,
+   Upcoming/Available — converted to the Deputy mobile UI while preserving
+   manager functionality.
+5. **Theme/festive preferences (`yes_same_preferences`):** Managers get the
+   same dark mode / device-timezone / Snow / Lights preferences as employees
+   (same localStorage store), with dark canvas and festive overlays on manager
+   mobile.
+
+## Phase 9 tasks (planned — awaiting Zone 1 Board approval)
+
+Phase 9 applies the Deputy mobile UI/UX to manager accounts on mobile for the
+shell, Home and shared tabs (AC-42, AC-43, AC-44; cumulative AC-46). Work on
+phase branch `factory/phase-9-manager-mobile-shell` from `main` `ec14cb9` +
+the RYA-66 planning commit. Keep all AC-1..AC-41 behaviour/tests green;
+desktop manager and employee flows stay unchanged. Acceptance Engineer adds
+the Phase 9 acceptance contract (pinned selectors/testids and exact test
+inventory) before implementation.
+
+### P9-T1 Manager mobile Deputy shell, navigation and preferences (AC-42)
+
+- Broaden the mobile Deputy design-system CSS scope in `src/app/globals.css`
+  from `.hl-app--employee` to manager accounts too (e.g.
+  `.hl-app--employee, .hl-app--manager` or a shared class) including the
+  `body:has(...)` mobile canvas rule; keep all Deputy rules inside
+  `@media (max-width: 767px)` so desktop manager is unchanged.
+- `AppShell.tsx`: for manager mobile render the Deputy topbar
+  (`data-testid="deputy-topbar"`), account drawer
+  (`data-testid="deputy-account-drawer"`) and floating pill nav with the
+  same four tabs and styles; manager route titles (Home, Team, Schedule,
+  Timesheets, Payroll, Staff, Settings, Leave, Availability, Calendar,
+  Notifications, Profile/Edit Profile, Preferences, Upcoming shifts,
+  Available shifts, Shift details, Payslip) + back controls + route context
+  actions; manager drawer options: Profile header, Preferences, Payroll,
+  Staff, Settings, Leave, Availability, Calendar, Log out, business pill.
+  Desktop header/menu and employee drawer unchanged.
+- Preferences/theme/festive: `/preferences` styled in Deputy mobile design
+  for managers; switches (`Override theme`, `Dark theme`, device timezone,
+  `Snow`, `Lights`) operate and persist via `harbourline.deputy.preferences.v1`;
+  `data-dep-theme="dark"` yields the `rgb(20, 12, 44)` manager mobile canvas;
+  Snow/Lights show festive overlays on manager mobile Home.
+
+### P9-T2 Manager mobile Home and simplified clock card (AC-43)
+
+- `src/app/(app)/home/page.tsx`: manager mobile renders a Deputy Home
+  (`data-testid="manager-dashboard"` retained) with `DeputyFestive` and the
+  AC-40 simplified note-free clock card (`EmployeeClockCard` or equivalent)
+  on mobile only; manager desktop Home keeps the legacy `ClockCard` and
+  desktop layout/content unchanged.
+- Preserve all manager dashboard data/actions (existing dashboard `data-testid`
+  hooks and values: today on-shift/scheduled/open-shift counts, week scheduled
+  hours/labour cost/published shifts, pending approvals leave/offers/swaps/
+  timesheets/total, quick links Schedule/Timesheets/Payroll/Leave/Team) in
+  Deputy cards/rows; keep the upcoming-shifts card + Shift shortcuts; add
+  Deputy link cards for manager access to Payroll/Pay, Leave/Availability,
+  Staff, Settings and Tasks/Timesheets; ≥40px mobile targets, no horizontal
+  overflow at 390px.
+
+### P9-T3 Manager mobile Schedule, Timesheets, Team and shift details (AC-44)
+
+- `ScheduleClient.tsx`: manager mobile uses the Deputy schedule (date stepper,
+  month calendar picker, area-banded day list for all employees, week grid
+  toggled from the topbar) with all manager actions preserved: Add shift,
+  edit/duplicate/delete, draft/publish, publish all drafts, open shifts with
+  requests/assign/approve, conflict/availability warnings, location filter and
+  search, plus an Edit/manage path from manager shift rows.
+- `ManagerTimesheetsClient.tsx`: Deputy mobile cards/status pills/dialogs for
+  manager review (approve, bulk approve, reject with reason, edit, add manual
+  entry, reopen); topbar `+` opens add manual entry (wire
+  `harbourline:timesheets-new` or equivalent); existing accessible names/
+  test hooks preserved; dialogs fit 390px; ≥40px touch targets.
+- `TeamClient.tsx`: manager mobile Deputy team hub with manager news
+  authoring (topbar `+`/FAB new announcement, edit/delete) and messaging
+  controls (chips, conversation list, thread overlay + back, send, new DM);
+  employee team behavior unchanged.
+- `shifts/[id]/page.tsx` (+ `ShiftDetailActions`/manager edit hook): Deputy
+  shift details for managers with back control and manager-only Edit action
+  instead of employee Request/Can't work actions; drafts stay manager-only.
+- Desktop manager Schedule/Timesheets/Team/Shift details stay unchanged.
+
+### P9-T4 Phase 9 acceptance, verification and release (AC-46)
+
+- Acceptance Engineer: add the Phase 9 acceptance contract + new red E2E spec
+  (e.g. `e2e/32-phase9-manager-mobile.spec.ts`) for AC-42..AC-44 at 390×844
+  plus desktop regression; update the superseded manager-mobile assertions in
+  `e2e/06-mobile-shell.spec.ts` (AC-7) and the mobile case of
+  `e2e/31-phase8-home-clock-card.spec.ts` (AC-41) per AC-46 without weakening
+  employee/desktop coverage; commit `test(acceptance): red tests for phase 9
+  manager mobile shell` on the phase branch.
+- Implementer: implement P9-T1..P9-T3 to green on the same phase branch, run
+  `npm run db:reset`, `npm run gate`, `npm run test:e2e`, `git diff --check`,
+  and commit locally (no push/deploy).
+- Independent Verifier: grade the exact committed phase HEAD read-only against
+  AC-42..AC-44 + regression, write `.pipeline/verify-<short-sha>.md`, post the
+  verdict on its own issue and mark it `done`.
+- Factory Lead: on PASS, update completion docs from verified evidence, merge
+  and push the verified HEAD to `main`, watch the GitHub Actions deploy run,
+  and verify live smoke checks on `https://digipark.digipark.workers.dev`;
+  then create Phase 10 sub-issues.
+
+## Phase 10 tasks (planned — after Phase 9 verified PASS)
+
+Phase 10 converts the remaining manager mobile routes (AC-45) and closes
+regression/release (AC-46). Branch `factory/phase-10-manager-mobile-admin`
+from the Phase 9 verified/merged HEAD. Do not start before Phase 9 PASS.
+
+### P10-T1 Manager mobile Payroll and payslip detail (AC-45)
+
+- `PayrollManagerClient.tsx`: Deputy mobile cards/sections/pills/buttons/
+  dialogs for pay rules and settings, public holidays, pay-run list and
+  draft/detail view, adjustments, recalculate, finalise, CSV export and view
+  payslip; dialogs fit 390px; ≥40px primary touch targets; keep existing
+  accessible names/test hooks used by payroll tests.
+- `PayslipDetailView` / `/payroll/payslips/[id]`: Deputy-styled manager
+  payslip detail (print layout unchanged).
+
+### P10-T2 Manager mobile Staff, Settings and Leave review (AC-45)
+
+- `StaffClient.tsx`: Deputy mobile staff directory/search/filter, add/edit
+  staff forms/dialogs and deactivate/reactivate, usable at 390px.
+- `SettingsClient.tsx`: Deputy mobile business settings, locations and areas
+  management at 390px.
+- `LeaveClient.tsx` (manager): Deputy mobile leave review list (status pills,
+  approve/reject-with-note); employee `DeputyLeave` sheet remains
+  employee-only.
+
+### P10-T3 Manager mobile Availability, Calendar, Notifications, Profile and subpages (AC-45)
+
+- Manager mobile `/availability` Deputy styling (manager's own weekly
+  availability + date blocks; employee `DeputyAvailability` unchanged).
+- `/calendar`, `/notifications`, `/profile` (topbar save + styled confirm
+  dialog), `/upcoming`, `/available` Deputy-styled for managers; all clear
+  error/status messaging, no overflow, ≥40px primary touch targets, back
+  navigation/titles.
+
+### P10-T4 Phase 10 acceptance, verification, PR readiness and release (AC-46)
+
+- Acceptance Engineer: add the Phase 10 acceptance contract + new red E2E
+  spec (e.g. `e2e/33-phase10-manager-mobile-admin.spec.ts`) covering AC-45 and
+  cumulative AC-46 regression; update any superseded manager-mobile legacy
+  assertions in existing specs without weakening coverage; commit
+  `test(acceptance): red tests for phase 10 manager mobile admin` on the
+  Phase 10 branch.
+- Implementer: implement P10-T1..P10-T3 to green, run `npm run db:reset`,
+  `npm run gate`, `npm run test:e2e`, `git diff --check`, commit locally.
+- Independent Verifier: grade the exact Phase 10 HEAD read-only against
+  AC-45/AC-46/regression, write `.pipeline/verify-<short-sha>.md`; on PASS run
+  assessment-only PR-readiness and record the verdict.
+- Factory Lead: on PASS, update completion docs/roadmap from verified
+  evidence, merge/push to `main`, watch the GitHub Actions deploy run and live
+  smoke check; report manual handset visual review as the remaining human
+  follow-up.
 
 ## Employee Home clock card decisions (Board answers, 2026-12-26)
 

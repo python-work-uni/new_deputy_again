@@ -25,8 +25,11 @@ bootstrap with no demo accounts, and automated GitHub Actions deployment to
 the `digipark` Worker on `*.workers.dev` after independent verification PASS.
 A subsequent UI refinement (AC-40–AC-41, RYA-62, Board-clarified 2026-12-26)
 simplifies the employee Home clock card on mobile and desktop while leaving
-manager Home unchanged. This file is canonical for `ROADMAP.md` and
-`TASKS.md`.
+manager Home unchanged. A further UI parity phase (AC-42–AC-46, RYA-66,
+Board-clarified 2026-12-26) applies the employee Deputy mobile design to
+manager accounts on mobile across every manager route, retaining all manager
+functionality and leaving desktop manager pages unchanged. This file is
+canonical for `ROADMAP.md` and `TASKS.md`.
 
 ## Acceptance criteria
 
@@ -362,14 +365,170 @@ manager Home unchanged. This file is canonical for `ROADMAP.md` and
 41. **AC-41:** Scope and regression for the employee Home clock-card change:
     the simplified note-free clock card (AC-40) applies to employee Home on
     both mobile and desktop viewports. Manager Home keeps the existing clock
-    card unchanged (Scheduled/Unscheduled mode radios, `Today's shift` select,
-    pre-clock-in and active-session `Clock notes` fields with `Save notes`,
-    and the existing `Start unscheduled shift` behavior). Existing API-level
-    clock/timesheet behavior, clock-notes storage/API, RBAC, validation,
-    offline write protection and all prior AC-1..AC-39 behaviour remain
-    intact; existing E2E assertions that depended on the superseded employee
-    toggle/dropdown/notes UI are updated to the AC-40 contract without
-    weakening API coverage, and `npm run gate` plus `npm run test:e2e` pass.
+    card unchanged on desktop viewports (Scheduled/Unscheduled mode radios,
+    `Today's shift` select, pre-clock-in and active-session `Clock notes`
+    fields with `Save notes`, and the existing `Start unscheduled shift`
+    behavior). At mobile viewports, manager mobile Home adopts the same
+    simplified Deputy clock card per AC-43 (Board decision 2026-12-26,
+    `ANSWERS.md` Q-013), superseding the earlier manager-mobile clause.
+    Existing API-level clock/timesheet behavior, clock-notes storage/API, RBAC,
+    validation, offline write protection and all prior AC-1..AC-39 behaviour
+    remain intact; existing E2E assertions that depended on the superseded
+    employee toggle/dropdown/notes UI are updated to the AC-40 contract
+    without weakening API coverage, and `npm run gate` plus
+    `npm run test:e2e` pass.
+42. **AC-42:** Manager mobile Deputy shell, navigation and preference parity
+    (Board answers 2026-12-26, `ANSWERS.md` Q-013):
+    - At mobile viewports (≤767px; verified at 390×844), manager accounts
+      (`.hl-app--manager`) render the same Deputy mobile shell and design
+      system as employees (`.hl-app--employee`): Deputy light canvas
+      `#f4f2f8` (`rgb(244, 242, 248)`), dark-theme canvas `#140c2c`
+      (`rgb(20, 12, 44)`), Roboto typography, Deputy tokens/cards/dividers/
+      pills, and the Deputy top app bar (`data-testid="deputy-topbar"`) with
+      route title (plus business-name subtitle on the Home/Team roots), back
+      control on stacked routes, notifications link with unread badge,
+      account avatar (`Account menu`) and route context actions (Schedule
+      today/view-toggle/menu; Timesheets `+`; Team `+`; Profile save;
+      Availability add). The legacy harbourline header/mobile menu is no
+      longer rendered on manager mobile.
+    - Manager mobile shows the floating pill bottom navigation
+      (`navigation` accessible name `Mobile navigation`) with the same four
+      tabs **Home, Team, Schedule, Timesheets** and the Deputy geometry/styles
+      (fixed centered pill, 60–68px tall, radius ≥28px, active Tab accent),
+      plus the Deputy account drawer (`data-testid="deputy-account-drawer"`)
+      with profile header, business pill and Options that expose at least
+      **Preferences, Payroll, Staff, Settings, Leave, Availability, Calendar**
+      and **Log out** (and a Profile link header); each drawer link navigates
+      to its route and closes the drawer. Employee drawer items are unchanged.
+    - Manager mobile Preferences (`/preferences`) uses the Deputy mobile
+      settings design (Theme / Time / Festive sections and the `Override
+      theme`, `Dark theme`, device-timezone, `Snow`, `Lights` switches). The
+      same preference storage (`harbourline.deputy.preferences.v1`) works for
+      managers: enabling Override theme + Dark theme sets
+      `data-dep-theme="dark"` on `.hl-app--manager` and renders the
+      `rgb(20, 12, 44)` canvas, persisted across reload; Snow/Lights render
+      the festive overlays on manager mobile Home.
+    - Desktop manager shell/pages (≥768px; verified at 1280×800) keep the
+      existing desktop design and navigation untouched.
+43. **AC-43:** Manager mobile Home and simplified clock card:
+    - At 390×844 manager Home renders in the Deputy mobile design
+      (`data-testid="manager-dashboard"` retained, Deputy topbar title `Home`
+      with business subtitle, festive overlay when enabled, Deputy card
+      stack) and replaces manager mobile's legacy clock card with the same
+      simplified, note-free Deputy clock card behavior as employees (AC-40):
+      with a published assigned shift today it shows only the
+      earliest-starting shift's `{areaName}, {start} – {end}` line
+      (`data-testid="clock-scheduled-shift"`) and `Clock in` (auto-clocks into
+      that shift; no mode radios, shift select or notes); with no shift today
+      it shows `No scheduled shifts` above `Start unscheduled shift`, which
+      reveals `Clock location`/`Clock area` selects and `Clock in`;
+      active-session elapsed/break/`Clock out` controls remain; there are no
+      `Clock notes` fields or `Save notes` button; offline/network errors show
+      a visible `role="alert"` with no queued write. Manager desktop Home at
+      1280×800 keeps the existing legacy manager clock card unchanged (mode
+      radios, `Today's shift` select, `Clock notes`/`Save notes`, `Start
+      unscheduled shift`).
+    - Manager mobile Home keeps all manager dashboard content and actions
+      restyled as Deputy cards/rows with accessible labels: today's counts
+      (On shift now, Scheduled today, Open shifts), this week (Scheduled
+      hours, Labour cost estimate, Published shifts), pending approvals
+      (Leave, Offers, Swaps, Timesheets, Total), quick links to Schedule,
+      Timesheets, Payroll, Leave and Team, the upcoming-shifts card with
+      Shift shortcuts (All upcoming Shifts, Available Shifts, Timesheets), and
+      Deputy link cards giving manager mobile access to Payroll/Pay, Leave/
+      Availability, Staff, Settings and Tasks/Timesheets. Existing dashboard
+      `data-testid` hooks remain present and values still match the dashboard
+      API/data. Desktop manager Home content and layout remain unchanged.
+44. **AC-44:** Manager mobile shared tabs — Schedule, Timesheets, Team and
+    shift details:
+    - **Schedule** at 390×844 for managers uses the Deputy mobile schedule
+      (`data-testid="mobile-schedule"`): date stepper with month-calendar
+      picker (`data-testid="deputy-month-calendar"`), area-banded day list of
+      all employees' shifts, and week-grid view
+      (`data-testid="deputy-week-grid"`) toggled from the topbar. All manager
+      scheduling capabilities remain reachable in Deputy style: Add shift
+      (create), edit/duplicate/delete shift, draft/publish and publish all
+      drafts, open-shifts list with employee requests and assign/approve,
+      shift validation and conflict/availability warnings, location filter
+      and search. Manager shift rows expose an Edit/manage path (edit dialog
+      or manager shift-details action); existing manager schedule test hooks
+      and accessible names remain usable; no horizontal overflow and ≥40px
+      touch targets.
+    - **Timesheets** at 390×844 for managers renders the manager review
+      workspace (all employees' entries with status pills, filters/week
+      navigation, approve, bulk approve, reject with reason, edit dialog, add
+      manual entry, reopen) as Deputy mobile cards/dialogs; the topbar `+`
+      opens the add manual-entry dialog; existing accessible names/testids
+      remain; dialogs fit 390px; ≥40px touch targets and no overflow.
+    - **Team** at 390×844 for managers renders the Deputy team hub (news feed
+      cards with author/timestamp and manager edit/delete; new-announcement
+      action via topbar `+`/FAB; message filter chips, conversation list,
+      thread overlay with back, send message and new direct message) in
+      Deputy style, preserving manager authoring and messaging. Employee team
+      behavior is unchanged.
+    - **Shift details** `/shifts/[id]` at 390×844 is Deputy-styled for
+      managers (stacked detail rows: employee/open identity, date/time/
+      duration, location, area, unpaid break, notes) with a back control to
+      Schedule and a manager-only Edit action (opening the existing shift edit
+      dialog/route) instead of employee-only Request/Can't work actions;
+      draft shifts remain manager-only. Desktop manager Schedule/Timesheets/
+      Team/Shift details stay on the existing desktop design and behavior.
+45. **AC-45:** Remaining manager mobile routes in Deputy style at 390×844,
+    preserving all existing manager functionality, accessible names/testids
+    and RBAC with no legacy harbourline mobile header and no unstyled
+    default controls:
+    - `/payroll` — manager payroll workspace: pay rules/settings and public
+      holidays, pay-run list and draft/detail view, add adjustment,
+      recalculate, finalise, CSV export and view payslip, with Deputy
+      cards/pills/buttons/dialogs that fit 390px and ≥40px touch targets.
+    - `/payroll/payslips/[id]` — Deputy-styled payslip detail for managers
+      viewing any employee payslip (print layout unchanged).
+    - `/staff` — Deputy-styled staff directory (search/filter, add/edit
+      staff, deactivate/reactivate, pay-rate conversions) usable at 390px.
+    - `/settings` — Deputy-styled business settings, locations and areas
+      management at 390px.
+    - `/leave` — manager leave review (all employee requests with status
+      pills, approve and reject-with-note actions) in Deputy style; the
+      employee self-service leave request sheet remains employee-only.
+    - `/availability` — manager's own weekly availability and date-specific
+      unavailability in Deputy style.
+    - `/calendar` — manager personal week calendar in Deputy style.
+    - `/notifications` — Deputy-styled notifications list that marks items
+      read on open.
+    - `/profile` — Deputy-styled edit profile (preferred name/phone/password)
+      with topbar save and styled confirmation dialog.
+    - `/upcoming` and `/available` — Deputy-styled subpages for managers.
+    - Every route has a visible Deputy topbar title and back navigation, no
+      horizontal overflow at 390px, ≥40px primary touch targets, keyboard-
+      accessible labelled controls, and clear error/status messaging. Route
+      access rules are unchanged (e.g. staff/settings remain manager-only;
+      employee-only routes stay blocked for employees as before).
+46. **AC-46:** Manager mobile UI/UX scope, regression and release:
+    - Desktop manager pages (≥768px; tested at 1280×800) are unchanged in
+      navigation, layout, data and behavior; desktop manager E2E coverage
+      passes without weakening.
+    - Employee mobile and desktop behavior remains intact: all AC-1..AC-41
+      behavior and tests pass, including the employee Deputy UI tests
+      (RYA-51/Phase 6) and employee Home clock card (AC-40). For manager
+      mobile, the Deputy mobile design in AC-42..AC-45 supersedes the legacy
+      mobile tokens/shell in AC-7 and the manager-mobile "legacy clock card
+      unchanged" clause in AC-41; existing E2E assertions that depended on the
+      superseded manager-mobile legacy shell/clock card (e.g. manager-mobile
+      assertions in `e2e/06-mobile-shell.spec.ts` and the mobile case in
+      `e2e/31-phase8-home-clock-card.spec.ts`) are updated to the new
+      contract without weakening coverage, while the desktop manager legacy
+      clock card case stays.
+    - No server/API/schema/seed/RBAC changes are required; backend clock-notes
+      storage/API and timesheet notes remain unchanged; no manager capability
+      is removed or hidden behind a desktop-only dead end at 390px.
+    - New Phase 9/10 Playwright coverage exercises manager mobile shell/nav/
+      preferences, Home + clock card, Schedule/Timesheets/Team/shift details,
+      Payroll, Staff, Settings, Leave, Availability, Calendar, Notifications,
+      Profile and payslip at 390×844 plus desktop regression;
+      `npm run db:reset`, `npm run gate`, `npm run test:e2e` and
+      `git diff --check` pass; after Independent Verifier PASS the verified
+      phase HEAD is merged/pushed to `main` and deployed through the approved
+      GitHub Actions pipeline (`digipark` Worker + D1).
 
 ## In scope
 
@@ -404,6 +563,14 @@ manager Home unchanged. This file is canonical for `ROADMAP.md` and
   private manager account, GitHub Actions gate → migrate → build → deploy plus
   smoke-check automation, and deployment/rollback/secret runbook targeting the
   `digipark` Worker on Cloudflare's free `*.workers.dev` URL.
+- Manager mobile Deputy UI/UX parity (Board-clarified 2026-12-26, RYA-66):
+  manager accounts at mobile viewports use the same Deputy mobile shell,
+  four-tab pill navigation, account drawer, Preferences/dark theme/festive
+  options and simplified Home clock card as employees across every manager
+  route (Home, Schedule, Timesheets, Team, Payroll, Staff, Settings, Leave,
+  Availability, Calendar, Notifications, Profile, Shift details and Payslip),
+  preserving all manager capabilities; manager desktop pages are not
+  redesigned.
 
 ## Out of scope
 
@@ -426,6 +593,9 @@ manager Home unchanged. This file is canonical for `ROADMAP.md` and
   Cloudflare Workers + D1 Free: push-to-main and auto-deploy are permitted
   **only** after an independent verifier PASS through the approved CI/CD
   pipeline (or explicit Board approval); secrets remain out of the repo.
+- Redesigning manager desktop pages or changing employee mobile/desktop
+  visuals beyond preserving existing behavior (RYA-66 is manager-mobile-only;
+  desktop manager keeps the existing desktop harbourline design).
 
 ## Requirements
 
@@ -534,6 +704,13 @@ Timesheets plus access to profile/leave/availability/payroll as role allows.
 - Mobile floating pill nav fixed above content with sufficient bottom padding;
   desktop top bar 64px; consistent focus-visible rings; dialogs close on Escape
   and focus trap/restore; reduced-motion honored.
+- Manager mobile (≤767px) uses the employee Deputy mobile design system
+  (tokens, top app bar, account drawer, four-tab pill nav, Preferences/dark
+  theme/festive overlays) across all manager routes; desktop manager (≥768px)
+  keeps the existing desktop design. Manager mobile Home uses the simplified
+  employee clock card; manager capabilities (dashboard stats/links, roster
+  editing, timesheet review, team authoring, payroll, staff, settings, leave
+  review) remain available and accessible at 390px.
 - Service worker: precache app shell/manifest/icons; network-first GET cache
   for authenticated schedule and timesheet responses, offline fallback page
   when shell not cached, offline banner; no caching of mutation responses;

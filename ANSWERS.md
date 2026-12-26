@@ -255,3 +255,46 @@ development/tests remain on Node `node:sqlite`.
 update E2E tests that asserted the superseded employee clock UI while keeping
 API-level clock/notes coverage; after Independent Verifier PASS, merge/push to
 `main` and deploy to Cloudflare production as the Board requested.
+
+## Q-013: Manager mobile UI/UX parity (RYA-66)
+
+**Answer (Board, 2026-12-26, RYA-66 interaction
+`2487b19f-1a5e-43f8-8d13-9504e17aed40`):**
+
+- **Viewport scope (`viewports` → `manager_mobile_only`):** Manager **mobile
+  only** (≤767px), matching RYA-51's Phase 8 mobile scope. Manager desktop
+  pages keep the existing desktop design.
+- **Manager Home clock card (`clock_card` → `same_simplified_as_employees`):**
+  Manager mobile Home uses the **same simplified Deputy clock card as
+  employees** (AC-40 semantics: earliest scheduled shift line + `Clock in`, or
+  `No scheduled shifts` + `Start unscheduled shift` reveal; no mode toggle, no
+  shift select, no clock-notes UI). Desktop manager Home keeps the legacy card.
+- **Manager navigation (`navigation` → `four_tabs_drawer_and_home`):** Same
+  **4-tab floating pill** (Home, Team, Schedule, Timesheets) with Payroll,
+  Staff, Settings, Leave, Availability, Calendar and Preferences in the
+  Deputy account drawer, plus manager links/cards on Home.
+- **Screens to convert (`manager_screens` → `all_manager_routes`):** **All
+  manager mobile routes** — Home, Schedule, Timesheets, Team, Payroll, Staff,
+  Settings, Leave, Availability, Calendar, Notifications, Profile, Shift
+  details and Payslip — converted to the Deputy mobile UI while preserving
+  manager functionality.
+- **Theme/festive preferences (`theme_festive` → `yes_same_preferences`):**
+  Managers get the **same dark mode / device-timezone / Snow / Lights
+  preferences** as employees (same localStorage preference store), with
+  festive overlays and dark canvas on manager mobile.
+
+**Rationale:** Direct Board answers to the five RYA-66 clarification
+questions; the user also confirmed continuation after linking the
+`new_deputy_again` project.
+
+**Consequences:** Implement AC-42..AC-46 in two phases — Phase 9 (manager
+mobile Deputy shell, navigation, Preferences/theme/festive, Home + simplified
+clock card, Schedule/Timesheets/Team/shift details) and Phase 10 (Payroll,
+Staff, Settings, Leave, Availability, Calendar, Notifications, Profile,
+Payslip/upcoming/available + regression/release). Broaden the mobile Deputy
+CSS scope from `.hl-app--employee` to manager mobile too while keeping every
+Deputy rule inside `@media (max-width: 767px)` so desktop manager is
+unchanged; update the superseded manager-mobile legacy assertions
+(`e2e/06-mobile-shell.spec.ts`, mobile case of
+`e2e/31-phase8-home-clock-card.spec.ts`) without weakening coverage. No
+server/API/schema/RBAC changes are required.
