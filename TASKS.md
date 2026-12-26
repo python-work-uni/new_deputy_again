@@ -239,6 +239,350 @@ inventory) before implementation.
   and verify live smoke checks on `https://digipark.digipark.workers.dev`;
   then create Phase 10 sub-issues.
 
+## Phase 9 acceptance contract (adopted at /acceptance, 2026-12-26)
+
+Phase 9 (RYA-67 -> RYA-68 -> RYA-69; parent RYA-66) encodes AC-42, AC-43 and
+AC-44 with cumulative AC-46 preservation on phase branch
+`factory/phase-9-manager-mobile-shell` from planning commit `20da034`.
+`src/**` remains at `20da034` in the acceptance commit; no production feature
+code is implemented by acceptance. All existing Phase 1–8 terms, schema, seed,
+APIs, backend clock-notes/timesheet behavior, tests and E2E coverage remain
+unchanged unless explicitly superseded below for **manager mobile only**.
+Employee mobile/desktop and desktop manager (>=768px) behavior is unchanged.
+No internal component/prop API is prescribed; behavior, accessible
+roles/labels, stable hooks and the manager-mobile scope are what the tests pin.
+
+### Manager mobile shell, navigation and preferences (AC-42)
+
+**Shell and tokens at 390x844.**
+
+- Manager account (`maya@kestrel.test`) renders `.hl-app--manager` with
+  `data-dep-theme="light"|"dark"`. In light mode the app canvas is
+  `rgb(244, 242, 248)` (#f4f2f8), ink `rgb(28, 24, 48)` (#1c1830), Roboto
+  `15px/22px` body typography and white 16px cards. Dark mode canvas is
+  `rgb(20, 12, 44)` (#140c2c).
+- On manager mobile the legacy `.hl-app-header` and `.hl-desktop-nav` are not
+  rendered (count 0). Desktop keeps them unchanged.
+
+**Deputy top app bar.**
+
+- `[data-testid="deputy-topbar"]` renders with an `h1` route title and:
+  - `/home` -> `Home` with business subtitle `Kestrel Pavilion`;
+  - `/team` -> `Team` with business subtitle `Kestrel Pavilion`;
+  - `/schedule` -> `Schedule`; `/timesheets` -> `Timesheets`;
+    `/preferences` -> `Preferences`; `/profile` -> `Edit Profile`;
+    `/availability` -> `Availability`; `/shifts/[id]` -> `Shift details`;
+    `/payroll` -> `Payroll`; `/staff` -> `Staff`; `/settings` -> `Settings`;
+    `/leave` -> `Leave`; `/calendar` -> `Calendar`; `/notifications` ->
+    `Notifications`; `/upcoming` -> `Upcoming shifts`; `/available` ->
+    `Available shifts`; `/payroll/payslips/[id]` -> `Payslip`.
+- Topbar always exposes the notifications link accessible name
+  `Notifications`, with `[data-testid="notification-badge"]` showing a numeric
+  unread count when unread notifications exist, and the account avatar button
+  accessible name `Account menu` (rendered initials `ML` for Maya Lin).
+- Stacked routes expose a `Back` link (touch target >=40px); on `/shifts/[id]`
+  its href is `/schedule`.
+- Route context actions (buttons, accessible names, touch target >=40px):
+  `/schedule` `Jump to today`, `Toggle schedule view`, `Open account menu`;
+  `/timesheets` `New timesheet`; `/team` `New news post or message`;
+  `/profile` `Save profile`; `/availability` `Add availability`.
+
+**Mobile navigation and account drawer.**
+
+- `navigation` accessible name `Mobile navigation` renders the four links
+  `Home` (`/home`), `Team` (`/team`), `Schedule` (`/schedule`),
+  `Timesheets` (`/timesheets`), each >=40x40px; active link has
+  `aria-current="page"` and Deputy accent colour `rgb(56, 28, 176)` or
+  `rgb(96, 72, 192)`. The pill is `position: fixed`, centered horizontally,
+  left/right inset 16px, height 60–68px, radius >=28px, white surface in light
+  mode; main content bottom padding is >=64px.
+- `[data-testid="deputy-account-drawer"]` opens from `Account menu` and shows
+  the profile link `Profile` (`/profile`), the business pill `Kestrel Pavilion`,
+  `Options`, and the links accessible names/hrefs: `Preferences`
+  (`/preferences`), `Payroll` (`/payroll`), `Staff` (`/staff`), `Settings`
+  (`/settings`), `Leave` (`/leave`), `Availability` (`/availability`),
+  `Calendar` (`/calendar`), plus a `Log out` button/link. Activating each link
+  navigates to that route and closes/removes the drawer.
+- Employee drawer remains unchanged: `Profile`, `Preferences`, `Payroll`,
+  `Refer and earn $100`, `Log out`; no `Staff`, `Settings`, `Leave`,
+  `Availability` or `Calendar` links.
+
+**Preferences, theme and festive.**
+
+- `/preferences` at 390x844 renders `[data-testid="deputy-preferences"]` with
+  headings `Theme`, `Time`, `Festive` and switches accessible names
+  `Override theme`, `Dark theme`, the device-timezone switch (accessible name
+  matching `/device.?s time zone/i`, default checked), `Snow` and `Lights`.
+- Initially `Override theme`/`Dark theme` are off (Dark disabled), device
+  timezone is on, Snow/Lights are off. Enabling `Override theme` enables
+  `Dark theme`; enabling both sets `data-dep-theme="dark"` on
+  `.hl-app--manager`, canvas `rgb(20, 12, 44)`, and persists flags in
+  localStorage `harbourline.deputy.preferences.v1` across reload. The
+  timezone switch toggles and persists. Enabling Snow/Lights persists and
+  renders `[data-testid="deputy-festive-snow"]` and
+  `[data-testid="deputy-festive-lights"]` on manager mobile Home. Tests reset
+  the preference store in `finally`.
+
+### Manager mobile Home and simplified clock card (AC-43)
+
+**Home cards and dashboard parity.**
+
+- `[data-testid="manager-dashboard"]` renders (no `employee-dashboard`), with
+  existing hooks and values matching `GET /api/dashboard`: `On shift now`
+  (`dashboard-onshift-count`), `Scheduled today` (`dashboard-scheduled-count`),
+  `Open shifts` (`dashboard-open-shifts-count`), `Scheduled hours`
+  (`dashboard-week-hours` with `data-minutes`), `Labour cost (estimate)`
+  (`dashboard-labour-cost` with `data-cents`), `Published shifts`
+  (`dashboard-published-shifts`), pending approvals `dashboard-pending-leave`,
+  `-offers`, `-swaps`, `-timesheets`, `-total`.
+- `[data-testid="dashboard-quick-links"]` nav exposes `Schedule`, `Timesheets`,
+  `Payroll`, `Leave`, `Team` with existing hrefs. `[data-testid="upcoming-shifts"]`
+  renders with navigation `Shift shortcuts` exposing `All upcoming Shifts`
+  (`/upcoming`), `Available Shifts` (`/available`), `Timesheets`
+  (`/timesheets`).
+- Manager Home provides a navigation accessible name `Manager shortcuts` with
+  visible >=40px links to `/payroll` (label `Pay` or `Payroll`), `/leave`
+  (`Leave` or `Time off`), `/availability` (`Availability`), `/staff`
+  (`Staff`), `/settings` (`Settings`) and `/timesheets` (`Timesheets`,
+  `My tasks` or `Tasks`). All mobile pages have no horizontal overflow at 390px.
+
+**Simplified note-free clock card (same semantics as AC-40).**
+
+- Existing hooks preserved: `[data-testid="clock-card"]`, `clock-now`,
+  `active-clock` with `data-on-break="true"|"false"`, `clock-elapsed`,
+  `clock-break-state` (`Working`/`On break`), `clock-break-total`
+  (`Break: N min`), `clock-error` with `role="alert"`; heading `Clock in / out`
+  remains attached (mobile heading may stay visually hidden per existing
+  Deputy CSS). Buttons/controls keep names `Clock in`, `Start unscheduled
+  shift`, `Start break`, `End break`, `Clock out`; selects are labelled
+  `Clock location` and `Clock area`; primary controls are >=40x40px.
+- With no active session and >=1 published assigned shift today, exactly one
+  `[data-testid="clock-scheduled-shift"]` renders the earliest-starting shift
+  (tie-break lowest id) as `{areaName}, {start} – {end}` using an en dash
+  U+2013 and existing 12-hour lowercase am/pm format (e.g. `Floor Lead, 11:00 am
+  – 3:00 pm`); later shifts are not rendered. No mode radios, `Today's shift`
+  label/select, `#clock-shift`, `Start unscheduled shift`, `Starting in`,
+  `Start shift`, menu/popup controls or chevron/ellipsis glyphs; no `Clock
+  notes` label/text, textarea or `Save notes`.
+- Clicking `Clock in` posts `POST /api/clock-in` with `{ shiftId: <earliest id> }`
+  and omits `notes`. Active session has earliest `shiftId` and `notes === ""`;
+  active view keeps elapsed/break/`Clock out`, starts/ends breaks, removes
+  `Clock in`, and remains note-free across reload. `Clock out` posts
+  `POST /api/clock-out` without a `notes` property and creates a pending
+  `source: "clock"` entry linked to the earliest shift with `notes === ""`.
+- Offline: with browser offline, clicking `Clock in` shows visible
+  `[data-testid="clock-error"]` `role="alert"` matching
+  `/online|offline|network/i`, creates no active session and queues no replay
+  after reconnect/reload.
+- With no active session and no published assigned shift today: visible
+  `No scheduled shifts` sits above an enabled `Start unscheduled shift`;
+  before tapping it, `Clock location`, `Clock area` and `Clock in` are hidden;
+  tapping reveals both selects and `Clock in`. Missing selections keep `Clock
+  in` disabled or create no session with a visible alert. Successful clock-in
+  posts `{ locationId, areaId }` omitting `shiftId` and `notes`; active session
+  has `shiftId: null`, selected location/area ids and `notes === ""`; clock-out
+  omits `notes` and creates a pending `source: "clock"` entry with
+  `shiftId: null`, `scheduledStartAt: null`, `varianceMinutes: null` and
+  `notes === ""`.
+
+### Manager mobile Schedule, Timesheets, Team and shift details (AC-44)
+
+**Schedule `/schedule` at 390x844.**
+
+- `[data-testid="mobile-schedule"]` has Deputy class `hl-dep-schedule` and
+  replaces the legacy manager schedule. It contains date stepper controls:
+  button `.hl-dep-datebar-label` showing the formatted selected date (`Mon, 4
+  Oct` style) that toggles `[data-testid="deputy-month-calendar"]`, plus
+  `Previous day`/`Next day` buttons. Month calendar exposes day buttons with
+  `data-date="YYYY-MM-DD"`; choosing a date updates the datebar and closes the
+  calendar.
+- Day view renders area-banded sections `section[aria-label="<Area>"]` with
+  `.hl-dep-area-band` headings for all employees/open shifts on the selected
+  date. Shift rows are links
+  `[data-testid="mobile-shift"][data-shift-id][data-status]` (>=40px touch
+  target) showing employee/open name, time range (`9:00 am - 5:00 pm` style)
+  and area; availability-warning rows expose `data-warning="true"` and
+  `[data-testid="shift-warning"]` matching `/warning|unavailable|availability/i`.
+- Topbar `Toggle schedule view` switches to `[data-testid="deputy-week-grid"]`
+  containing `[data-testid="mobile-week-strip"]` and
+  `[data-testid="deputy-week-block"][data-shift-id]`; toggling back restores
+  the day list. Location filter and employee search remain accessible labels
+  `Location` and `Search employees` inside `[data-testid="schedule-toolbar"]`.
+- Manager actions remain reachable with existing accessible names/hooks:
+  `Add shift` and `Publish all drafts`; dialogs `Add shift`/`Edit shift` fit
+  390px; conflict save keeps the dialog open with `role="alert"` matching
+  `/overlap|conflict/i`. Manager shift rows link to `/shifts/[id]`, whose
+  manager `Edit shift` action opens the existing `Edit shift` dialog with
+  `Save shift` (also `Cancel`), `Duplicate`, `Publish`/`Unpublish` and
+  `Delete`; duplicate of an open shift creates a draft; publish-all publishes
+  draft shifts; delete persists (API 404); open-shifts hooks
+  `open-shifts`/`open-shift`/`open-shift-requests`/`open-shift-request` with
+  `Approve`/`Assign` and labelled `Assign employee` remain usable.
+
+**Timesheets `/timesheets` at 390x844.**
+
+- `[data-testid="manager-timesheets"]` and `[data-testid="timesheet-filters"]`
+  render in Deputy cards/dialogs; filters expose accessible labels `Week of`,
+  `Location`, `Employee`, `Status` and `Clear filters`. Entries
+  `[data-testid="manager-timesheet-entry"][data-entry-id][data-status]` are
+  white 16px-radius cards with existing `TimesheetEntryDetails` hooks
+  (`entry-status` pill, `entry-employee`, `entry-payable` with
+  `data-payable-minutes`, `entry-rejection-reason`, etc.). Actions preserve
+  accessible names `Edit`, `Approve`, `Reject`, `Reopen`, checkbox
+  `Select entry <id>` and `Approve selected` (disabled until selection);
+  reject dialog `Reject timesheet entry` requires a reason and shows an alert
+  when blank; edit dialog `Edit timesheet entry` updates payable/notes; reopen
+  returns approved entries to pending.
+- Topbar `New timesheet` opens the `Add manual entry` dialog; existing visible
+  `Add manual entry` trigger remains usable. The dialog has existing labelled
+  fields (`Employee`, `Location`, `Area`, `Date`, `Start time`, `End time`,
+  `Unpaid break (minutes)`, `Notes`) and `Save entry`, creates a pending
+  `source: "manual"` entry, fits 390px, closes on Escape and restores focus to
+  its trigger. All dialogs fit 390px; primary controls >=40px; no overflow.
+
+**Team `/team` at 390x844.**
+
+- Topbar `New news post or message` opens dialog `New announcement` (also
+  existing `[data-testid="news-new-button"]`). News cards preserve
+  `news-feed`, `news-post`, `news-title`, `news-body`, `news-author`,
+  `news-timestamp` (`datetime` attr) and manager `Edit`/`Delete` buttons
+  opening `Edit announcement` (manager CRUD persists via `/api/news`).
+- Messaging preserves `messaging`, `filter-chip` for `all`/`unread`/`direct`/
+  `channels` with `aria-pressed`, `conversation-list`, `conversation-item`,
+  `conversation-name`, `conversation-preview`, `conversation-unread`,
+  `thread`, `thread-title`, `message`, `message-author`, `message-timestamp`,
+  `message-body`, `message-input`, `message-send`; thread overlay exposes
+  button `Back to messages`; `New direct message` opens dialog `New direct
+  message` with `Teammate` select and `Start conversation` creating/opening a
+  DM thread (e.g. Tessa Brooks). Dialogs fit 390px; touch targets >=40px; no
+  overflow. Employee team behavior remains unchanged (existing AC-29/AC-30/
+  AC-36/AC-39 specs).
+
+**Shift details `/shifts/[id]` at 390x844.**
+
+- Manager mobile topbar title `Shift details` with `Back` link href `/schedule`.
+  `.dep-shift-page` renders stacked rows with employee/open identity, full
+  date, time range with en dash (`9:00 am – 5:00 pm`), duration (`(7h 30m)`),
+  location, area, unpaid break (`Meal Break (unpaid)` / `30 min` or `No unpaid
+  break` / `0 min`) and notes. Managers see a manager-only `Edit shift` button
+  and no employee-only `Request shift` or `Can't work` buttons. Activating
+  `Edit shift` opens the existing `Edit shift` dialog (in place or via manager
+  schedule) with fields prefilled; saving persists via API and the detail page
+  reflects updated time/notes. Draft shifts remain manager-visible with the
+  same rows/Edit action. Dialog fits 390px; touch targets >=40px; no overflow.
+
+### Desktop manager regression (AC-46 at 1280x800)
+
+- `.hl-app-header` renders 64px tall with desktop `Primary navigation`; no
+  `deputy-topbar`, no `deputy-account-drawer`, mobile nav hidden.
+- `/home` retains `manager-dashboard` and the legacy clock card unchanged:
+  `Scheduled shift`/`Unscheduled shift` radios, `Today's shift` select,
+  `Clock notes` field and `Clock in`; no horizontal overflow.
+- `/schedule` retains `schedule-toolbar`, `week-grid` with 7 `day-column`
+  cells and `Add shift`; `mobile-schedule` is hidden/not rendered.
+- `/timesheets` retains `manager-timesheets` and `timesheet-filters`; `/team`
+  retains `team-page`, `news-feed`, `messaging`, `news-new-button`; shift
+  details retains `.dep-shift-page` and desktop page head with h1 `Shift
+  details`; no Deputy topbar/drawer and no overflow.
+
+### Test inventory
+
+New spec `e2e/32-phase9-manager-mobile.spec.ts` (11 tests):
+
+1. `AC-42: manager mobile Deputy shell, topbar, pill nav, drawer links and
+   employee drawer regression` — `.hl-app--manager` tokens/Roboto/canvas, no
+   legacy header, topbar/title/subtitle/unread badge/avatar, pill geometry and
+   active accent, drawer options each navigate + close, employee drawer
+   unchanged.
+2. `AC-42: manager mobile Preferences theme, device timezone, dark canvas and
+   festive overlays persist` — Deputy preferences sections/switches, dark
+   canvas/localStorage/reload persistence, timezone toggle, Snow/Lights
+   overlays on Home, store reset.
+3. `AC-42: manager mobile route titles, back controls and topbar context
+   actions` — titles across manager routes, stacked Back controls, Schedule
+   today/view/menu, Timesheets `+`, Team `+`, Profile save, Availability add.
+4. `AC-43: manager mobile Home Deputy dashboard cards and simplified
+   scheduled clock card` — dashboard hooks parity with API, quick links,
+   upcoming Shift shortcuts, Manager shortcuts link cards, earliest shift line,
+   forbidden legacy/notes UI, offline alert/no session/no replay, auto
+   `shiftId` clock-in without notes, active breaks/reload, note-free clock-out
+   and linked pending entry, touch targets/overflow.
+5. `AC-43: manager mobile Home no scheduled shifts reveals unscheduled form
+   and clocks in note-free` — `No scheduled shifts` above CTA, hidden controls
+   before reveal, required selects, unscheduled body without `shiftId`/`notes`,
+   active session null shift, note-free reload/clock-out and pending null-shift
+   entry, touch targets/overflow.
+6. `AC-44: manager mobile Deputy Schedule day/week views, month picker,
+   filters, warnings and open-shift review` — Deputy schedule/datebar/month
+   calendar/area bands/day rows, availability warning row, week-grid toggle,
+   location/search filters, conflict validation alert, open-shift request
+   approve and direct assign, touch targets/overflow.
+7. `AC-44: manager mobile Deputy Schedule add/edit/duplicate/draft
+   publish/publish-all/delete actions` — Add shift dialog create draft, row ->
+   detail -> Edit save, Publish/Unpublish, publish all drafts, duplicate open
+   shift draft, delete with 404 confirmation, dialogs fit/touch/overflow.
+8. `AC-44: manager mobile Timesheets Deputy review workspace, dialogs, actions
+   and topbar add manual entry` — cards/pills/filters, edit recalculation,
+   approve/reopen, reject required reason, topbar + manual dialog create,
+   bulk approve, Escape/focus, touch targets/overflow.
+9. `AC-44: manager mobile Team Deputy news authoring, messaging controls,
+   thread overlay and new DM` — topbar + creates announcement, author/time,
+   edit/delete persistence, filter chips, thread/back/send persistence, new DM,
+   touch targets/overflow.
+10. `AC-44: manager mobile shift details Deputy rows, back to Schedule and
+    manager-only Edit action` — stacked rows, no employee actions, Edit dialog
+    save/persist, Back to `/schedule`, draft manager-visible, fit/touch/overflow.
+11. `AC-46: desktop manager shell, legacy clock card and Schedule/Timesheets/
+    Team/shift details stay unchanged` — all desktop preservation checks at
+    1280x800.
+
+Updated existing specs (only superseded manager-mobile legacy assertions;
+employee/desktop coverage and API tests preserved):
+
+- `e2e/06-mobile-shell.spec.ts` — manager mobile shell test updated to Deputy
+  topbar/tokens/canvas/pill geometry/active accent/touch targets; manager
+  Account menu test updated to Deputy drawer options; employee drawer checks,
+  route-load checks and desktop manager 1280px coverage retained; login page
+  mobile checks unchanged.
+- `e2e/31-phase8-home-clock-card.spec.ts` — manager mobile case updated to the
+  AC-43 simplified note-free scheduled clock card (earliest shift, auto
+  clock-in, break/clock-out without notes, linked pending entry); manager
+  desktop legacy clock card test unchanged; all employee mobile/desktop tests
+  unchanged.
+- `e2e/18-phase3-rbac.spec.ts` — manager branch keeps legacy radio/select/
+  notes assertions at 1280px only; at 390px manager now asserts the simplified
+  note-free card (no radios/select/notes, scheduled line or `No scheduled
+  shifts` + primary action); employee branch and API/auth tests unchanged.
+- `e2e/09-schedule.spec.ts` — mobile manager schedule test updated from legacy
+  week-strip/day-list to Deputy schedule (`deputy-topbar`, `mobile-schedule`
+  `hl-dep-schedule`, datebar/month calendar date selection, `mobile-shift` row,
+  dialog Escape/focus); desktop schedule/API tests unchanged.
+
+Unchanged regression coverage (must stay green): all other `e2e/*.spec.ts`
+including employee Assistant/Deputy flows `15-clock`, `16-employee-timesheets`,
+`17-manager-timesheets`, `19-phase3-contract-fix`, `20`–`23` payroll,
+`24-team-news`, `25-team-messaging`, `26-dashboard`, `27-offline`,
+`28-accessibility`, `29-deputy-ui-ux`, `30-phase7-health`, plus
+`tests/acceptance/*.test.mjs` and `npm run gate`.
+
+### Manual validation (Phase 9 acceptance)
+
+These subjective/visual checks remain manual for the Independent Verifier /
+Factory Lead and are not encoded as brittle visual assertions:
+
+1. Visual taste review of manager mobile shell, topbar, pill nav, drawer,
+   Preferences, Home cards, Schedule/Timesheets/Team/shift details at 390px
+   against the Board answers (`ANSWERS.md` Q-013) and Deputy mobile reference
+   tokens/spacing/contrast.
+2. Real-handset/emulator check of dark theme, Snow/Lights festive overlays,
+   OS keyboard/screen-reader announcements for manager topbar/drawer/forms, and
+   no horizontal scroll under dynamic browser chrome.
+3. Visual confirmation that desktop manager pages at 1280px and employee
+   mobile/desktop pages are visually unchanged versus the Phase 8 baseline.
+4. End-to-end live/manual smoke after the Factory Lead release: manager sign-in
+   at 390px traversing Home, Schedule, Timesheets, Team and shift details, then
+   desktop smoke, on the deployed URL.
+
 ## Phase 10 tasks (planned — after Phase 9 verified PASS)
 
 Phase 10 converts the remaining manager mobile routes (AC-45) and closes

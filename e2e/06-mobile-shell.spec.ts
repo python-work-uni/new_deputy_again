@@ -12,6 +12,9 @@ import {
 // AC-7: mobile visual system and responsive app shell at 390px (lilac ground,
 // Roboto, 16px cards, floating pill bottom nav, role task access, touch
 // targets, no horizontal overflow at 390/1280, no desktop-only dead ends).
+// Phase 9 (AC-42 / AC-46): manager mobile now uses the Deputy mobile shell,
+// tokens, pill nav and account drawer; employee mobile assertions and all
+// manager desktop coverage remain.
 
 test.use({ viewport: { width: 390, height: 844 } });
 
@@ -115,23 +118,36 @@ test("AC-7: mobile login page uses Roboto, lilac ground, 16px white card, touch-
   await expectNoHorizontalOverflow(page, "mobile /login");
 });
 
-test("AC-7: mobile shell at 390px has floating pill bottom nav, role links, active violet, cards and touch targets", async ({ page }) => {
+test("AC-42: manager mobile shell at 390px uses Deputy topbar, tokens, pill nav, active accent, cards and touch targets", async ({ page }) => {
   await signIn(page, SEED_MANAGER_EMAIL, SEED_PASSWORD);
   await page.goto("/home");
 
+  const app = page.locator(".hl-app--manager");
+  await expect(app).toBeVisible();
   const bodyStyles = await page.evaluate(() => {
     const body = getComputedStyle(document.body);
-    return { fontFamily: body.fontFamily, fontSize: body.fontSize, lineHeight: body.lineHeight, color: body.color };
+    return { fontFamily: body.fontFamily, fontSize: body.fontSize, lineHeight: body.lineHeight };
   });
   expect(bodyStyles.fontFamily).toContain("Roboto");
   expect(bodyStyles.fontSize).toBe("15px");
   expect(bodyStyles.lineHeight).toBe("22px");
-  expect(bodyStyles.color).toBe("rgb(30, 22, 59)");
-  expect(await groundColour(page)).toBe("rgb(243, 242, 247)");
-  expect(await hasWhite16pxCard(page), "mobile shell must render white 16px cards").toBe(true);
+  const appStyles = await app.evaluate((el) => {
+    const style = getComputedStyle(el);
+    return { backgroundColor: style.backgroundColor, color: style.color };
+  });
+  expect(appStyles.backgroundColor, "manager mobile Deputy canvas is #f4f2f8").toBe(
+    "rgb(244, 242, 248)",
+  );
+  expect(appStyles.color, "manager mobile Deputy ink is #1c1830").toBe("rgb(28, 24, 48)");
+  expect(await groundColour(page)).toBe("rgb(244, 242, 248)");
+  expect(await hasWhite16pxCard(page), "manager mobile shell must render white 16px cards").toBe(true);
 
-  const h1 = page.locator("h1").first();
-  await expect(h1).toBeVisible();
+  const topbar = page.locator('[data-testid="deputy-topbar"]');
+  await expect(topbar).toBeVisible();
+  await expect(topbar.locator("h1")).toContainText(/home/i);
+  await expect(topbar).toContainText(/kestrel pavilion/i);
+  await expect(page.locator(".hl-app-header")).toHaveCount(0);
+  const h1 = topbar.locator("h1");
   const h1Styles = await h1.evaluate((el) => {
     const style = getComputedStyle(el);
     return { fontSize: style.fontSize, lineHeight: style.lineHeight, fontWeight: style.fontWeight };
@@ -144,12 +160,12 @@ test("AC-7: mobile shell at 390px has floating pill bottom nav, role links, acti
   await expect(nav).toBeVisible();
   const navBox = await nav.boundingBox();
   expect(navBox, "mobile nav must have a bounding box").not.toBeNull();
-  expect(navBox!.width, "floating pill nav spans ~87% of 390px").toBeGreaterThanOrEqual(390 * 0.82);
-  expect(navBox!.width).toBeLessThanOrEqual(390 * 0.92);
-  expect(Math.round(navBox!.height), "floating pill nav is 52px tall").toBeGreaterThanOrEqual(50);
-  expect(Math.round(navBox!.height)).toBeLessThanOrEqual(54);
-  expect(Math.abs(navBox!.x + navBox!.width / 2 - 195), "nav is horizontally centered").toBeLessThanOrEqual(12);
-  expect(navBox!.y + navBox!.height, "nav sits near viewport bottom").toBeGreaterThanOrEqual(844 - 40);
+  expect(navBox!.width, "floating pill nav spans ~92% of 390px").toBeGreaterThanOrEqual(390 * 0.88);
+  expect(navBox!.width).toBeLessThanOrEqual(390 * 0.94);
+  expect(Math.round(navBox!.height), "Deputy floating pill nav is 60-68px tall").toBeGreaterThanOrEqual(60);
+  expect(Math.round(navBox!.height)).toBeLessThanOrEqual(68);
+  expect(Math.abs(navBox!.x + navBox!.width / 2 - 195), "nav is horizontally centered").toBeLessThanOrEqual(2);
+  expect(navBox!.y + navBox!.height, "nav sits near viewport bottom").toBeGreaterThanOrEqual(844 - 32);
   expect(navBox!.y + navBox!.height).toBeLessThanOrEqual(844);
 
   const navStyles = await nav.evaluate((el) => {
@@ -158,7 +174,7 @@ test("AC-7: mobile shell at 390px has floating pill bottom nav, role links, acti
   });
   expect(navStyles.position).toBe("fixed");
   expect(navStyles.backgroundColor).toBe("rgb(255, 255, 255)");
-  expect(Number.parseFloat(navStyles.borderRadius)).toBeGreaterThanOrEqual(24);
+  expect(Number.parseFloat(navStyles.borderRadius)).toBeGreaterThanOrEqual(28);
 
   const navPadding = await page.evaluate(() => {
     const candidates: Element[] = [];
@@ -172,7 +188,7 @@ test("AC-7: mobile shell at 390px has floating pill bottom nav, role links, acti
       ...candidates.map((el) => Number.parseFloat(getComputedStyle(el).paddingBottom) || 0),
     );
   });
-  expect(navPadding, "content needs bottom padding for the fixed pill nav").toBeGreaterThanOrEqual(52);
+  expect(navPadding, "content needs bottom padding for the fixed pill nav").toBeGreaterThanOrEqual(64);
 
   for (const [name, href] of [
     ["Home", "/home"],
@@ -200,12 +216,15 @@ test("AC-7: mobile shell at 390px has floating pill bottom nav, role links, acti
   });
   expect(
     activeColours.some(
-      (c) => c.color === "rgb(62, 28, 185)" || c.backgroundColor === "rgb(236, 227, 255)",
+      (c) => c.color === "rgb(56, 28, 176)" || c.color === "rgb(96, 72, 192)" || c.backgroundColor === "rgb(236, 228, 255)",
     ),
-    "active mobile nav item must use royal violet #3e1cb9 and/or tint #ece3ff",
+    "active manager mobile nav item must use a Deputy accent",
   ).toBe(true);
 
-  const accountTrigger = page.getByRole("button", { name: /account menu/i });
+  const accountTrigger = page
+    .locator('[data-testid="deputy-topbar"]')
+    .getByRole("button", { name: /^account menu$/i });
+  await expect(accountTrigger).toBeVisible();
   const triggerBox = await accountTrigger.boundingBox();
   expect(triggerBox).not.toBeNull();
   expect(triggerBox!.width).toBeGreaterThanOrEqual(40);
@@ -215,29 +234,44 @@ test("AC-7: mobile shell at 390px has floating pill bottom nav, role links, acti
   await expectNoHorizontalOverflow(page, "mobile /home");
 });
 
-test("AC-7: mobile Account menu exposes role-allowed tasks (manager Staff/Settings/Profile/Payroll, employee no Staff/Settings)", async ({ page }) => {
+test("AC-42: mobile Account menu exposes role-allowed tasks (manager Preferences/Payroll/Staff/Settings/Leave/Availability/Calendar/Profile, employee unchanged)", async ({ page }) => {
   await signIn(page, SEED_MANAGER_EMAIL, SEED_PASSWORD);
   await openAccountMenu(page);
+  const drawer = page.locator('[data-testid="deputy-account-drawer"]');
+  await expect(drawer).toBeVisible();
   for (const [name, href] of [
     ["Profile", "/profile"],
+    ["Preferences", "/preferences"],
     ["Payroll", "/payroll"],
     ["Staff", "/staff"],
     ["Settings", "/settings"],
+    ["Leave", "/leave"],
+    ["Availability", "/availability"],
+    ["Calendar", "/calendar"],
   ] as const) {
-    const link = page.getByRole("link", { name: new RegExp(`^${name}$`, "i") });
-    await expect(link, `manager mobile account menu must expose ${name}`).toBeVisible();
+    const link = drawer.getByRole("link", { name: new RegExp(`^${name}$`, "i") });
+    await expect(link, `manager mobile account drawer must expose ${name}`).toBeVisible();
     await expect(link).toHaveAttribute("href", href);
   }
   await expect(
-    page.getByRole("button", { name: /^log out$/i }).or(page.getByRole("link", { name: /^log out$/i })),
+    drawer
+      .getByRole("button", { name: /^log out$/i })
+      .or(drawer.getByRole("link", { name: /^log out$/i })),
   ).toBeVisible();
   await signOutViaUi(page);
 
   await signIn(page, "owen@kestrel.test", SEED_PASSWORD);
   await openAccountMenu(page);
-  await expect(page.getByRole("link", { name: /^profile$/i })).toBeVisible();
-  await expect(page.getByRole("link", { name: /^payroll$/i })).toBeVisible();
-  await expect(page.locator('a[href="/staff"], a[href="/settings"]')).toHaveCount(0);
+  const employeeDrawer = page.locator('[data-testid="deputy-account-drawer"]');
+  await expect(employeeDrawer).toBeVisible();
+  await expect(employeeDrawer.getByRole("link", { name: /^profile$/i })).toBeVisible();
+  await expect(employeeDrawer.getByRole("link", { name: /^preferences$/i })).toBeVisible();
+  await expect(employeeDrawer.getByRole("link", { name: /^payroll$/i })).toBeVisible();
+  await expect(
+    employeeDrawer.locator(
+      'a[href="/staff"], a[href="/settings"], a[href="/leave"], a[href="/availability"], a[href="/calendar"]',
+    ),
+  ).toHaveCount(0);
 });
 
 test("AC-7: every manager and employee route loads at 390px without horizontal overflow or dead ends", async ({ page }) => {

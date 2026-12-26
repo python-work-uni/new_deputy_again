@@ -408,7 +408,7 @@ test("AC-11 UI: availability warning is visible on the shift and in legend count
   }
 });
 
-test("AC-9 mobile: manager schedule day list works at 390px without overflow and dialog closes on Escape", async ({
+test("AC-9 mobile: manager Deputy schedule day list works at 390px without overflow and dialog closes on Escape", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -431,21 +431,26 @@ test("AC-9 mobile: manager schedule day list works at 390px without overflow and
 
     await signIn(page, "maya@kestrel.test", SEED_PASSWORD);
     await gotoWithQuery(page, "/schedule", { weekStart, locationId: locationKp });
+    await expect(page.locator('[data-testid="deputy-topbar"]')).toBeVisible();
     const mobile = page.locator('[data-testid="mobile-schedule"]');
     await expect(mobile).toBeVisible();
+    await expect(mobile).toHaveClass(/hl-dep-schedule/);
     await expectNoHorizontalOverflow(page, "mobile manager schedule");
 
-    const strip = page.locator('[data-testid="mobile-week-strip"]');
-    await expect(strip).toBeVisible();
-    const dayChip = strip.locator(`[data-testid="mobile-day-chip"][data-date="2027-03-08"]`);
-    await expect(dayChip).toBeVisible();
-    await dayChip.click();
-    const dayList = page.locator('[data-testid="mobile-day-list"]');
-    await expect(dayList).toBeVisible();
-    await expect(dayList.locator(`[data-testid="mobile-shift"][data-shift-id="${shift.id}"]`)).toBeVisible();
-    for (const name of [/^previous day$/i, /^next day$/i, /^today$/i]) {
-      await expect(page.getByRole("button", { name })).toBeVisible();
-    }
+    const dateLabel = mobile.locator(".hl-dep-datebar-label");
+    await expect(dateLabel).toContainText(/8 Mar/i);
+    await expect(mobile.getByRole("button", { name: /^previous day$/i })).toBeVisible();
+    await expect(mobile.getByRole("button", { name: /^next day$/i })).toBeVisible();
+    const dayRow = mobile.locator(`[data-testid="mobile-shift"][data-shift-id="${shift.id}"]`);
+    await expect(dayRow).toBeVisible();
+    await expect(dayRow).toContainText(/Owen/i);
+    await expect(dayRow).toContainText(/Floor Lead/i);
+    await dateLabel.click();
+    const monthCalendar = page.locator('[data-testid="deputy-month-calendar"]');
+    await expect(monthCalendar).toBeVisible();
+    await monthCalendar.locator('[data-date="2027-03-08"]').click();
+    await expect(monthCalendar).toBeHidden();
+    await expect(dayRow).toBeVisible();
 
     const trigger = page.getByRole("button", { name: /^add shift$/i });
     await expect(trigger).toBeVisible();

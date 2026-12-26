@@ -205,12 +205,12 @@ test("AC-35 / AC-3: /home clock card and /timesheets load with accessible contro
       await page.setViewportSize(viewport);
       await signIn(page, email, SEED_PASSWORD);
 
-      // Home clock card: manager keeps legacy mode radios/select/notes;
-      // employee uses the AC-40 note-free card (no radios, scheduled line or
-      // No scheduled shifts + Start unscheduled shift CTA).
+      // Home clock card: manager desktop keeps legacy mode radios/select/notes
+      // (AC-41); manager mobile uses the simplified note-free Deputy card
+      // (AC-43); employee uses the AC-40 note-free card at both viewports.
       const card = page.locator('[data-testid="clock-card"]');
       await expect(card, `${email} clock card must render at ${viewport.width}px`).toBeVisible();
-      if (role === "manager") {
+      if (role === "manager" && viewport.width >= 768) {
         await expect(card.getByRole("radio", { name: /^scheduled shift$/i })).toBeVisible();
         await expect(card.getByRole("radio", { name: /^unscheduled shift$/i })).toBeVisible();
         await expect(card.getByLabel(/^today's shift$/i)).toBeVisible();

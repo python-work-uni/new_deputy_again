@@ -14,14 +14,16 @@ import {
 import { SEED_PASSWORD } from "./support/env";
 import { expectNoHorizontalOverflow, signIn } from "./support/ui";
 
-// AC-40 / AC-41 (Phase 8, RYA-62): employee Home clock card refinement.
+// AC-40 / AC-41 / AC-43 (Phase 8 RYA-62, Phase 9 RYA-66): Home clock card.
 // Employee Home (mobile 390x844 + desktop 1280x800) shows only the earliest
 // published assigned shift today as `{areaName}, {start} – {end}` and clocks
 // into it note-free; with no shift today it shows `No scheduled shifts` above
 // `Start unscheduled shift`, which reveals the location/area form. All
 // clock-notes UI is removed from the employee card while the backend notes API
 // stays intact. Manager Home keeps the legacy mode radios, shift select and
-// note controls unchanged.
+// note controls on desktop (AC-41), while manager mobile adopts the same
+// simplified note-free Deputy card as employees (AC-43, superseding AC-41's
+// earlier manager-mobile clause).
 
 const EN_DASH = "\u2013";
 
@@ -515,8 +517,17 @@ for (const scenario of NO_SHIFT_CASES) {
   });
 }
 
-for (const viewport of [MOBILE, DESKTOP] as const) {
+for (const viewport of [DESKTOP] as const) {
   test(`AC-41 manager Home legacy clock card unchanged — ${viewport.label}`, async ({ page }) => {
     await runManagerLegacyScenario(page, viewport);
   });
 }
+
+test(`AC-43 manager Home simplified note-free clock card — ${MOBILE.label}`, async ({ page }) => {
+  await runScheduledScenario(page, MOBILE, {
+    email: "maya@kestrel.test",
+    earlierArea: "Floor Lead",
+    laterArea: "Guest Desk",
+    patchNotes: null,
+  });
+});
