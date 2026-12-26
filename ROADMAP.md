@@ -676,10 +676,16 @@ preservation applies cumulatively).
 
 ## Phase 10: Manager mobile management routes and regression (RYA-66)
 
-**Status:** PLANNED — second phase of the RYA-66 two-phase plan; Phase 9 is
-independently verified PASS at `c1f00fe`, merged to `main` and deployed
-(`61c4580`, run `51953541798`), so Phase 10 execution is unblocked and may
-start from the merged `main` HEAD.
+**Status:** COMPLETE (implementation independently verified) — Independent
+Verifier PASS at `e4bf96b` (verify round 1; `.pipeline/verify-e4bf96b.md`;
+AC-45 and AC-46 + cumulative regression AC-1..AC-44 met; 0 open blocking
+findings; 3 non-blocking advisories A1–A3; 0 verify ⇄ fix rounds used of 3).
+PR-readiness: merge-ready from independent verification evidence at `e4bf96b`.
+Acceptance contract + red tests `ed8151a`, implementation `79437a5` (13 files,
++544/-27), authorized super arithmetic correction `e4bf96b`; execution chain
+RYA-74 → RYA-75 → RYA-76 PASS (Phase 10 is the second and final phase of the
+approved RYA-66 plan, so RYA-66 closes with this phase). Merge/push to `main`
+and Cloudflare production deploy pending completion record.
 
 **Branch:** `factory/phase-10-manager-mobile-admin` (from Phase 9
 verified/merged HEAD)

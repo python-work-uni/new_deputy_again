@@ -2,6 +2,16 @@
 
 ## Current phase
 
+**Phase 10 — Manager mobile management routes and regression (RYA-66)** —
+implementation verified PASS at `e4bf96b`; awaiting merge/push + production
+deploy (final phase of the approved RYA-66 plan). Branch
+`factory/phase-10-manager-mobile-admin` from Phase 9 released `main` `ae274d5`;
+acceptance contract + red tests `ed8151a`, implementation `79437a5`,
+authorized super arithmetic correction `e4bf96b`; RYA-76 Independent Verifier
+PASS + PR-readiness merge-ready (`.pipeline/verify-e4bf96b.md`, 0 open
+findings, 3 non-blocking advisories A1–A3, 0 verify ⇄ fix rounds used of 3).
+Merging/pushing `main` for Cloudflare production deploy via GitHub Actions.
+
 **Phase 9 — Manager mobile Deputy shell, Home and shared tabs (RYA-66)** —
 COMPLETE. Board accepted the Zone 1 plan on 2026-12-26 (interaction
 `9197c55d-6d3d-422c-8017-36b661fe77c0`; answers to the five clarification
@@ -992,7 +1002,7 @@ Factory Lead and are not encoded as brittle visual assertions:
    finalise/export/payslip and staff/settings/leave edits) then desktop smoke
    on the deployed URL.
 
-## Phase 10 tasks (planned — Phase 9 verified PASS at c1f00fe; start after release)
+## Phase 10 tasks (completed — verified PASS at e4bf96b)
 
 Phase 10 converts the remaining manager mobile routes (AC-45) and closes
 regression/release (AC-46). Branch `factory/phase-10-manager-mobile-admin`
@@ -5173,3 +5183,44 @@ of brittle automated assertions:
   follow-up: authenticated manager-mobile handset/desktop visual smoke (private
   production manager credentials are not exposed to agent runtime beyond the
   password env) and manual subjective visual review.
+
+### Phase 10 — Manager mobile management routes and regression (VERIFIED PASS)
+
+- **Verified commit:** `e4bf96b99ea248de674d424ec31179b34167beb8` on
+  `factory/phase-10-manager-mobile-admin` (base Phase 9 released `main`
+  `ae274d5`; acceptance contract + red tests `ed8151a`, implementation
+  `79437a5`, authorized super arithmetic correction `e4bf96b`).
+- **Independent Verifier evidence:** `.pipeline/verify-e4bf96b.md` (verify
+  round 1) — Verdict `PASS`, 0 blocking/material findings, 0 open findings,
+  3 non-blocking advisories A1–A3. Commands passed at exact HEAD: `npm run
+  db:reset`, `npm run gate` (lint, typecheck, 60/60 Node tests, Next build),
+  targeted `e2e/33-phase10-manager-mobile-admin.spec.ts` (12/12), `npm run
+  test:e2e` (156/156 Chromium incl. AC-45/AC-46, Phase 7–9 specs and
+  employee/desktop/API/RBAC regressions), `git diff --check` (worktree and
+  delivery range `ae274d5..HEAD`), CSS mobile-scope scan, skip/only/hygiene
+  scans, independent probes at 390×844 and 1280×800.
+- **ACs verified:** AC-45 across all 11 manager mobile route groups
+  (`/payroll`, `/payroll/payslips/[id]`, `/staff`, `/settings`, `/leave`,
+  `/availability`, `/calendar`, `/notifications`, `/profile`, `/upcoming`,
+  `/available`) and cumulative AC-46 (desktop manager unchanged, employee
+  mobile/desktop unchanged, RBAC unchanged, no server/API/schema/seed/RBAC
+  changes, test integrity). Delivers the employee/manager UI/UX parity
+  requested in RYA-66 together with Phase 9 (AC-42..AC-44).
+- **Tasks complete:** P10-T1, P10-T2, P10-T3, P10-T4 (verified through RYA-74
+  → RYA-75 → RYA-76 PASS).
+- **Verify ⇄ fix rounds used:** 0 of max 3 (round 1 passed). During
+  implementation the acceptance contract's super expectation at 11.5% was
+  corrected from `2880` to `2760` cents in `e4bf96b` (test/contract only;
+  production super formula untouched), authorized by the Board via interaction
+  `111614fd-9567-41ec-b96b-fc35c6ca4786`.
+- **Non-blocking advisories carried forward:** A1 — shared `dep-card` class
+  changes employee mobile notification card visual geometry (functionality/E2E
+  unchanged); A2 — new save/status messages are also visible on desktop
+  manager pages (additive feedback, no desktop behavior regression); A3 —
+  `deputy-calendar`/`deputy-notifications`/`deputy-profile` hooks exist for
+  all roles/viewports as inert attributes. Manual handset visual review,
+  dark/festive/screen-reader checks and desktop visual/print comparison remain
+  human follow-ups.
+- **Release:** verified HEAD plus docs PASS record merged/pushed to `main` and
+  GitHub Actions gate → migrate → build/deploy `digipark` → `smoke:live` run
+  watched; live deployment evidence to be recorded after the run completes.
