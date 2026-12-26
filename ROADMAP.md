@@ -684,8 +684,13 @@ PR-readiness: merge-ready from independent verification evidence at `e4bf96b`.
 Acceptance contract + red tests `ed8151a`, implementation `79437a5` (13 files,
 +544/-27), authorized super arithmetic correction `e4bf96b`; execution chain
 RYA-74 → RYA-75 → RYA-76 PASS (Phase 10 is the second and final phase of the
-approved RYA-66 plan, so RYA-66 closes with this phase). Merge/push to `main`
-and Cloudflare production deploy pending completion record.
+approved RYA-66 plan, so RYA-66 closes with this phase). Docs PASS record
+`293e3c4` merged/pushed to `main`; GitHub Actions run `51969303773` green
+(gate → remote D1 migrations → build/deploy `digipark` → `smoke check
+digipark`); standalone `smoke:live` passed at
+`https://digipark.digipark.workers.dev` and live health/login/redirect/PWA
+checks passed. Manual handset/desktop visual validation remains a human
+follow-up.
 
 **Branch:** `factory/phase-10-manager-mobile-admin` (from Phase 9
 verified/merged HEAD)

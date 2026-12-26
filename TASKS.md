@@ -3,14 +3,17 @@
 ## Current phase
 
 **Phase 10 — Manager mobile management routes and regression (RYA-66)** —
-implementation verified PASS at `e4bf96b`; awaiting merge/push + production
-deploy (final phase of the approved RYA-66 plan). Branch
+COMPLETE (final phase of the approved RYA-66 plan; RYA-66 closes here). Branch
 `factory/phase-10-manager-mobile-admin` from Phase 9 released `main` `ae274d5`;
 acceptance contract + red tests `ed8151a`, implementation `79437a5`,
 authorized super arithmetic correction `e4bf96b`; RYA-76 Independent Verifier
 PASS + PR-readiness merge-ready (`.pipeline/verify-e4bf96b.md`, 0 open
 findings, 3 non-blocking advisories A1–A3, 0 verify ⇄ fix rounds used of 3).
-Merging/pushing `main` for Cloudflare production deploy via GitHub Actions.
+Docs PASS record `293e3c4` merged/pushed to `main`; GitHub Actions deploy run
+`51969303773` green (gate → remote D1 migrations → build/deploy `digipark` →
+`smoke check digipark`); live at `https://digipark.digipark.workers.dev`
+(health/login/redirect/PWA + standalone `smoke:live` passed). Manual
+handset/desktop visual validation remains a human follow-up.
 
 **Phase 9 — Manager mobile Deputy shell, Home and shared tabs (RYA-66)** —
 COMPLETE. Board accepted the Zone 1 plan on 2026-12-26 (interaction
@@ -5221,6 +5224,14 @@ of brittle automated assertions:
   all roles/viewports as inert attributes. Manual handset visual review,
   dark/festive/screen-reader checks and desktop visual/print comparison remain
   human follow-ups.
-- **Release:** verified HEAD plus docs PASS record merged/pushed to `main` and
-  GitHub Actions gate → migrate → build/deploy `digipark` → `smoke:live` run
-  watched; live deployment evidence to be recorded after the run completes.
+- **Release completed 2026-12-27:** verified HEAD plus docs PASS record
+  `293e3c4` merged fast-forward into `main` and pushed; GitHub Actions run
+  `51969303773` green — gate PASS, remote D1 migrations PASS (no schema
+  changes), Worker build/deploy `digipark` PASS, deploy `smoke check digipark`
+  PASS, standalone `WORKER_URL=https://digipark.digipark.workers.dev npm run
+  smoke:live` PASS. Live post-deploy verification: `/api/health` 200
+  `{"status":"ok","database":"ok"}` with `cache-control: no-store`; `/login`
+  200 `Sign in · harbourline`; unauthenticated `/home` 307 → `/login`;
+  `/manifest.webmanifest`, `/sw.js` and icon assets 200. Remaining human
+  follow-up: authenticated manager-mobile handset/desktop visual smoke and
+  manual subjective visual review across all AC-45 routes.
