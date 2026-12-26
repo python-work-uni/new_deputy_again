@@ -194,7 +194,7 @@ export function SettingsClient({
   }
 
   return (
-    <div className="hl-page">
+    <div className="hl-page" data-testid="deputy-settings">
       <div className="hl-page-head">
         <div className="hl-page-head-copy">
           <span className="hl-page-kicker">Administration</span>

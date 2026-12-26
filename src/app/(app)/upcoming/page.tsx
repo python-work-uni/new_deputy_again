@@ -46,7 +46,7 @@ export default async function UpcomingShiftsPage() {
   }
 
   return (
-    <div className="hl-page dep-subpage">
+    <div className="hl-page dep-subpage" data-testid="deputy-upcoming">
       <div className="hl-page-head dep-desktop-only">
         <div className="hl-page-head-copy">
           <span className="hl-page-kicker">Roster</span>
@@ -74,7 +74,12 @@ export default async function UpcomingShiftsPage() {
               <ul className="dep-shift-list">
                 {list.map((shift) => (
                   <li key={shift.id}>
-                    <Link href={`/shifts/${shift.id}`} className="dep-shift-list-row">
+                    <Link
+                      href={`/shifts/${shift.id}`}
+                      className="dep-shift-list-row"
+                      data-testid="upcoming-shift-row"
+                      data-shift-id={shift.id}
+                    >
                       <span className="dep-shift-list-copy">
                         <strong>
                           {dayLabel(shift.date)}, {formatTime12h(shift.startTime)} –{" "}

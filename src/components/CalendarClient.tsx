@@ -551,7 +551,7 @@ export function CalendarClient({
   }
 
   return (
-    <div className="hl-stack">
+    <div className="hl-stack" data-testid="deputy-calendar">
       {error ? (
         <div className="hl-alert" role="alert">
           {error}

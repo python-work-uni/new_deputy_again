@@ -33,7 +33,7 @@ export default async function AvailableShiftsPage() {
   const requestByShift = new Map(data.myRequests.map((request) => [request.shiftId, request.status]));
 
   return (
-    <div className="hl-page dep-subpage">
+    <div className="hl-page dep-subpage" data-testid="deputy-available">
       <div className="hl-page-head dep-desktop-only">
         <div className="hl-page-head-copy">
           <span className="hl-page-kicker">Roster</span>

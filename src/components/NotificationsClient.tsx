@@ -59,7 +59,7 @@ export function NotificationsClient({ timezone }: { timezone: string }) {
   }, []);
 
   return (
-    <div className="hl-stack">
+    <div className="hl-stack" data-testid="deputy-notifications">
       {error ? (
         <div className="hl-alert" role="alert">
           {error}
@@ -76,7 +76,7 @@ export function NotificationsClient({ timezone }: { timezone: string }) {
               notifications.map((notification) => (
                 <li
                   key={notification.id}
-                  className="hl-notification-row"
+                  className="hl-notification-row dep-card"
                   data-testid="notification-item"
                   data-notification-id={notification.id}
                 >

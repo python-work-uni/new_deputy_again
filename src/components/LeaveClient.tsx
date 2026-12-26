@@ -160,7 +160,7 @@ export function LeaveClient({ role }: { role: "manager" | "employee" }) {
   const isManager = role === "manager";
 
   return (
-    <div className="hl-stack">
+    <div className="hl-stack" data-testid={isManager ? "deputy-leave-review" : undefined}>
       {error ? (
         <div className="hl-alert" role="alert">
           {error}
@@ -277,7 +277,7 @@ export function LeaveClient({ role }: { role: "manager" | "employee" }) {
                 return (
                   <div
                     key={request.id}
-                    className="hl-leave-row"
+                    className={`hl-leave-row${isManager ? " dep-card hl-dep-leave-row" : ""}`}
                     data-testid="leave-request"
                     data-leave-id={request.id}
                     data-status={request.status}
@@ -286,7 +286,11 @@ export function LeaveClient({ role }: { role: "manager" | "employee" }) {
                       <div className="hl-row">
                         <strong>{LEAVE_TYPE_LABELS[request.type] ?? request.type}</strong>
                         {isManager ? <span>{request.employeeName}</span> : null}
-                        <span className="hl-pill hl-pill-neutral">
+                        <span
+                          className={`hl-pill hl-pill-neutral${
+                            isManager ? " dep-status-pill hl-dep-leave-pill" : ""
+                          }`}
+                        >
                           {STATUS_LABELS[request.status] ?? request.status}
                         </span>
                       </div>

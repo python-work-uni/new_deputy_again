@@ -48,7 +48,7 @@ export function PayslipDetailView({
   );
   return (
     <section
-      className="hl-card hl-payslip"
+      className="hl-card hl-payslip hl-dep-payslip"
       data-testid="payslip-detail"
       data-payslip-id={payslip.id}
       aria-labelledby="payslip-detail-title"
@@ -88,14 +88,14 @@ export function PayslipDetailView({
 
       <div className="hl-payroll-hours">
         <span
-          className="hl-pill hl-pill-neutral"
+          className="hl-pill hl-pill-neutral dep-status-pill"
           data-testid="payslip-hours"
           data-hours-kind="ordinary"
         >
           Ordinary {formatHours(payslip.ordinaryMinutes)} h
         </span>
         <span
-          className="hl-pill hl-pill-neutral"
+          className="hl-pill hl-pill-neutral dep-status-pill"
           data-testid="payslip-hours"
           data-hours-kind="overtime"
         >

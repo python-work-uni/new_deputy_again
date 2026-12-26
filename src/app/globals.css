@@ -6128,3 +6128,346 @@ textarea {
     border: 0;
   }
 }
+
+/* ==========================================================================
+   Phase 10: remaining manager mobile admin routes (mobile only, manager-scoped).
+   Desktop manager and employee mobile/desktop styles remain unchanged.
+   ========================================================================== */
+
+@media (max-width: 767px) {
+  /* Manager mobile Staff directory cards and actions */
+  .hl-app--manager .hl-staff-mobile-actions {
+    display: flex;
+  }
+
+  .hl-app--manager .hl-staff-mobile-actions .hl-btn {
+    flex: 1 1 auto;
+    min-height: 48px;
+  }
+
+  .hl-app--manager [data-testid="deputy-staff"] .hl-table-wrap,
+  .hl-app--manager [data-testid="deputy-staff"] .hl-staff-table {
+    display: none !important;
+  }
+
+  .hl-app--manager [data-testid="deputy-staff"] .hl-staff-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    min-width: 0;
+  }
+
+  .hl-app--manager .hl-staff-card {
+    gap: 10px;
+    padding: 16px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-app--manager .hl-staff-card-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .hl-app--manager .hl-staff-card-copy {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  .hl-app--manager .hl-staff-card-copy strong {
+    font-size: 17px;
+    line-height: 23px;
+    font-weight: 700;
+  }
+
+  .hl-app--manager .hl-staff-card-copy span {
+    color: var(--dep-muted);
+    font-size: 13px;
+    line-height: 18px;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-app--manager .hl-staff-card-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    color: var(--dep-muted);
+    font-size: 14px;
+    line-height: 19px;
+    min-width: 0;
+  }
+
+  .hl-app--manager .hl-staff-card-meta strong {
+    color: var(--dep-ink);
+  }
+
+  .hl-app--manager .hl-staff-card-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .hl-app--manager .hl-staff-card-actions .hl-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+
+  /* Manager mobile Settings tabs and rows */
+  .hl-app--manager [data-testid="deputy-settings"] .hl-settings-tab[aria-selected="true"] {
+    border-color: var(--dep-accent);
+    background: var(--dep-accent-soft);
+    color: var(--dep-accent);
+  }
+
+  .hl-app--manager [data-testid="deputy-settings"] [data-location-row],
+  .hl-app--manager [data-testid="deputy-settings"] [data-area-row] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 14px;
+    background: var(--dep-card);
+    border: 1px solid var(--dep-line);
+    border-radius: 16px;
+    box-shadow: var(--dep-shadow);
+    color: var(--dep-ink);
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+
+  .hl-app--manager [data-testid="deputy-settings"] [data-location-row] > div,
+  .hl-app--manager [data-testid="deputy-settings"] [data-area-row] > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-app--manager [data-testid="deputy-settings"] [data-location-row] .hl-btn,
+  .hl-app--manager [data-testid="deputy-settings"] [data-area-row] .hl-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Manager mobile Leave review cards and decision controls */
+  .hl-app--manager [data-testid="deputy-leave-review"] .hl-leave-row {
+    gap: 10px;
+    padding: 16px;
+    background: var(--dep-card);
+    border: 1px solid var(--dep-line);
+    border-radius: 16px;
+    box-shadow: var(--dep-shadow);
+    color: var(--dep-ink);
+    min-width: 0;
+  }
+
+  .hl-app--manager [data-testid="deputy-leave-review"] .dep-status-pill {
+    border-color: transparent;
+    background: var(--dep-chip);
+    color: var(--dep-ink);
+  }
+
+  .hl-app--manager [data-testid="deputy-leave-review"] .hl-leave-actions {
+    width: 100%;
+    align-items: stretch;
+  }
+
+  .hl-app--manager [data-testid="deputy-leave-review"] .hl-leave-actions .hl-field {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .hl-app--manager [data-testid="deputy-leave-review"] .hl-leave-actions .hl-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+  }
+
+  /* Manager mobile own Availability */
+  .hl-app--manager [data-testid="deputy-manager-availability"] {
+    gap: 14px;
+  }
+
+  .hl-app--manager [data-testid="deputy-manager-availability"] .hl-avail-row {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
+    padding: 14px;
+    background: var(--dep-card);
+    border: 1px solid var(--dep-line);
+    border-radius: 16px;
+    box-shadow: var(--dep-shadow);
+    color: var(--dep-ink);
+    min-width: 0;
+  }
+
+  .hl-app--manager [data-testid="deputy-manager-availability"] .hl-avail-day {
+    grid-column: 1 / -1;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .hl-app--manager [data-testid="deputy-manager-availability"] .hl-avail-day strong {
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 700;
+  }
+
+  .hl-app--manager [data-testid="deputy-manager-availability"] .hl-checkbox-row {
+    min-height: 40px;
+  }
+
+  .hl-app--manager [data-testid="deputy-manager-availability"] .hl-avail-time {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .hl-app--manager [data-testid="deputy-manager-availability"] .hl-avail-time label {
+    min-width: 0;
+    color: var(--dep-muted);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 500;
+  }
+
+  .hl-app--manager [data-testid="deputy-manager-availability"] .hl-avail-time input {
+    width: 100%;
+    min-width: 0;
+    min-height: 44px;
+  }
+
+  .hl-app--manager [data-testid="deputy-manager-availability"] .hl-form-actions {
+    align-items: flex-end;
+  }
+
+  .hl-app--manager [data-testid="deputy-manager-availability"] .hl-form-actions .hl-field {
+    flex: 1 1 100%;
+  }
+
+  .hl-app--manager [data-testid="deputy-manager-availability"] .hl-date-block-row {
+    gap: 10px;
+    padding: 14px;
+    background: var(--dep-card);
+    border: 1px solid var(--dep-line);
+    border-radius: 16px;
+    box-shadow: var(--dep-shadow);
+    color: var(--dep-ink);
+    min-width: 0;
+  }
+
+  .hl-app--manager [data-testid="deputy-manager-availability"] .hl-date-block-row .hl-btn {
+    min-height: 44px;
+  }
+
+  /* Manager mobile Calendar shift cards */
+  .hl-app--manager [data-testid="deputy-calendar"] .hl-cal-card {
+    border-radius: 16px;
+    border-top-color: var(--dep-line);
+    background: var(--dep-card);
+    box-shadow: var(--dep-shadow);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Manager mobile Notifications cards */
+  .hl-app--manager [data-testid="deputy-notifications"] [data-testid="notification-item"] {
+    gap: 4px;
+    padding: 14px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* Manager mobile Payroll cards/pills/dialogs */
+  .hl-app--manager [data-testid="payroll-manager"] .hl-dep-payroll-row {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 12px 14px;
+    min-width: 0;
+  }
+
+  .hl-app--manager [data-testid="payroll-manager"] .hl-dep-payroll-row .hl-payroll-run-main {
+    flex: 1 1 100%;
+  }
+
+  .hl-app--manager [data-testid="payroll-manager"] .hl-dep-payroll-row .hl-payroll-run-actions,
+  .hl-app--manager [data-testid="payroll-manager"] .hl-dep-payroll-row .hl-payroll-holiday-actions {
+    width: 100%;
+  }
+
+  .hl-app--manager [data-testid="payroll-manager"] .hl-dep-payroll-employee {
+    gap: 12px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-app--manager [data-testid="payroll-manager"] .hl-dep-payroll-total {
+    gap: 2px;
+    padding: 10px 12px;
+    min-width: 0;
+  }
+
+  /* Manager mobile Upcoming and Available subpages */
+  .hl-app--manager [data-testid="deputy-upcoming"] .dep-shift-list-row {
+    min-height: 44px;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-app--manager [data-testid="deputy-available"] .dep-available-card,
+  .hl-app--manager [data-testid="deputy-available"] .dep-available-card-body {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+@media (max-width: 767px) {
+  /* Manager mobile payslip amounts and meta totals are Deputy cards */
+  .hl-app--manager .hl-dep-payslip {
+    gap: 14px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  .hl-app--manager .hl-dep-payslip .hl-payroll-total {
+    padding: 12px 14px;
+    background: var(--dep-card);
+    border: 1px solid var(--dep-line);
+    border-radius: 16px;
+    box-shadow: var(--dep-shadow);
+    color: var(--dep-ink);
+    min-width: 0;
+  }
+
+  .hl-app--manager .hl-dep-payslip .hl-payslip-amounts,
+  .hl-app--manager .hl-dep-payslip .hl-payslip-meta {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .hl-app--manager .hl-dep-payslip .hl-payroll-hours {
+    align-items: center;
+  }
+
+  .hl-app--manager .hl-dep-payslip .hl-payroll-lines {
+    gap: 8px;
+  }
+
+  .hl-app--manager .hl-dep-payslip .hl-payroll-line {
+    align-items: flex-start;
+    gap: 6px;
+    padding: 12px;
+    border: 1px solid var(--dep-line);
+    border-radius: 12px;
+    background: var(--dep-card);
+    color: var(--dep-ink);
+    overflow-wrap: anywhere;
+  }
+}

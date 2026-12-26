@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Modal } from "./Modal";
 import type {
   EmployeeAdjustmentPreview,
@@ -148,10 +148,12 @@ export function PayrollManagerClient({
   initialPayRuns,
 }: Props) {
   const initialWeek = duplicateLocalWeek(timezone);
+  const [isMobile, setIsMobile] = useState(false);
   const [settingsForm, setSettingsForm] = useState<SettingsFormState>(() =>
     settingsToForm(initialSettings),
   );
   const [settingsError, setSettingsError] = useState<string | null>(null);
+  const [settingsSaved, setSettingsSaved] = useState(false);
   const [settingsBusy, setSettingsBusy] = useState(false);
   const [taxRules] = useState<TaxRulesRecord>(initialTaxRules);
 
@@ -171,6 +173,16 @@ export function PayrollManagerClient({
   const [adjustmentDialog, setAdjustmentDialog] = useState<AdjustmentDialogState | null>(null);
   const [adjustmentDialogError, setAdjustmentDialogError] = useState<string | null>(null);
 
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    function update() {
+      setIsMobile(media.matches);
+    }
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+
   function updateSettingsField(field: keyof SettingsFormState, value: string) {
     setSettingsForm((current) => ({ ...current, [field]: value }));
   }
@@ -178,6 +190,7 @@ export function PayrollManagerClient({
   async function saveSettings(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSettingsError(null);
+    setSettingsSaved(false);
     const superRateBps = parseDecimalToScaled(settingsForm.superRate, 100);
     const overtimeThresholdMinutes = parseDecimalToScaled(settingsForm.overtimeThreshold, 60);
     const overtimeMultiplierBps = parseDecimalToScaled(settingsForm.overtimeMultiplier, 10000);
@@ -240,6 +253,7 @@ export function PayrollManagerClient({
         return;
       }
       setSettingsForm(settingsToForm(data.settings));
+      setSettingsSaved(true);
     } catch {
       setSettingsError("Network error: could not save payroll settings right now.");
     } finally {
@@ -557,7 +571,10 @@ export function PayrollManagerClient({
     adjustmentDialog?.mode === "edit" ? "Edit adjustment" : "Add adjustment";
 
   return (
-    <div className="hl-stack hl-payroll" data-testid="payroll-manager">
+    <div
+      className={`hl-stack hl-payroll${isMobile ? " hl-dep-payroll" : ""}`}
+      data-testid="payroll-manager"
+    >
       <section className="hl-card" data-testid="payroll-settings" aria-labelledby="payroll-settings-title">
         <h2 id="payroll-settings-title" className="hl-card-title">
           Payroll settings
@@ -667,6 +684,11 @@ export function PayrollManagerClient({
               {settingsError}
             </p>
           ) : null}
+          {settingsSaved ? (
+            <p className="hl-success" role="status">
+              Payroll settings saved.
+            </p>
+          ) : null}
           <div className="hl-form-actions">
             <button type="submit" className="hl-btn hl-btn-primary" disabled={settingsBusy}>
               Save payroll settings
@@ -739,7 +761,7 @@ export function PayrollManagerClient({
             {holidays.map((holiday) => (
               <li
                 key={holiday.id}
-                className="hl-payroll-holiday-row"
+                className="hl-payroll-holiday-row dep-card hl-dep-payroll-row"
                 data-testid="holiday-row"
                 data-holiday-id={holiday.id}
                 data-holiday-date={holiday.date}
@@ -843,7 +865,7 @@ export function PayrollManagerClient({
               {payRuns.map((run) => (
                 <li
                   key={run.id}
-                  className="hl-payroll-run-row"
+                  className="hl-payroll-run-row dep-card hl-dep-payroll-row"
                   data-testid="pay-run-row"
                   data-pay-run-id={run.id}
                   data-status={run.status}
@@ -861,6 +883,16 @@ export function PayrollManagerClient({
                       {formatMoney(run.totals.netCents)}
                     </span>
                   </div>
+                  {isMobile ? (
+                    <span
+                      data-testid="pay-run-status-pill"
+                      className={`dep-status-pill ${
+                        run.status === "finalised" ? "dep-status-approved" : "dep-status-requested"
+                      }`}
+                    >
+                      {run.status === "finalised" ? "Finalised" : "Draft"}
+                    </span>
+                  ) : null}
                   <div className="hl-payroll-run-actions">
                     <button
                       type="button"
@@ -905,6 +937,16 @@ export function PayrollManagerClient({
               </p>
             </div>
             <div className="hl-row">
+              {isMobile ? (
+                <span
+                  data-testid="pay-run-status-pill"
+                  className={`dep-status-pill ${
+                    isFinalisedDetail ? "dep-status-approved" : "dep-status-requested"
+                  }`}
+                >
+                  {isFinalisedDetail ? "Finalised" : "Draft"}
+                </span>
+              ) : null}
               {isFinalisedDetail && detail.runNumber !== null ? (
                 <span className="hl-pill hl-pill-approved" data-testid="pay-run-run-number">
                   Run #{detail.runNumber}
@@ -953,7 +995,7 @@ export function PayrollManagerClient({
               {detail.employees.map((employee) => (
                 <article
                   key={employee.employeeId}
-                  className="hl-payroll-employee"
+                  className="hl-payroll-employee dep-card hl-dep-payroll-employee"
                   data-testid="pay-run-employee"
                   data-employee-id={employee.employeeId}
                 >
@@ -1013,7 +1055,7 @@ export function PayrollManagerClient({
                       {employee.adjustments.map((adjustment) => (
                         <li
                           key={adjustment.id}
-                          className="hl-payroll-line hl-payroll-adjustment"
+                          className="hl-payroll-line hl-payroll-adjustment dep-card hl-dep-payroll-row"
                           data-testid="adjustment-row"
                           data-adjustment-id={adjustment.id}
                           data-type={adjustment.type}
@@ -1052,7 +1094,7 @@ export function PayrollManagerClient({
                       return (
                         <div
                           key={field.key}
-                          className="hl-payroll-total"
+                          className="hl-payroll-total dep-card hl-dep-payroll-total"
                           data-testid="employee-total"
                           data-total={field.key}
                           data-cents={String(cents)}

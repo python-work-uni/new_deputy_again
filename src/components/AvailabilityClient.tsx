@@ -28,7 +28,18 @@ export function AvailabilityClient({
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const unavailableDateRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    function update() {
+      setIsMobile(media.matches);
+    }
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
 
   useEffect(() => {
     function focusUnavailableDate() {
@@ -147,13 +158,20 @@ export function AvailabilityClient({
   );
 
   return (
-    <div className="hl-stack">
+    <div
+      className="hl-stack"
+      data-testid={role === "manager" ? "deputy-manager-availability" : undefined}
+    >
       {error ? (
         <div className="hl-alert" role="alert">
           {error}
         </div>
       ) : null}
-      {message ? <div className="hl-success">{message}</div> : null}
+      {message ? (
+        <div className="hl-success" role="status">
+          {message}
+        </div>
+      ) : null}
 
       <section className="hl-card" aria-labelledby="weekly-availability-title">
         <h2 id="weekly-availability-title" className="hl-card-title">
@@ -168,7 +186,12 @@ export function AvailabilityClient({
           {ordered.map((entry) => {
             const label = weekdayLabel(entry.weekday);
             return (
-              <div key={entry.weekday} className="hl-avail-row">
+              <div
+                key={entry.weekday}
+                className="hl-avail-row"
+                data-testid="availability-day-row"
+                data-weekday={entry.weekday}
+              >
                 <div className="hl-avail-day">
                   <strong>{label}</strong>
                   <label className="hl-checkbox-row" htmlFor={`available-${entry.weekday}`}>
@@ -269,6 +292,11 @@ export function AvailabilityClient({
                 data-date={block.date}
               >
                 <strong>{block.date}</strong>
+                {role === "manager" && isMobile ? (
+                  <span className="dep-status-pill dep-status-unavailable">
+                    Unavailable
+                  </span>
+                ) : null}
                 <button
                   type="button"
                   className="hl-btn hl-btn-danger hl-btn-small"

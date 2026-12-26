@@ -357,6 +357,7 @@ export function AppShell({
   } else if (pathname.startsWith("/payroll/payslips/")) {
     mobileTitle = "Payslip";
     mobileBack = true;
+    mobileBackHref = "/payroll";
   } else if (pathname.startsWith("/shifts/")) {
     mobileTitle = "Shift details";
     mobileBack = true;

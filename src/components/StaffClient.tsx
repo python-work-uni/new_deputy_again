@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import type { AreaRecord, LocationRecord, StaffRecord } from "@/lib/store";
 
 interface StaffFormState {
@@ -76,7 +76,19 @@ export function StaffClient({
   const [editing, setEditing] = useState<EditingState>(null);
   const [form, setForm] = useState<StaffFormState>(() => blankForm(initialLocations, initialAreas));
   const [error, setError] = useState<string | null>(null);
+  const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    function update() {
+      setIsMobile(media.matches);
+    }
+    update();
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
 
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
@@ -95,12 +107,14 @@ export function StaffClient({
 
   function openNew() {
     setError(null);
+    setStatusMessage(null);
     setForm(blankForm(locations, areas));
     setEditing({ mode: "new" });
   }
 
   function openEdit(person: StaffRecord) {
     setError(null);
+    setStatusMessage(null);
     setForm(formFromStaff(person));
     setEditing({ mode: "edit", id: person.id });
   }
@@ -113,6 +127,7 @@ export function StaffClient({
     event.preventDefault();
     if (!editing) return;
     setError(null);
+    setStatusMessage(null);
 
     const rate = Number(form.hourlyRate);
     const annualLeaveDays = Number(form.annualLeaveDays);
@@ -164,6 +179,7 @@ export function StaffClient({
           : current.map((item) => (item.id === saved.id ? saved : item)),
       );
       setEditing(null);
+      setStatusMessage("Staff member saved.");
     } catch {
       setError("Network error: could not save staff member right now. Check your connection.");
     } finally {
@@ -173,6 +189,7 @@ export function StaffClient({
 
   async function toggleActive(person: StaffRecord) {
     setError(null);
+    setStatusMessage(null);
     if (person.active) {
       const confirmed = window.confirm(
         `Deactivate ${person.firstName} ${person.lastName}? They will no longer be able to sign in.`,
@@ -193,6 +210,9 @@ export function StaffClient({
       }
       const saved = data.staff;
       setStaff((current) => current.map((item) => (item.id === saved.id ? saved : item)));
+      setStatusMessage(
+        saved.active ? "Staff member reactivated." : "Staff member deactivated.",
+      );
     } catch {
       setError("Network error: could not update staff status right now. Check your connection.");
     } finally {
@@ -201,7 +221,7 @@ export function StaffClient({
   }
 
   return (
-    <div className="hl-page">
+    <div className="hl-page" data-testid="deputy-staff">
       <div className="hl-page-head">
         <div className="hl-page-head-copy">
           <span className="hl-page-kicker">People</span>
@@ -217,6 +237,19 @@ export function StaffClient({
         <p className="hl-alert" role="alert">
           {error}
         </p>
+      ) : null}
+      {statusMessage ? (
+        <p className="hl-success" role="status">
+          {statusMessage}
+        </p>
+      ) : null}
+
+      {isMobile ? (
+        <div className="hl-staff-mobile-actions">
+          <button type="button" className="hl-btn hl-btn-primary" onClick={openNew}>
+            Add staff
+          </button>
+        </div>
       ) : null}
 
       {editing ? (
@@ -486,7 +519,7 @@ export function StaffClient({
           </div>
         </div>
 
-        <div className="hl-table-wrap">
+        <div className="hl-table-wrap hl-staff-table">
           <table className="hl-table">
             <thead>
               <tr>
@@ -553,6 +586,67 @@ export function StaffClient({
             </tbody>
           </table>
         </div>
+
+        {isMobile ? (
+        <div className="hl-staff-cards">
+          {filtered.map((person) => {
+            const area = areas.find((item) => item.id === person.areaId);
+            const location = locations.find((item) => item.id === person.primaryLocationId);
+            return (
+              <article
+                key={person.id}
+                className="dep-card hl-staff-card"
+                data-testid="staff-card"
+                data-staff-id={person.id}
+                data-active={person.active ? "true" : "false"}
+              >
+                <div className="hl-staff-card-head">
+                  <div className="hl-staff-card-copy">
+                    <strong>
+                      {person.firstName} {person.lastName}
+                    </strong>
+                    <span>{person.email}</span>
+                  </div>
+                  <span
+                    className={`dep-status-pill ${
+                      person.active ? "dep-status-approved" : "dep-status-unavailable"
+                    }`}
+                  >
+                    {person.active ? "Active" : "Inactive"}
+                  </span>
+                </div>
+                <div className="hl-staff-card-meta">
+                  <span>{person.role === "manager" ? "Manager" : "Employee"}</span>
+                  <span>
+                    {area?.name ?? "—"} · {location?.name ?? "—"}
+                  </span>
+                  <strong>A${(person.hourlyRateCents / 100).toFixed(2)}</strong>
+                </div>
+                <div className="hl-staff-card-actions">
+                  <button
+                    type="button"
+                    className="hl-btn hl-btn-secondary hl-btn-small"
+                    onClick={() => openEdit(person)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className={`hl-btn hl-btn-small ${person.active ? "hl-btn-danger" : "hl-btn-mint"}`}
+                    onClick={() => void toggleActive(person)}
+                    disabled={busy}
+                  >
+                    {person.active ? "Deactivate" : "Reactivate"}
+                  </button>
+                </div>
+              </article>
+            );
+          })}
+          {filtered.length === 0 ? (
+            <p className="hl-empty-note">No staff match these filters.</p>
+          ) : null}
+        </div>
+        ) : null}
       </section>
     </div>
   );

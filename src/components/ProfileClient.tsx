@@ -97,7 +97,7 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
   }
 
   return (
-    <div className="hl-stack">
+    <div className="hl-stack" data-testid="deputy-profile">
       <section className="hl-card" aria-labelledby="profile-details-title">
         <h2 id="profile-details-title" className="hl-card-title">
           Your details
