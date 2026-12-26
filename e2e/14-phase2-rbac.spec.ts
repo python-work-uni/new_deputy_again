@@ -100,6 +100,15 @@ test("AC-3 / AC-35: Account menu exposes Leave and Availability for both roles; 
       await expect(page.locator("h1").first(), `${route} heading for ${email}`).toContainText(
         heading,
       );
+      if (email === "maya@kestrel.test") {
+        if (route === "/leave") {
+          await expect(page.locator('[data-testid="deputy-leave-review"]')).toBeVisible();
+        } else if (route === "/availability") {
+          await expect(page.locator('[data-testid="deputy-manager-availability"]')).toBeVisible();
+        } else {
+          await expect(page.locator('[data-testid="deputy-notifications"]')).toBeVisible();
+        }
+      }
       await expectNoHorizontalOverflow(page, `mobile ${route} (${email})`);
     }
   }

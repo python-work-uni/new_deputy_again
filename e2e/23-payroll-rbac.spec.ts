@@ -242,6 +242,9 @@ test("AC-24..AC-28 / AC-35: /payroll page loads for manager and employee at 1280
         page.locator(`[data-testid="${containerId}"]`),
         `${role} /payroll must render [data-testid="${containerId}"] at ${viewport.width}px`,
       ).toBeVisible();
+      if (role === "manager" && viewport.width < 768) {
+        await expect(page.locator('[data-testid="payroll-manager"]')).toHaveClass(/\bhl-dep-payroll\b/);
+      }
       await expectNoHorizontalOverflow(page, `${role} payroll at ${viewport.width}px`);
       // The employee never sees manager controls.
       if (role === "employee") {

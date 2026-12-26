@@ -274,10 +274,23 @@ test("AC-42: mobile Account menu exposes role-allowed tasks (manager Preferences
   ).toHaveCount(0);
 });
 
-test("AC-7: every manager and employee route loads at 390px without horizontal overflow or dead ends", async ({ page }) => {
+test("AC-7 / AC-45: every manager and employee route loads at 390px without horizontal overflow or dead ends", async ({ page }) => {
   await signIn(page, SEED_MANAGER_EMAIL, SEED_PASSWORD);
+  const managerDeputyRoots: Record<string, string> = {
+    "/calendar": '[data-testid="deputy-calendar"]',
+    "/payroll": '[data-testid="payroll-manager"].hl-dep-payroll',
+    "/profile": '[data-testid="deputy-profile"]',
+    "/staff": '[data-testid="deputy-staff"]',
+    "/settings": '[data-testid="deputy-settings"]',
+  };
   for (const route of ["/home", "/schedule", "/calendar", "/timesheets", "/team", "/payroll", "/profile", "/staff", "/settings"]) {
     await expectRouteLoads(page, route);
+    if (managerDeputyRoots[route]) {
+      await expect(
+        page.locator(managerDeputyRoots[route]),
+        `manager mobile ${route} must render its AC-45 Deputy screen root`,
+      ).toBeVisible();
+    }
     await expectNoHorizontalOverflow(page, `mobile manager ${route}`);
   }
   const nav = mobileNav(page);

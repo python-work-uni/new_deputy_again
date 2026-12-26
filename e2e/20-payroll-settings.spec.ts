@@ -433,8 +433,9 @@ test("AC-24 / AC-35 UI mobile 390px: manager payroll settings/holidays fit witho
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, "maya@kestrel.test", SEED_PASSWORD);
     await page.goto("/payroll");
-    await expect(page.locator("h1").first()).toContainText(/payroll/i);
+    await expect(page.locator('[data-testid="deputy-topbar"] h1')).toContainText(/^payroll$/i);
     await expect(page.locator('[data-testid="payroll-manager"]')).toBeVisible();
+    await expect(page.locator('[data-testid="payroll-manager"]')).toHaveClass(/\bhl-dep-payroll\b/);
     await expectNoHorizontalOverflow(page, "mobile manager payroll");
 
     const settings = page.locator('[data-testid="payroll-settings"]');

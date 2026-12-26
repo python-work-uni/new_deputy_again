@@ -663,9 +663,11 @@ test("AC-15 UI: employee requests/cancels leave, manager approves with note, bal
     ).toBeVisible();
     await expect(page.locator('[data-testid="leave-request"]').filter({ hasText: "AC15 UI decline" })).toContainText(/Too busy/i);
 
-    // Mobile layout has no horizontal overflow.
+    // Manager mobile leave review uses the AC-45 Deputy review view.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto("/leave");
+    await expect(page.locator('[data-testid="deputy-leave-review"]')).toBeVisible();
+    await expect(page.locator('[data-testid="deputy-leave"]')).toHaveCount(0);
     await expectNoHorizontalOverflow(page, "mobile leave page");
   } finally {
     if (approvedLeaveId !== null) {

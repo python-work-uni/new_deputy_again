@@ -485,8 +485,9 @@ test("AC-25..AC-28 / AC-35 UI mobile 390px: manager drafts, adjusts, finalises, 
     await page.setViewportSize({ width: 390, height: 844 });
     await signIn(page, "maya@kestrel.test", SEED_PASSWORD);
     await page.goto("/payroll");
-    await expect(page.locator("h1").first()).toContainText(/payroll/i);
+    await expect(page.locator('[data-testid="deputy-topbar"] h1')).toContainText(/^payroll$/i);
     await expect(page.locator('[data-testid="payroll-manager"]')).toBeVisible();
+    await expect(page.locator('[data-testid="payroll-manager"]')).toHaveClass(/\bhl-dep-payroll\b/);
     await expectNoHorizontalOverflow(page, "mobile manager payroll");
 
     const builder = page.locator('[data-testid="pay-run-builder"]');
@@ -572,6 +573,7 @@ test("AC-25..AC-28 / AC-35 UI mobile 390px: manager drafts, adjusts, finalises, 
     await expect(page).toHaveURL(/\/payroll\/payslips\/\d+$/);
     const payslipDetail = page.locator('[data-testid="payslip-detail"]');
     await expect(payslipDetail).toBeVisible();
+    await expect(payslipDetail).toHaveClass(/\bhl-dep-payslip\b/);
     await expect(payslipDetail.locator('[data-testid="payslip-amount"][data-field="gross"]')).toHaveAttribute(
       "data-cents",
       "26500",

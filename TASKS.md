@@ -597,6 +597,401 @@ Factory Lead and are not encoded as brittle visual assertions:
    at 390px traversing Home, Schedule, Timesheets, Team and shift details, then
    desktop smoke, on the deployed URL.
 
+## Phase 10 acceptance contract (adopted at /acceptance, 2026-12-27)
+
+Phase 10 (RYA-74 -> RYA-75 -> RYA-76; parent RYA-66) encodes AC-45 and
+cumulative AC-46 on phase branch `factory/phase-10-manager-mobile-admin` from
+Phase 9 verified/released HEAD `ae274d5`. `src/**` remains at `ae274d5` in the
+acceptance commit; no production feature code is implemented by acceptance.
+All Phase 1–9 schema, seed, APIs, backend behaviour, tests and E2E coverage
+remain unchanged unless explicitly superseded below for **manager mobile
+routes in AC-45**. Employee mobile/desktop and desktop manager (>=768px;
+tested at 1280x800) behavior is unchanged. No internal component/prop API is
+prescribed; behavior, accessible roles/names/labels, stable hooks and the
+manager-mobile scope are pinned.
+
+### Shared manager-mobile contract (AC-45 / AC-46)
+
+**Shell and topbar at 390x844 (Phase 9 contract preserved on every AC-45
+route).**
+
+- Manager mobile keeps `.hl-app--manager`, `data-dep-theme`, the Deputy topbar
+  `[data-testid="deputy-topbar"]` with `h1` route title, `Notifications` link
+  (`aria-label="Notifications"`), `Account menu` avatar button and the floating
+  `Mobile navigation` (Home/Team/Schedule/Timesheets). Legacy
+  `.hl-app-header` and `.hl-desktop-nav` remain absent on manager mobile.
+- Topbar titles: `/payroll` -> `Payroll`; `/payroll/payslips/[id]` ->
+  `Payslip`; `/staff` -> `Staff`; `/settings` -> `Settings`; `/leave` ->
+  `Leave`; `/availability` -> `Availability`; `/calendar` -> `Calendar`;
+  `/notifications` -> `Notifications`; `/profile` -> `Edit Profile`;
+  `/upcoming` -> `Upcoming shifts`; `/available` -> `Available shifts`.
+- Every stacked AC-45 route exposes a `Back` link >=40x40px. On
+  `/payroll/payslips/[id]` the topbar `Back` link href is `/payroll`; the
+  payslip view also exposes `Back to payroll` with href `/payroll`.
+- `Account menu` avatar button is >=40x40px. Manager topbar `Add availability`
+  on `/availability` is >=40x40px and must not be inert (see Availability).
+
+**Deputy mobile styling and accessibility (pinned).**
+
+- Deputy card surface pinned by tests: computed `background-color`
+  `rgb(255, 255, 255)` (`var(--dep-card)`), top border colour
+  `rgb(237, 237, 237)` (`1px solid var(--dep-line)`), border radius >=16px.
+  This applies to the pinned card elements listed per route below.
+- Deputy status pill pinned by tests: element carries `.dep-status-pill` and is
+  the only `.dep-status-pill` in its pinned row/card. Payroll/staff/leave status
+  pills must expose status text equal to the status label case-insensitively
+  (`Draft`, `Finalised`, `Active`, `Inactive`, `Pending`, `Approved`,
+  `Declined`) with no extra glyph/suffix in the text content (CSS
+  backgrounds/borders/`::before` decoration are allowed); `/availability`
+  date row pill text contains `Unavailable`; `/available` shift pill contains
+  `Available`.
+- Primary/used controls exercised by tests are >=40x40px (buttons, links used
+  as actions/rows, form inputs/selects, tabs, day chips, topbar Back/actions,
+  dialog buttons). Cards, forms, dialogs and route content fit 390px with no
+  horizontal overflow (`documentElement` and `body` `scrollWidth <=
+  innerWidth + 1`). Dialog `role="dialog"` elements fit within the 390px
+  viewport (`x >= -1`, `x + width <= 391`, `y >= -1`) and hidden after
+  save/cancel/Escape where tested.
+- Successful saves surface a visible `role="status"` message matching the
+  pinned text patterns (`payroll settings saved`, `business settings saved`,
+  `location saved`, `area saved`, `saved|added|created` for staff create,
+  `saved|updated|created` for staff edit, `deactivat|updated|saved` for staff
+  deactivate, `reactivat|updated|saved` for staff reactivate,
+  `availability saved`, `profile saved`, `password changed`). Validation/API
+  errors surface visible `role="alert"` messages with existing error copy
+  (`payroll-settings-error`, notifications load error `Could not load
+  notifications.`, business settings validation error, incorrect current
+  password). Existing labelled controls and keyboard-accessible dialogs are
+  preserved; no legacy `.hl-app-header` on mobile.
+
+### Route contracts (AC-45)
+
+#### `/payroll` — manager payroll workspace
+
+- Root `[data-testid="payroll-manager"]` carries class `hl-dep-payroll`
+  (mobile only; desktop root stays legacy). Topbar title `Payroll`, Back link
+  visible, no overflow.
+- Deputy cards: `payroll-settings`, `payg-rules`, `public-holidays`,
+  `pay-run-builder`; holiday rows `holiday-row[data-holiday-id][data-holiday-
+  date]`; pay-run rows `pay-run-row[data-pay-run-id][data-status]`; detail
+  `pay-run-detail[data-pay-run-id][data-status]`; employee card
+  `pay-run-employee[data-employee-id]`; adjustment rows `adjustment-row`;
+  employee totals `employee-total[data-total="gross"|"super"][data-cents]`.
+  Each row/card/total listed is a pinned Deputy card.
+- Status pills `data-testid="pay-run-status-pill"` with `.dep-status-pill` on
+  the run row and on the detail header (detail locator uses `.first()`);
+  visible text `Draft`/`Finalised`.
+- Existing controls/labels preserved and wired at 390px: settings inputs
+  `Superannuation rate (%)` etc, button `Save payroll settings` (>=40px),
+  invalid value (150%) shows `payroll-settings-error` role=alert without API
+  mutation, valid save PATCH `/api/payroll/settings` 200, status
+  `Payroll settings saved.`, API persisted (super 11.5% -> 1150 bps).
+- Public holidays: `Add public holiday` (>=40px) opens dialog `Add public
+  holiday` (fits), fields `Date`/`Name`, `Save holiday` POST
+  `/api/payroll/holidays` 201, dialog hidden, new row visible/Deputy card with
+  `Edit` and `Remove` (>=40px); `Edit` opens dialog `Edit public holiday`
+  (fits), `Save holiday` PATCH 200, row text updates; `Remove` DELETE 200 and
+  row removed.
+- Pay-run builder: `Period start`/`Period end`, `Create draft` (>=40px) POST
+  `/api/payroll/pay-runs` 201; detail visible with `data-status="draft"` and
+  draft pill; run row visible/card/draft pill.
+- Draft detail: `Add adjustment` (>=40px) opens dialog `Add adjustment`
+  (fits), fields `Employee`/`Type`/`Label`/`Amount (AUD)`, `Save adjustment`
+  POST `/api/payroll/pay-runs/{id}/adjustments` 201, dialog hidden, adjustment
+  row visible/card, employee card/total cards present; `Recalculate` (>=40px)
+  POST `/api/payroll/pay-runs/{id}/recalculate` 200 updates gross
+  `26500`/super `2880`; `Finalise pay run` (>=40px) POST
+  `/api/payroll/pay-runs/{id}/finalise` 200 updates detail/row
+  `data-status="finalised"` + `Finalised` pills and `pay-run-run-number`
+  `Run #n`; `export-csv` link visible/>=40px with href
+  `/api/payroll/pay-runs/{id}/export.csv` downloads
+  `pay-run-<id>.csv`; `view-payslip-link` >=40px navigates to
+  `/payroll/payslips/<id>`.
+- Existing payroll API/data/RBAC behavior (draft/finalise balances, CSV
+  fields, gross/super/PAYG/net values, employee no manager controls) remains
+  covered by `20`–`23` and API suites; mobile must not regress them.
+
+#### `/payroll/payslips/[id]` — manager payslip detail
+
+- Topbar title `Payslip`, Back href `/payroll` (and internal `Back to payroll`
+  link href `/payroll` >=40px). Root
+  `[data-testid="payslip-detail"][data-payslip-id]` carries class
+  `hl-dep-payslip` and is a Deputy card; each `payslip-amount[data-field]`
+  (`ordinaryPay`, `overtimePay`, `allowances`, `deductions`, `gross`, `super`,
+  `payg`, `net`) is a Deputy card and keeps its exact displayed/documented
+  cents and money text; each `payslip-hours[data-hours-kind]` is a
+  `.dep-status-pill`; `.hl-payslip-meta .hl-payroll-total` is a Deputy card.
+- Preserved hooks/text: `payslip-period`, `payslip-run-number` `Run #n`,
+  `payslip-employee`, `payslip-rate` `$30.00/hour`, headings/regions `Pay
+  lines`, `Allowances and deductions`, `Daily breakdown`,
+  `payslip-line[data-line-type]`, `payslip-adjustment[data-type]`,
+  `payslip-payg-disclaimer` with `estimate only`/`not ATO`.
+- Print layout unchanged: at desktop 1280x800 legacy `.hl-app-header`,
+  `.hl-page-head h1` Payslip, no Deputy topbar; under `print` media
+  `.hl-app-header`, `.hl-page-head`, `.hl-no-print` are hidden while
+  `payslip-detail` and net `$284.20` remain visible.
+
+#### `/staff` — manager staff directory
+
+- Root `[data-testid="deputy-staff"]` visible; no visible legacy `<table>` at
+  390px (`table` elements hidden/not rendered). Cards
+  `staff-card[data-staff-id][data-active]` are Deputy cards showing name,
+  email, role (`Employee`/`Manager`), area/location, rate `A$32.50` etc and one
+  `.dep-status-pill` (`Active`/`Inactive` exact). Card controls `Edit`,
+  `Deactivate`/`Reactivate` >=40px.
+- Existing filters/labels use their accessible names: `Search staff` (>=40px),
+  `Filter by location`, `Filter by area`, `Filter by status`; search `Owen`
+  hides Tessa, location `North Quay` shows Sora/hides Owen, area `Kitchen`
+  shows Vincent, `inactive` status filter shows only inactive cards.
+- Add staff: `Add staff` button >=40px opens the existing form (heading or
+  `role="dialog"` named `Add staff`; dialog must fit 390px). Preserved labelled
+  fields: `First name`, `Last name`, `Preferred name`, `Email`, `Phone`,
+  `Employment type` (`part-time`), `Start date`, `Primary location`
+  (`North Quay`), `Area` (`Guest Desk`), `Hourly rate (AUD)` (`31.25` ->
+  API `hourlyRateCents=3125`), `Annual leave balance (days)`,
+  `Sick leave balance (days)`, `Role` (`employee`), `Save` >=40px; success
+  status; card `data-active="true"` shows `A$31.25`, `North Quay`,
+  `Guest Desk`.
+- Edit staff: card `Edit` opens heading/dialog `Edit staff` (dialog fits);
+  edit preferred name/phone/hourly rate (`33.50` -> API 3350), `Save` status,
+  card shows `A$33.50`; API persists preferredName/phone.
+- Deactivate: card `Deactivate` opens native confirm or styled `role="dialog"`
+  confirm; card becomes `data-active="false"`, pill `Inactive`, status visible,
+  API `active=false`, `Reactivate` shown; inactive filter works; `Reactivate`
+  status visible, card `data-active="true"`, pill `Active`, API `active=true`.
+- Existing staff API validation/rate conversion/AUD and directory data stay
+  covered by `03-staff` API tests; leaf UX may render card list instead of
+  desktop table.
+
+#### `/settings` — manager business settings, locations and areas
+
+- Root `[data-testid="deputy-settings"]` visible; tablist role with name
+  `Settings sections`; tabs `Profile`, `Business`, `Locations`, `Areas` each
+  `role="tab"` >=40x40px, exactly one `aria-selected="true"`, selected tab text
+  colour in Deputy accents `rgb(56, 28, 176)`/`rgb(96, 72, 192)` and background
+  in soft accents `rgb(236, 228, 255)`/`rgb(236, 232, 248)`.
+- Business tab: labelled fields `Business name` (initial `Kestrel Pavilion`),
+  `Timezone`, `Currency`, `Week start`; empty/validation failure surfaces
+  role=alert matching `business|required|empty|invalid` without losing data;
+  valid `Save business settings` PATCH `/api/settings` 200, status
+  `Business settings saved.`, API persisted, reload + tab selection shows
+  saved `Business name`.
+- Locations tab: `Add location` >=40px; `role="form"` name `Location form`
+  with labels `Name`, `Address`, `State`, `Save location`; save POST
+  `/api/locations` 201, form closes, status `Location saved.`, row
+  `[data-location-row]` is a Deputy card with `Edit`/`Delete` >=40px; edit
+  prefills and saves PATCH 200 updating address/status; delete accepts native
+  or custom confirm, DELETE 200, row gone.
+- Areas tab: rows `[data-area-row]` Deputy cards with `Edit`/`Delete` >=40px;
+  edit opens `role="form"` `Area form` with label `Colour` (`#1f77bd`), save
+  PATCH `/api/areas/{id}` 200, status `Area saved.`, row shows `#1f77bd`,
+  reload + Areas tab persists.
+- Desktop `/settings` keeps vertical legacy tablist `aria-orientation="vertical"`
+  and `.hl-settings-layout` (AC-46 regression).
+
+#### `/leave` — manager leave review; employee self-service unchanged
+
+- Manager mobile renders `[data-testid="deputy-leave-review"]`; employee
+  `[data-testid="deputy-leave"]` must be absent, and no `New leave request`
+  button. `leave-history` remains visible with `leave-request[data-leave-id]`
+  rows carrying `data-status`; each row is a Deputy card showing employee
+  name, leave type (`Annual`/etc), dates, reason, exactly one
+  `.dep-status-pill` whose text equals `Pending`/`Approved`/`Declined`, and
+  for pending requests a labelled `Manager note` input plus `Approve` and
+  `Decline` buttons >=40px.
+- Approve pending: POST `/api/leave/{id}/approve` 200, row becomes
+  `data-status="approved"`, pill `Approved`, manager note visible, `Approve`
+  control removed. Decline pending: enter note, POST `/api/leave/{id}/decline`
+  200, row becomes `data-status="declined"`, pill `Declined`, note visible. API
+  `GET /api/leave` reflects statuses/notes; reload persists notes.
+- Employee mobile self-service remains `DeputyLeave` (`deputy-leave`, no
+  review root, `New leave request` opens the `Leave request` dialog with `Leave
+  type`, `Start date`, `End date`, `Reason`) with no overflow. Desktop manager
+  and employee leave layouts/data/tests unchanged.
+
+#### `/availability` — manager own availability; employee DeputyAvailability unchanged
+
+- Manager mobile renders `[data-testid="deputy-manager-availability"]`;
+  `[data-testid="deputy-availability"]` absent. Headings `Weekly availability`
+  and `Unavailable dates`; `weekly-availability` contains seven
+  `availability-day-row[data-weekday="monday"..."sunday"]` Deputy cards; each
+  row has a labelled `Available on <Weekday>` checkbox and `<Weekday> start`/
+  `<Weekday> end` time inputs >=40x40px.
+- Topbar `Add availability` (>=40px) focuses the labelled `Unavailable date`
+  control `#unavailable-date` inside `Unavailable dates`, in viewport
+  (`document.activeElement === control`, rect inside viewport), or opens a
+  visible dialog `/^(add|new) availability$/i` (fits 390px); dialog closes with
+  Escape. `Save availability` >=40px PUT `/api/availability/weekly` 200,
+  status `Availability saved.`, API weekly persisted (Tuesday unavailable,
+  Wednesday 10:00-14:00), reload shows persisted values.
+- Date blocks: `Unavailable date` input and `Add unavailable date` button
+  >=40px; POST `/api/availability/date-blocks` 201; row
+  `[data-testid="unavailable-date"][data-date="2029-01-15"]` is a Deputy card
+  with `.dep-status-pill` containing `Unavailable` and a `Remove` button
+  >=40px; DELETE `/api/availability/date-blocks/{id}` 200 removes row.
+- Employee mobile `/availability` remains `DeputyAvailability`
+  (`deputy-availability`, headings `One off`/`Recurring`, no manager root);
+  topbar `Add availability` opens its existing `Add availability` dialog.
+  Desktop manager/employee `AvailabilityClient` remains unchanged (`10`/`14`/
+  API suites cover it).
+
+#### `/calendar` — manager personal week calendar
+
+- Root `[data-testid="deputy-calendar"]` visible; `calendar-mobile` renders
+  `calendar-week-strip` with seven `calendar-day-chip[data-date]` buttons
+  >=40x40px, selected chip `aria-pressed="true"`, text colour in Deputy
+  accents and background in soft accents; `calendar-day-list` renders
+  `calendar-shift[data-shift-id]` Deputy cards containing time range
+  (`9:00 am – 5:00 pm`), area and location; selecting another day chip updates
+  list.
+- Header controls `Previous week`, `Next week`, `Today` >=40x40px; `calendar-
+  totals` visible; week navigation updates URL `weekStart=` and reloads
+  shifts accordingly; no overflow. Desktop `/calendar` keeps `calendar-week`,
+  seven `calendar-day` cells, no `calendar-mobile`, unchanged (`10`/33 desktop
+  test).
+
+#### `/notifications` — manager notifications list
+
+- Topbar has `Notifications` link and numeric unread badge
+  `[data-testid="notification-badge"]` when unread exists. Opening
+  `/notifications` renders `[data-testid="deputy-notifications"]` root;
+  `notifications-list` items `notification-item[data-notification-id]` are
+  Deputy cards in API newest-first order with title/body and `<time
+  datetime>`. Loading marks all read via existing `/api/notifications/read-
+  all`, clears the topbar badge, API unread-count becomes 0 and stays cleared
+  across reload. A failed notifications GET surfaces visible role=alert
+  containing `Could not load notifications.` with no overflow.
+- Employee mobile notifications (`13-notifications.spec.ts`) remain unchanged
+  and keep `notifications-list`/`notification-item` hooks and read semantics.
+
+#### `/profile` — manager edit profile
+
+- Root `[data-testid="deputy-profile"]` visible with headings `Your details`,
+  `Edit profile`, `Change password`; edit section is a Deputy card. Labelled
+  `Preferred name` and `Phone` inputs >=40x40px prefilled with current profile.
+- Topbar `Save profile` >=40px opens the styled `Edit Profile` confirmation
+  `role="dialog"` (fits 390px, contains `your changes will apply to all
+  businesses`, buttons `CANCEL`/`SAVE CHANGES` >=40px). `CANCEL` closes without
+  API mutation; `SAVE CHANGES` PATCH `/api/profile` 200, closes, shows status
+  `Profile saved.`, persists preferred name/phone across reload.
+- Password: `Current password`/`New password` + `Change password`; wrong
+  current password shows role=alert matching `incorrect` and does not change
+  password (new password login 401); valid POST `/api/profile/password` 200
+  shows status containing `Password changed`, new password logs in. (Tests
+  restore password/profile in `finally`.)
+- Desktop `/profile` unchanged (existing fields/Save profile/legacy header).
+
+#### `/upcoming` and `/available` — manager subpages
+
+- `/upcoming`: topbar title `Upcoming shifts`, Back visible, root
+  `[data-testid="deputy-upcoming"]`; `.dep-week-card` visible; own upcoming
+  shift rendered as `a[data-testid="upcoming-shift-row"][data-shift-id]` with
+  href `/shifts/{id}`, >=40x40px, containing `9:00 am – 5:00 pm`, area and
+  location.
+- `/available`: topbar title `Available shifts`, Back visible, root
+  `[data-testid="deputy-available"]`; open shift rendered as
+  `a[data-testid="available-shift"][data-shift-id]` with href `/shifts/{id}`,
+  >=40x40px, containing `12:00 pm – 4:00 pm`, area, location and
+  `.dep-status-pill` containing `Available`. No overflow. Employee subpages
+  and desktop manager subpages remain unchanged.
+
+### Regression and RBAC contract (AC-46)
+
+- **Desktop manager 1280x800 unchanged:** routes `/payroll`,
+  `/payroll/payslips/[id]`, `/staff`, `/settings`, `/leave`, `/availability`,
+  `/calendar`, `/notifications`, `/profile`, `/upcoming`, `/available` render
+  legacy `.hl-app-header`, `.hl-desktop-nav`, `.hl-page-head` heading, no
+  `deputy-topbar`/`deputy-account-drawer`, hidden `.hl-mobile-nav`, no
+  overflow. Desktop payroll keeps all legacy controls, tables, vertical
+  settings tablist, calendar week grid (`7` day cells, mobile hidden), etc.;
+  desktop payslip print layout unchanged.
+- **Employee mobile/desktop unchanged and RBAC preserved:** employee cannot
+  view `/staff` or `/settings` (redirect away or 401/403; no manager data
+  leaked); `/payroll` renders only `payroll-employee` with no manager hooks;
+  employee mobile `/leave` renders `deputy-leave` (no review root) with
+  `New leave request` present, and `/availability` renders
+  `deputy-availability` (no manager root); desktop
+  employee keeps legacy header/no Deputy topbar; all other permitted routes
+  load with `main`, visible `h1` and no overflow at 390 and 1280.
+- Existing API/server/schema/seed/RBAC behavior unchanged; no server/API
+  implementation is requested by this acceptance phase.
+
+### Change inventory for superseded manager-mobile assertions (AC-46)
+
+Only manager-mobile assertions superseded by AC-45 were changed; desktop,
+employee, API/validation and RBAC assertions were retained. No `.skip`/`.only`.
+
+- `e2e/06-mobile-shell.spec.ts` — test renamed `AC-7 / AC-45`; added manager
+  mobile Deputy root hooks for `/calendar` (`deputy-calendar`), `/payroll`
+  (`payroll-manager.hl-dep-payroll`), `/profile` (`deputy-profile`), `/staff`
+  (`deputy-staff`), `/settings` (`deputy-settings`); all route-load,
+  no-overflow, mobile nav, employee and blocked-route checks kept.
+- `e2e/11-open-shifts-leave.spec.ts` — after the existing manager leave flow,
+  the mobile 390px assertion now requires `deputy-leave-review` visible and
+  `deputy-leave` absent; all employee request/cancel, manager approve/decline
+  with notes, balances, history, markers and API assertions kept.
+- `e2e/14-phase2-rbac.spec.ts` — added manager mobile assertions:
+  `/leave` -> `deputy-leave-review`; `/availability` ->
+  `deputy-manager-availability`; `/notifications` -> `deputy-notifications`;
+  desktop account-menu/heading/overflow checks and employee checks kept.
+- `e2e/20-payroll-settings.spec.ts` — mobile manager `/payroll` now expects
+  Deputy topbar `h1` (`Payroll`) and `payroll-manager.hl-dep-payroll` instead
+  of legacy page `h1.first()`; all settings/holiday validation, touch target,
+  Escape/focus and desktop/API tests kept.
+- `e2e/22-payroll-ui.spec.ts` — mobile manager `/payroll` expects Deputy
+  topbar `h1` + `hl-dep-payroll`; mobile payslip detail expects
+  `payslip-detail.hl-dep-payslip`; all draft/adjust/recalculate/finalise/CSV/
+  payslip values/touch targets and desktop/employee tests kept.
+- `e2e/23-payroll-rbac.spec.ts` — for manager at 390px only, expects
+  `payroll-manager.hl-dep-payroll`; 1280px manager and employee RBAC/overflow
+  assertions kept.
+
+### Test inventory mapped to AC-45 / AC-46
+
+**New `e2e/33-phase10-manager-mobile-admin.spec.ts` (12 tests, 390x844 + 1280x800):**
+
+1. `AC-45: manager mobile Payroll Deputy workspace — settings, holidays, draft, adjustment, recalculate, finalise, CSV and payslip` — root/class, cards, settings validation/save/status/persist, holiday CRUD dialogs fit, draft, adjustment dialog/row/totals, recalculate values, finalise status/pills/run number, CSV download, payslip navigation, no overflow.
+2. `AC-45: manager mobile Payslip detail Deputy layout for any employee and unchanged print layout` — topbar title/Back href, `hl-dep-payslip` root/cards/pills/values/hooks/disclaimer, desktop/print unchanged.
+3. `AC-45: manager mobile Staff Deputy cards, search/filter, add/edit rate conversion and deactivate/reactivate` — no visible table, card/pill/cards content, search/location/area filters, add dialog/form + AUD cents conversion, edit rate/name/phone, deactivate/reactivate persist, status pills, no overflow.
+4. `AC-45: manager mobile Settings Deputy tabs, business settings, locations and areas persist at 390px` — selected tab accent/soft, business validation/save/reload, location create/edit/delete confirm, area colour edit/reload, no overflow.
+5. `AC-45: manager mobile Leave review Deputy cards, approve/decline with notes and employee sheet stays employee-only` — review root/no employee component/no FAB, card/pill statuses, approve/decline notes persist, reload, employee DeputyLeave dialog unchanged.
+6. `AC-45: manager mobile Availability Deputy weekly/date blocks, topbar Add availability and employee DeputyAvailability unchanged` — manager root, weekday rows/cards/inputs, topbar Add focus/dialog, save/persist, date block add/remove/pill, employee DeputyAvailability unchanged.
+7. `AC-45: manager mobile Calendar Deputy week strip/day list, cards and week navigation at 390px` — root, 7 chips/aria-pressed/accents/touch, day list/Deputy shift cards, week navigation URL, totals, no overflow.
+8. `AC-45: manager mobile Notifications Deputy list, unread badge clears on open and error state visible` — badge/opening/list order/cards/time, read clears badge/API unread, reload, error alert, no overflow.
+9. `AC-45: manager mobile Profile Deputy edit, topbar save confirmation dialog and password validation` — root/headings/card, topbar save confirm fits/touch/cancel no mutation/save persist/reload, password validation/change/restore, no overflow.
+10. `AC-45: manager mobile Upcoming and Available subpages are Deputy-styled with topbar title and back navigation` — wrappers/rows/cards/hrefs/times/area/location/pill/touch/no overflow.
+11. `AC-46: desktop manager pages for AC-45 routes remain legacy 1280x800 without Deputy mobile chrome` — preservation guard for desktop legacy shell/controls/calendar/payslip print (expected to pass at baseline `ae274d5`).
+12. `AC-46 / AC-3: employee mobile/desktop shells and permitted pages stay unchanged while manager-only routes stay blocked` — employee mobile/desktop shell/route/no-overflow + manager route RBAC (expected to pass at baseline `ae274d5`).
+
+**Updated coverage (6 files):** `06-mobile-shell`, `11-open-shifts-leave`,
+`14-phase2-rbac`, `20-payroll-settings`, `22-payroll-ui`,
+`23-payroll-rbac` as documented above.
+
+**Unchanged regression (must stay green):** all other `e2e/*.spec.ts`
+(including `01`–`05`, `07`–`10`, `12`, `13`, `15`–`19`, `21`, `24`–`32`),
+`tests/acceptance/*.test.mjs`, and `npm run gate`.
+
+### Manual validation (Phase 10 acceptance)
+
+These subjective/visual checks remain manual for the Independent Verifier /
+Factory Lead and are not encoded as brittle visual assertions:
+
+1. Visual taste review at 390x844 of every AC-45 route (Payroll, Payslip,
+   Staff, Settings, Leave review, Availability, Calendar, Notifications,
+   Profile, Upcoming, Available) against the Board answers (`ANSWERS.md`
+   Q-013) and Deputy mobile reference tokens/spacing/contrast, including
+   card/pill/button density and dialog fit with long content.
+2. Real-handset/emulator check of dark theme, Snow/Lights festive overlays,
+   OS keyboard/screen-reader announcements for the new manager mobile forms/
+   dialogs/cards, and no horizontal scroll under dynamic browser chrome.
+3. Visual confirmation that desktop manager AC-45 routes at 1280x800 remain
+   unchanged versus the Phase 9 baseline, and payslip print preview matches
+   the existing print layout.
+4. End-to-end live/manual smoke after Factory Lead release: manager sign-in at
+   390px traversing all AC-45 routes (including a payroll draft/adjust/
+   finalise/export/payslip and staff/settings/leave edits) then desktop smoke
+   on the deployed URL.
+
 ## Phase 10 tasks (planned — Phase 9 verified PASS at c1f00fe; start after release)
 
 Phase 10 converts the remaining manager mobile routes (AC-45) and closes
