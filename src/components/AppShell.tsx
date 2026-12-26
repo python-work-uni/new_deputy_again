@@ -305,11 +305,12 @@ export function AppShell({
   }
 
   const navItems = isManager ? [...BASE_NAV, ...MANAGER_NAV] : [...BASE_NAV];
-  const employeeMobile = isMobile && !isManager;
+  const deputyMobile = isMobile;
 
   let mobileTitle = businessName;
   let mobileSubtitle = "";
   let mobileBack = false;
+  let mobileBackHref = "/home";
   if (pathname === "/home") {
     mobileTitle = "Home";
     mobileSubtitle = businessName;
@@ -317,14 +318,14 @@ export function AppShell({
     mobileTitle = "Team";
     mobileSubtitle = businessName;
   } else if (pathname === "/schedule") {
-    mobileTitle = businessName;
+    mobileTitle = isManager ? "Schedule" : businessName;
   } else if (pathname === "/timesheets") {
     mobileTitle = "Timesheets";
   } else if (pathname === "/calendar") {
     mobileTitle = "Calendar";
     mobileBack = true;
   } else if (pathname === "/leave") {
-    mobileTitle = "Leave Request";
+    mobileTitle = isManager ? "Leave" : "Leave Request";
     mobileBack = true;
   } else if (pathname === "/availability") {
     mobileTitle = "Availability";
@@ -347,12 +348,19 @@ export function AppShell({
   } else if (pathname === "/available") {
     mobileTitle = "Available shifts";
     mobileBack = true;
+  } else if (pathname === "/staff") {
+    mobileTitle = "Staff";
+    mobileBack = true;
+  } else if (pathname === "/settings") {
+    mobileTitle = "Settings";
+    mobileBack = true;
   } else if (pathname.startsWith("/payroll/payslips/")) {
     mobileTitle = "Payslip";
     mobileBack = true;
   } else if (pathname.startsWith("/shifts/")) {
     mobileTitle = "Shift details";
     mobileBack = true;
+    mobileBackHref = "/schedule";
   } else {
     mobileTitle = "harbourline";
     mobileSubtitle = businessName;
@@ -375,10 +383,10 @@ export function AppShell({
       data-dep-snow={deputyPrefs.snow ? "true" : "false"}
       data-dep-lights={deputyPrefs.lights ? "true" : "false"}
     >
-      {employeeMobile ? (
+      {deputyMobile ? (
         <header className="hl-dep-topbar" data-testid="deputy-topbar">
           {mobileBack ? (
-            <Link href="/home" className="hl-dep-iconbtn" aria-label="Back">
+            <Link href={mobileBackHref} className="hl-dep-iconbtn" aria-label="Back">
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
                 <path
                   d="M15 5 8 12l7 7"
@@ -402,14 +410,7 @@ export function AppShell({
             </button>
           ) : null}
           <div className="hl-dep-topbar-copy">
-            <h1 className="hl-dep-topbar-title">
-              {mobileTitle}
-              {pathname === "/schedule" || pathname === "/home" || pathname === "/team" ? (
-                <span className="hl-dep-chevron" aria-hidden="true">
-                  ⌄
-                </span>
-              ) : null}
-            </h1>
+            <h1 className="hl-dep-topbar-title">{mobileTitle}</h1>
             {mobileSubtitle ? <span className="hl-dep-topbar-subtitle">{mobileSubtitle}</span> : null}
           </div>
           <div className="hl-dep-topbar-actions">
@@ -654,7 +655,7 @@ export function AppShell({
       </header>
       )}
 
-      {employeeMobile && menuOpen ? (
+      {deputyMobile && menuOpen ? (
         <div
           className="hl-dep-drawer"
           role="dialog"
@@ -702,30 +703,89 @@ export function AppShell({
             <h2 id="deputy-options-title" className="hl-dep-drawer-micro">
               Options
             </h2>
-            <Link
-              href="/preferences"
-              className="hl-dep-drawer-option"
-              onClick={() => setMenuOpen(false)}
-            >
-              <span aria-hidden="true">⚙</span> Preferences
-            </Link>
-            <Link
-              href="/payroll"
-              className="hl-dep-drawer-option"
-              onClick={() => setMenuOpen(false)}
-            >
-              <span aria-hidden="true">💳</span> Payroll
-            </Link>
-            <button
-              type="button"
-              className="hl-dep-drawer-option"
-              onClick={() => setMenuOpen(false)}
-            >
-              <span aria-hidden="true">🎁</span> Refer and earn $100
-            </button>
-            <button type="button" className="hl-dep-drawer-option" onClick={handleLogout}>
-              <span aria-hidden="true">🚪</span> Log out
-            </button>
+            {isManager ? (
+              <>
+                <Link
+                  href="/preferences"
+                  className="hl-dep-drawer-option"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <span aria-hidden="true">⚙</span> Preferences
+                </Link>
+                <Link
+                  href="/payroll"
+                  className="hl-dep-drawer-option"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <span aria-hidden="true">💳</span> Payroll
+                </Link>
+                <Link
+                  href="/staff"
+                  className="hl-dep-drawer-option"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <span aria-hidden="true">👥</span> Staff
+                </Link>
+                <Link
+                  href="/settings"
+                  className="hl-dep-drawer-option"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <span aria-hidden="true">🔧</span> Settings
+                </Link>
+                <Link
+                  href="/leave"
+                  className="hl-dep-drawer-option"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <span aria-hidden="true">🌴</span> Leave
+                </Link>
+                <Link
+                  href="/availability"
+                  className="hl-dep-drawer-option"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <span aria-hidden="true">🗓</span> Availability
+                </Link>
+                <Link
+                  href="/calendar"
+                  className="hl-dep-drawer-option"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <span aria-hidden="true">📅</span> Calendar
+                </Link>
+                <button type="button" className="hl-dep-drawer-option" onClick={handleLogout}>
+                  <span aria-hidden="true">🚪</span> Log out
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/preferences"
+                  className="hl-dep-drawer-option"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <span aria-hidden="true">⚙</span> Preferences
+                </Link>
+                <Link
+                  href="/payroll"
+                  className="hl-dep-drawer-option"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <span aria-hidden="true">💳</span> Payroll
+                </Link>
+                <button
+                  type="button"
+                  className="hl-dep-drawer-option"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <span aria-hidden="true">🎁</span> Refer and earn $100
+                </button>
+                <button type="button" className="hl-dep-drawer-option" onClick={handleLogout}>
+                  <span aria-hidden="true">🚪</span> Log out
+                </button>
+              </>
+            )}
           </section>
         </div>
       ) : null}
@@ -744,7 +804,7 @@ export function AppShell({
       <nav className="hl-mobile-nav" aria-label="Mobile navigation">
         {MOBILE_NAV.map((item) => {
           const active = pathname === item.href;
-          const useFilled = employeeMobile && active;
+          const useFilled = deputyMobile && active;
           return (
             <Link
               key={item.href}

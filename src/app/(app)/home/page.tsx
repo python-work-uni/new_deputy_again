@@ -4,7 +4,7 @@ import { getDashboardForUser } from "@/lib/dashboard-store";
 import { listUpcomingShiftsForUser } from "@/lib/schedule-store";
 import { formatTime12h, todayInTimezone } from "@/lib/rostering";
 import { getBusinessSettings, getStaffById } from "@/lib/store";
-import { ClockCard } from "@/components/ClockCard";
+import { ManagerHomeClock } from "@/components/ManagerHomeClock";
 import { EmployeeClockCard } from "@/components/EmployeeClockCard";
 import { DeputyFestive } from "@/components/DeputyFestive";
 
@@ -166,7 +166,7 @@ export default async function HomePage() {
   if (dashboard.role === "manager") {
     const m = dashboard.manager;
     return (
-      <div className="hl-page" data-testid="manager-dashboard">
+      <div className="hl-page hl-dep-home hl-dep-manager-home" data-testid="manager-dashboard">
         <div className="hl-page-head">
           <div className="hl-page-head-copy">
             <span className="hl-page-kicker">{settings.businessName}</span>
@@ -176,6 +176,10 @@ export default async function HomePage() {
             </p>
           </div>
           <span className="hl-pill hl-pill-approved">Signed in</span>
+        </div>
+
+        <div className="hl-dep-only-mobile">
+          <DeputyFestive />
         </div>
 
         <section className="hl-card" aria-labelledby="manager-today-title">
@@ -288,7 +292,49 @@ export default async function HomePage() {
           </nav>
         </section>
 
-        <ClockCard timezone={timezone} />
+        <nav
+          className="hl-dep-manager-shortcuts hl-dep-only-mobile"
+          aria-label="Manager shortcuts"
+        >
+          <Link href="/payroll" className="hl-dep-shortcut">
+            <span className="hl-dep-card-badge hl-dep-badge-pay" aria-hidden="true">
+              $
+            </span>
+            <strong>Pay</strong>
+          </Link>
+          <Link href="/leave" className="hl-dep-shortcut">
+            <span className="hl-dep-card-badge hl-dep-badge-timeoff" aria-hidden="true">
+              ☂
+            </span>
+            <strong>Leave</strong>
+          </Link>
+          <Link href="/availability" className="hl-dep-shortcut">
+            <span className="hl-dep-card-badge hl-dep-badge-shifts" aria-hidden="true">
+              ◷
+            </span>
+            <strong>Availability</strong>
+          </Link>
+          <Link href="/staff" className="hl-dep-shortcut">
+            <span className="hl-dep-card-badge hl-dep-badge-shifts" aria-hidden="true">
+              👥
+            </span>
+            <strong>Staff</strong>
+          </Link>
+          <Link href="/settings" className="hl-dep-shortcut">
+            <span className="hl-dep-card-badge hl-dep-badge-tasks" aria-hidden="true">
+              ⚙
+            </span>
+            <strong>Settings</strong>
+          </Link>
+          <Link href="/timesheets" className="hl-dep-shortcut">
+            <span className="hl-dep-card-badge hl-dep-badge-tasks" aria-hidden="true">
+              ✓
+            </span>
+            <strong>My tasks</strong>
+          </Link>
+        </nav>
+
+        <ManagerHomeClock timezone={timezone} />
         <UpcomingShifts shifts={upcoming} />
       </div>
     );

@@ -88,7 +88,12 @@ export function TeamClient({
 
   useEffect(() => {
     function handleTeamNew() {
-      if (!isManager) setDmDialogOpen(true);
+      if (isManager) {
+        setNewsError(null);
+        setAnnouncementDialog({ mode: "new" });
+      } else {
+        setDmDialogOpen(true);
+      }
     }
     window.addEventListener("harbourline:team-new", handleTeamNew);
     return () => window.removeEventListener("harbourline:team-new", handleTeamNew);
@@ -293,7 +298,9 @@ export function TeamClient({
       unreadCount: 0,
     };
     await refreshConversations(filter);
-    await openConversation(summary);
+    if (typeof window === "undefined" || !window.matchMedia("(max-width: 767px)").matches) {
+      await openConversation(summary);
+    }
   }
 
   return (
@@ -537,6 +544,21 @@ export function TeamClient({
                 <h3 className="hl-card-title" data-testid="thread-title">
                   {selected.name}
                 </h3>
+                <button
+                  type="button"
+                  className="hl-dep-iconbtn hl-dep-mobile-only hl-dep-thread-newdm"
+                  aria-label="New direct message"
+                  onClick={() => setDmDialogOpen(true)}
+                >
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                    <path
+                      d="M12 5v14M5 12h14"
+                      stroke="currentColor"
+                      strokeWidth="2"
+                      strokeLinecap="round"
+                    />
+                  </svg>
+                </button>
               </div>
               <div className="hl-thread-messages" data-testid="thread-messages">
                 {messages.length === 0 ? (

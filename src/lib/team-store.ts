@@ -755,5 +755,8 @@ export async function listActiveUsers(excludeUserId: number): Promise<ActiveUser
     )
     .bind(excludeUserId)
     .all<Row>();
-  return rows.map((row) => ({ id: Number(row.id), name: displayNameRow(row) }));
+  return rows.map((row) => {
+    const full = `${String(row.first_name ?? "").trim()} ${String(row.last_name ?? "").trim()}`.trim();
+    return { id: Number(row.id), name: full || displayNameRow(row) };
+  });
 }

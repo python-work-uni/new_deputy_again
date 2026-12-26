@@ -2861,11 +2861,11 @@ textarea {
 }
 
 @media (max-width: 767px) {
-  body:has(.hl-app--employee) {
+  body:has(:is(.hl-app--employee, .hl-app--manager)) {
     background: #f4f2f8;
   }
 
-  .hl-app--employee {
+  :is(.hl-app--employee, .hl-app--manager) {
     --dep-canvas: #f4f2f8;
     --dep-card: #ffffff;
     --dep-header: #f4f2f8;
@@ -2905,7 +2905,7 @@ textarea {
     font-family: "Roboto", system-ui, -apple-system, sans-serif;
   }
 
-  .hl-app--employee[data-dep-theme="dark"] {
+  :is(.hl-app--employee, .hl-app--manager)[data-dep-theme="dark"] {
     --dep-canvas: #140c2c;
     --dep-card: #1e1836;
     --dep-header: #1e1836;
@@ -2941,7 +2941,7 @@ textarea {
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .hl-main {
+  :is(.hl-app--employee, .hl-app--manager) .hl-main {
     flex: 1 1 auto;
     width: 100%;
     max-width: none;
@@ -2951,48 +2951,48 @@ textarea {
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .hl-page {
+  :is(.hl-app--employee, .hl-app--manager) .hl-page {
     gap: 12px;
     position: relative;
   }
 
-  .hl-app--employee .hl-page-head {
+  :is(.hl-app--employee, .hl-app--manager) .hl-page-head {
     display: none;
   }
 
-  .hl-app--employee .hl-desktop-only {
+  :is(.hl-app--employee, .hl-app--manager) .hl-desktop-only {
     display: none !important;
   }
 
-  .hl-app--employee .hl-dep-desktop-only {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-desktop-only {
     display: none !important;
   }
 
-  .hl-app--employee span.hl-dep-mobile-only,
-  .hl-app--employee span.hl-dep-only-mobile {
+  :is(.hl-app--employee, .hl-app--manager) span.hl-dep-mobile-only,
+  :is(.hl-app--employee, .hl-app--manager) span.hl-dep-only-mobile {
     display: inline;
   }
 
-  .hl-app--employee div.hl-dep-mobile-only,
-  .hl-app--employee div.hl-dep-only-mobile,
-  .hl-app--employee nav.hl-dep-mobile-only,
-  .hl-app--employee section.hl-dep-mobile-only,
-  .hl-app--employee section.hl-dep-only-mobile {
+  :is(.hl-app--employee, .hl-app--manager) div.hl-dep-mobile-only,
+  :is(.hl-app--employee, .hl-app--manager) div.hl-dep-only-mobile,
+  :is(.hl-app--employee, .hl-app--manager) nav.hl-dep-mobile-only,
+  :is(.hl-app--employee, .hl-app--manager) section.hl-dep-mobile-only,
+  :is(.hl-app--employee, .hl-app--manager) section.hl-dep-only-mobile {
     display: flex;
   }
 
-  .hl-app--employee button.hl-dep-mobile-only,
-  .hl-app--employee button.hl-dep-only-mobile {
+  :is(.hl-app--employee, .hl-app--manager) button.hl-dep-mobile-only,
+  :is(.hl-app--employee, .hl-app--manager) button.hl-dep-only-mobile {
     display: inline-flex;
   }
 
-  .hl-app--employee p.hl-dep-mobile-only,
-  .hl-app--employee p.hl-dep-only-mobile {
+  :is(.hl-app--employee, .hl-app--manager) p.hl-dep-mobile-only,
+  :is(.hl-app--employee, .hl-app--manager) p.hl-dep-only-mobile {
     display: block;
   }
 
   /* Top app bar */
-  .hl-app--employee .hl-dep-topbar {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-topbar {
     position: sticky;
     top: 0;
     z-index: 40;
@@ -3006,7 +3006,7 @@ textarea {
     border-bottom: 1px solid var(--dep-header-line);
   }
 
-  .hl-app--employee .hl-dep-topbar-copy {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-topbar-copy {
     display: flex;
     flex-direction: column;
     gap: 1px;
@@ -3014,7 +3014,7 @@ textarea {
     flex: 1 1 auto;
   }
 
-  .hl-app--employee .hl-dep-topbar-title {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-topbar-title {
     display: flex;
     align-items: center;
     gap: 4px;
@@ -3028,32 +3028,32 @@ textarea {
     text-overflow: ellipsis;
   }
 
-  .hl-app--employee .hl-dep-topbar-subtitle {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-topbar-subtitle {
     color: var(--dep-muted);
     font-size: 14px;
     line-height: 18px;
     font-weight: 500;
   }
 
-  .hl-app--employee .hl-dep-topbar-subtitle::after {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-topbar-subtitle::after {
     content: " ▾";
     font-size: 11px;
   }
 
-  .hl-app--employee .hl-dep-chevron {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-chevron {
     color: var(--dep-muted);
     font-size: 14px;
     font-weight: 400;
   }
 
-  .hl-app--employee .hl-dep-topbar-actions {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-topbar-actions {
     display: flex;
     align-items: center;
     gap: 2px;
     flex: 0 0 auto;
   }
 
-  .hl-app--employee .hl-dep-iconbtn {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-iconbtn {
     position: relative;
     display: inline-flex;
     align-items: center;
@@ -3071,12 +3071,12 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .hl-dep-iconbtn svg {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-iconbtn svg {
     width: 22px;
     height: 22px;
   }
 
-  .hl-app--employee .hl-dep-today-btn {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-today-btn {
     width: 36px;
     height: 36px;
     border: 1.5px solid var(--dep-accent);
@@ -3084,13 +3084,14 @@ textarea {
     font-size: 14px;
   }
 
-  .hl-app--employee .hl-dep-avatar-btn {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-avatar-btn {
     display: inline-flex;
+    flex: 0 0 auto;
     align-items: center;
     justify-content: center;
-    width: 36px;
-    height: 36px;
-    min-width: 36px;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
     margin-left: 4px;
     border: 0;
     border-radius: 50%;
@@ -3101,7 +3102,7 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .hl-dep-topbar .hl-notify-badge {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-topbar .hl-notify-badge {
     position: absolute;
     top: 2px;
     right: 0;
@@ -3117,7 +3118,7 @@ textarea {
   }
 
   /* Account drawer */
-  .hl-app--employee .hl-dep-drawer {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-drawer {
     position: fixed;
     inset: 0;
     z-index: 90;
@@ -3130,7 +3131,7 @@ textarea {
     overflow-y: auto;
   }
 
-  .hl-app--employee .hl-dep-drawer-close {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-drawer-close {
     align-self: flex-end;
     display: inline-flex;
     align-items: center;
@@ -3145,7 +3146,7 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .hl-dep-drawer-profile {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-drawer-profile {
     display: flex;
     align-items: center;
     gap: 14px;
@@ -3154,7 +3155,7 @@ textarea {
     text-decoration: none;
   }
 
-  .hl-app--employee .hl-dep-drawer-avatar {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-drawer-avatar {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3168,33 +3169,33 @@ textarea {
     font-weight: 700;
   }
 
-  .hl-app--employee .hl-dep-drawer-profile-copy {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-drawer-profile-copy {
     display: flex;
     flex-direction: column;
     gap: 4px;
     min-width: 0;
   }
 
-  .hl-app--employee .hl-dep-drawer-profile-copy strong {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-drawer-profile-copy strong {
     font-size: 16px;
     line-height: 21px;
     font-weight: 700;
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .hl-dep-drawer-profile-copy span {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-drawer-profile-copy span {
     font-size: 14px;
     line-height: 19px;
     color: var(--dep-muted);
     overflow-wrap: anywhere;
   }
 
-  .hl-app--employee .hl-dep-drawer-divider {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-drawer-divider {
     height: 1px;
     background: var(--dep-line);
   }
 
-  .hl-app--employee .hl-dep-drawer-micro {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-drawer-micro {
     margin: 0 0 10px;
     color: var(--dep-muted);
     font-size: 12px;
@@ -3204,7 +3205,7 @@ textarea {
     text-transform: uppercase;
   }
 
-  .hl-app--employee .hl-dep-business-pill {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-business-pill {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -3216,7 +3217,7 @@ textarea {
     font-weight: 500;
   }
 
-  .hl-app--employee .hl-dep-business-icon {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-business-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3227,7 +3228,7 @@ textarea {
     font-size: 14px;
   }
 
-  .hl-app--employee .hl-dep-drawer-option {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-drawer-option {
     display: flex;
     align-items: center;
     gap: 14px;
@@ -3244,14 +3245,14 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .hl-dep-drawer-option span {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-drawer-option span {
     width: 24px;
     text-align: center;
     color: var(--dep-muted);
   }
 
   /* Floating bottom navigation pill */
-  .hl-app--employee .hl-mobile-nav {
+  :is(.hl-app--employee, .hl-app--manager) .hl-mobile-nav {
     left: 16px;
     right: 16px;
     bottom: 16px;
@@ -3267,7 +3268,7 @@ textarea {
     box-shadow: 0 4px 16px rgba(20, 12, 44, 0.18);
   }
 
-  .hl-app--employee .hl-mobile-nav-link {
+  :is(.hl-app--employee, .hl-app--manager) .hl-mobile-nav-link {
     gap: 3px;
     min-height: 52px;
     border-radius: 999px;
@@ -3277,33 +3278,33 @@ textarea {
     font-weight: 500;
   }
 
-  .hl-app--employee .hl-mobile-nav-link[aria-current="page"] {
+  :is(.hl-app--employee, .hl-app--manager) .hl-mobile-nav-link[aria-current="page"] {
     background: transparent;
     color: var(--dep-accent);
     font-weight: 500;
   }
 
-  .hl-app--employee .hl-mobile-nav-icon {
+  :is(.hl-app--employee, .hl-app--manager) .hl-mobile-nav-icon {
     width: 22px;
     height: 22px;
   }
 
   /* Shared mobile primitives */
-  .hl-app--employee h1,
-  .hl-app--employee h2,
-  .hl-app--employee h3,
-  .hl-app--employee strong {
+  :is(.hl-app--employee, .hl-app--manager) h1,
+  :is(.hl-app--employee, .hl-app--manager) h2,
+  :is(.hl-app--employee, .hl-app--manager) h3,
+  :is(.hl-app--employee, .hl-app--manager) strong {
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .hl-muted,
-  .hl-app--employee .hl-meta,
-  .hl-app--employee .hl-subtitle,
-  .hl-app--employee .hl-empty-note {
+  :is(.hl-app--employee, .hl-app--manager) .hl-muted,
+  :is(.hl-app--employee, .hl-app--manager) .hl-meta,
+  :is(.hl-app--employee, .hl-app--manager) .hl-subtitle,
+  :is(.hl-app--employee, .hl-app--manager) .hl-empty-note {
     color: var(--dep-muted);
   }
 
-  .hl-app--employee .hl-card {
+  :is(.hl-app--employee, .hl-app--manager) .hl-card {
     padding: 16px;
     background: var(--dep-card);
     border: 1px solid var(--dep-line);
@@ -3312,59 +3313,59 @@ textarea {
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .hl-card-title {
+  :is(.hl-app--employee, .hl-app--manager) .hl-card-title {
     color: var(--dep-ink);
     font-size: 18px;
     line-height: 24px;
     font-weight: 700;
   }
 
-  .hl-app--employee .hl-btn {
+  :is(.hl-app--employee, .hl-app--manager) .hl-btn {
     min-height: 48px;
     border-radius: 8px;
     font-size: 15px;
     font-weight: 600;
   }
 
-  .hl-app--employee .hl-btn-primary {
+  :is(.hl-app--employee, .hl-app--manager) .hl-btn-primary {
     background: var(--dep-primary);
     border-color: var(--dep-primary);
     color: #ffffff;
   }
 
-  .hl-app--employee .hl-btn-secondary {
+  :is(.hl-app--employee, .hl-app--manager) .hl-btn-secondary {
     background: var(--dep-secondary);
     border-color: transparent;
     color: var(--dep-secondary-ink);
   }
 
-  .hl-app--employee .hl-btn-mint {
+  :is(.hl-app--employee, .hl-app--manager) .hl-btn-mint {
     background: var(--dep-unsched-bg);
     border-color: transparent;
     color: var(--dep-unsched-ink);
   }
 
-  .hl-app--employee .hl-app--employee .hl-btn-danger,
-  .hl-app--employee .hl-btn-danger {
+  :is(.hl-app--employee, .hl-app--manager) :is(.hl-app--employee, .hl-app--manager) .hl-btn-danger,
+  :is(.hl-app--employee, .hl-app--manager) .hl-btn-danger {
     background: #fff0f0;
     border-color: #f2c5c5;
     color: #a61b1b;
   }
 
-  .hl-app--employee[data-dep-theme="dark"] .hl-btn-danger {
+  :is(.hl-app--employee, .hl-app--manager)[data-dep-theme="dark"] .hl-btn-danger {
     background: #3a1c2b;
     border-color: #5a2738;
     color: #ffb4c4;
   }
 
-  .hl-app--employee .hl-input,
-  .hl-app--employee select,
-  .hl-app--employee input[type="text"],
-  .hl-app--employee input[type="date"],
-  .hl-app--employee input[type="time"],
-  .hl-app--employee input[type="number"],
-  .hl-app--employee input[type="search"],
-  .hl-app--employee textarea {
+  :is(.hl-app--employee, .hl-app--manager) .hl-input,
+  :is(.hl-app--employee, .hl-app--manager) select,
+  :is(.hl-app--employee, .hl-app--manager) input[type="text"],
+  :is(.hl-app--employee, .hl-app--manager) input[type="date"],
+  :is(.hl-app--employee, .hl-app--manager) input[type="time"],
+  :is(.hl-app--employee, .hl-app--manager) input[type="number"],
+  :is(.hl-app--employee, .hl-app--manager) input[type="search"],
+  :is(.hl-app--employee, .hl-app--manager) textarea {
     min-height: 44px;
     padding: 10px 12px;
     background: var(--dep-field);
@@ -3373,17 +3374,17 @@ textarea {
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .hl-input:focus-visible,
-  .hl-app--employee input:focus-visible,
-  .hl-app--employee select:focus-visible,
-  .hl-app--employee textarea:focus-visible,
-  .hl-app--employee button:focus-visible,
-  .hl-app--employee a:focus-visible {
+  :is(.hl-app--employee, .hl-app--manager) .hl-input:focus-visible,
+  :is(.hl-app--employee, .hl-app--manager) input:focus-visible,
+  :is(.hl-app--employee, .hl-app--manager) select:focus-visible,
+  :is(.hl-app--employee, .hl-app--manager) textarea:focus-visible,
+  :is(.hl-app--employee, .hl-app--manager) button:focus-visible,
+  :is(.hl-app--employee, .hl-app--manager) a:focus-visible {
     outline: 2px solid var(--dep-accent);
     outline-offset: 2px;
   }
 
-  .hl-app--employee .hl-label {
+  :is(.hl-app--employee, .hl-app--manager) .hl-label {
     color: var(--dep-muted);
     font-size: 12px;
     line-height: 16px;
@@ -3391,7 +3392,7 @@ textarea {
     letter-spacing: 0.3px;
   }
 
-  .hl-app--employee .hl-alert {
+  :is(.hl-app--employee, .hl-app--manager) .hl-alert {
     padding: 12px 14px;
     background: #fff0f0;
     border-color: #f2c5c5;
@@ -3399,44 +3400,44 @@ textarea {
     color: #8f1717;
   }
 
-  .hl-app--employee[data-dep-theme="dark"] .hl-alert {
+  :is(.hl-app--employee, .hl-app--manager)[data-dep-theme="dark"] .hl-alert {
     background: #3a1c2b;
     border-color: #5a2738;
     color: #ffc1ce;
   }
 
-  .hl-app--employee .hl-success {
+  :is(.hl-app--employee, .hl-app--manager) .hl-success {
     padding: 12px 14px;
     border-radius: 10px;
     background: var(--dep-chip);
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .hl-dialog {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dialog {
     background: var(--dep-card);
     border-color: var(--dep-line);
     border-radius: 16px;
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .hl-dialog-title {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dialog-title {
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .hl-dialog-section,
-  .hl-app--employee .hl-ts-entry {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dialog-section,
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entry {
     background: var(--dep-field);
     border-color: var(--dep-line);
   }
 
-  .hl-app--employee .hl-offline-banner {
+  :is(.hl-app--employee, .hl-app--manager) .hl-offline-banner {
     background: #3a2b16;
     border-bottom-color: #5a4525;
     color: #ffe1a6;
   }
 
   /* Generic dep components */
-  .hl-app--employee .dep-card {
+  :is(.hl-app--employee, .hl-app--manager) .dep-card {
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -3448,7 +3449,7 @@ textarea {
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .dep-card-title {
+  :is(.hl-app--employee, .hl-app--manager) .dep-card-title {
     margin: 0;
     color: var(--dep-ink);
     font-size: 18px;
@@ -3456,20 +3457,20 @@ textarea {
     font-weight: 700;
   }
 
-  .hl-app--employee .dep-card-divider,
-  .hl-app--employee .dep-week-card-divider {
+  :is(.hl-app--employee, .hl-app--manager) .dep-card-divider,
+  :is(.hl-app--employee, .hl-app--manager) .dep-week-card-divider {
     height: 1px;
     background: var(--dep-line);
   }
 
-  .hl-app--employee .dep-muted-row {
+  :is(.hl-app--employee, .hl-app--manager) .dep-muted-row {
     margin: 0;
     color: var(--dep-muted);
     font-size: 15px;
     line-height: 20px;
   }
 
-  .hl-app--employee .dep-btn {
+  :is(.hl-app--employee, .hl-app--manager) .dep-btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3484,17 +3485,17 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .dep-btn-primary {
+  :is(.hl-app--employee, .hl-app--manager) .dep-btn-primary {
     background: var(--dep-primary);
     color: #ffffff;
   }
 
-  .hl-app--employee .dep-btn-secondary {
+  :is(.hl-app--employee, .hl-app--manager) .dep-btn-secondary {
     background: var(--dep-secondary);
     color: var(--dep-secondary-ink);
   }
 
-  .hl-app--employee .dep-chip {
+  :is(.hl-app--employee, .hl-app--manager) .dep-chip {
     padding: 8px 12px;
     border: 0;
     border-radius: 8px;
@@ -3504,7 +3505,7 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .dep-switch {
+  :is(.hl-app--employee, .hl-app--manager) .dep-switch {
     position: relative;
     flex: 0 0 auto;
     width: 52px;
@@ -3516,7 +3517,7 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .dep-switch-thumb {
+  :is(.hl-app--employee, .hl-app--manager) .dep-switch-thumb {
     position: absolute;
     top: 50%;
     left: 4px;
@@ -3528,28 +3529,28 @@ textarea {
     transition: left 0.16s ease, background 0.16s ease;
   }
 
-  .hl-app--employee .dep-switch[aria-checked="true"] {
+  :is(.hl-app--employee, .hl-app--manager) .dep-switch[aria-checked="true"] {
     border-color: var(--dep-switch-on);
     background: var(--dep-switch-on);
   }
 
-  .hl-app--employee .dep-switch[aria-checked="true"] .dep-switch-thumb {
+  :is(.hl-app--employee, .hl-app--manager) .dep-switch[aria-checked="true"] .dep-switch-thumb {
     left: 22px;
     background: var(--dep-switch-thumb);
   }
 
-  .hl-app--employee .dep-switch:disabled {
+  :is(.hl-app--employee, .hl-app--manager) .dep-switch:disabled {
     border-color: var(--dep-input-border);
     background: transparent;
     opacity: 0.45;
     cursor: not-allowed;
   }
 
-  .hl-app--employee .dep-switch:disabled .dep-switch-thumb {
+  :is(.hl-app--employee, .hl-app--manager) .dep-switch:disabled .dep-switch-thumb {
     background: var(--dep-input-border);
   }
 
-  .hl-app--employee .dep-status-pill {
+  :is(.hl-app--employee, .hl-app--manager) .dep-status-pill {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -3563,36 +3564,36 @@ textarea {
     white-space: nowrap;
   }
 
-  .hl-app--employee .dep-status-available,
-  .hl-app--employee .dep-status-approved {
+  :is(.hl-app--employee, .hl-app--manager) .dep-status-available,
+  :is(.hl-app--employee, .hl-app--manager) .dep-status-approved {
     border-color: #246440;
     background: #0d2b1f;
     color: #f8f8fc;
   }
 
-  .hl-app--employee .dep-status-unavailable {
+  :is(.hl-app--employee, .hl-app--manager) .dep-status-unavailable {
     border-color: #4c3880;
     background: #20163b;
     color: #f8f8fc;
   }
 
-  .hl-app--employee .dep-status-requested {
+  :is(.hl-app--employee, .hl-app--manager) .dep-status-requested {
     border-color: #d4cca0;
     background: #282218;
     color: #f8f8fc;
   }
 
-  .hl-app--employee[data-dep-theme="light"] .dep-status-requested {
+  :is(.hl-app--employee, .hl-app--manager)[data-dep-theme="light"] .dep-status-requested {
     background: #fef8ec;
     border-color: #d4cca0;
     color: #1c1830;
   }
 
-  .hl-app--employee .dep-status-pill::first-letter {
+  :is(.hl-app--employee, .hl-app--manager) .dep-status-pill::first-letter {
     color: inherit;
   }
 
-  .hl-app--employee .dep-avatar {
+  :is(.hl-app--employee, .hl-app--manager) .dep-avatar {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3606,17 +3607,17 @@ textarea {
     font-weight: 700;
   }
 
-  .hl-app--employee .dep-avatar-open {
+  :is(.hl-app--employee, .hl-app--manager) .dep-avatar-open {
     background: #e85d9c;
     color: #ffffff;
   }
 
   /* Home */
-  .hl-app--employee .hl-dep-home {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-home {
     gap: 14px;
   }
 
-  .hl-app--employee .hl-clock-card {
+  :is(.hl-app--employee, .hl-app--manager) .hl-clock-card {
     position: relative;
     z-index: 1;
     gap: 14px;
@@ -3624,23 +3625,23 @@ textarea {
     text-align: center;
   }
 
-  .hl-app--employee .hl-clock-card .hl-ts-week-head {
+  :is(.hl-app--employee, .hl-app--manager) .hl-clock-card .hl-ts-week-head {
     flex-direction: column;
     align-items: center;
     justify-content: center;
     gap: 4px;
   }
 
-  .hl-app--employee .hl-dep-clock-heading,
-  .hl-app--employee .hl-dep-clock-time-label {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-clock-heading,
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-clock-time-label {
     display: none;
   }
 
-  .hl-app--employee .hl-clock-now-wrap {
+  :is(.hl-app--employee, .hl-app--manager) .hl-clock-now-wrap {
     align-items: center;
   }
 
-  .hl-app--employee .hl-clock-now {
+  :is(.hl-app--employee, .hl-app--manager) .hl-clock-now {
     font-size: 40px;
     line-height: 48px;
     font-weight: 700;
@@ -3648,7 +3649,7 @@ textarea {
     background: transparent;
   }
 
-  .hl-app--employee .hl-dep-clock-hero {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-clock-hero {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -3656,14 +3657,14 @@ textarea {
     width: 100%;
   }
 
-  .hl-app--employee .hl-dep-clock-caption {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-clock-caption {
     margin: 0;
     color: var(--dep-muted);
     font-size: 14px;
     line-height: 20px;
   }
 
-  .hl-app--employee .hl-dep-unscheduled-cta {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-unscheduled-cta {
     width: 100%;
     min-height: 48px;
     border: 0;
@@ -3674,57 +3675,57 @@ textarea {
     font-weight: 600;
   }
 
-  .hl-app--employee .hl-emp-clock-scheduled,
-  .hl-app--employee .hl-emp-clock-unscheduled {
+  :is(.hl-app--employee, .hl-app--manager) .hl-emp-clock-scheduled,
+  :is(.hl-app--employee, .hl-app--manager) .hl-emp-clock-unscheduled {
     align-items: stretch;
     gap: 10px;
     width: 100%;
   }
 
-  .hl-app--employee .hl-emp-clock-shift {
+  :is(.hl-app--employee, .hl-app--manager) .hl-emp-clock-shift {
     color: var(--dep-ink);
     font-size: 16px;
     line-height: 22px;
   }
 
-  .hl-app--employee .hl-emp-clock-empty {
+  :is(.hl-app--employee, .hl-app--manager) .hl-emp-clock-empty {
     color: var(--dep-muted);
     font-size: 14px;
     line-height: 20px;
   }
 
-  .hl-app--employee .hl-emp-clock-actions {
+  :is(.hl-app--employee, .hl-app--manager) .hl-emp-clock-actions {
     justify-content: center;
   }
 
-  .hl-app--employee .hl-emp-clock-form {
+  :is(.hl-app--employee, .hl-app--manager) .hl-emp-clock-form {
     width: 100%;
     gap: 12px;
   }
 
-  .hl-app--employee .hl-clock-card form,
-  .hl-app--employee .hl-clock-active {
+  :is(.hl-app--employee, .hl-app--manager) .hl-clock-card form,
+  :is(.hl-app--employee, .hl-app--manager) .hl-clock-active {
     text-align: left;
     gap: 12px;
   }
 
-  .hl-app--employee .hl-clock-card .hl-form-grid {
+  :is(.hl-app--employee, .hl-app--manager) .hl-clock-card .hl-form-grid {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .hl-app--employee .hl-clock-modes {
+  :is(.hl-app--employee, .hl-app--manager) .hl-clock-modes {
     gap: 8px 14px;
   }
 
-  .hl-app--employee .hl-clock-modes legend {
+  :is(.hl-app--employee, .hl-app--manager) .hl-clock-modes legend {
     margin-bottom: 2px;
   }
 
-  .hl-app--employee .hl-stat-row {
+  :is(.hl-app--employee, .hl-app--manager) .hl-stat-row {
     gap: 8px;
   }
 
-  .hl-app--employee .hl-stat {
+  :is(.hl-app--employee, .hl-app--manager) .hl-stat {
     flex: 1 1 96px;
     padding: 10px;
     border: 1px solid var(--dep-line);
@@ -3732,26 +3733,26 @@ textarea {
     background: var(--dep-field);
   }
 
-  .hl-app--employee .hl-stat-label {
+  :is(.hl-app--employee, .hl-app--manager) .hl-stat-label {
     color: var(--dep-muted);
     font-size: 11px;
     line-height: 15px;
   }
 
-  .hl-app--employee .hl-stat-value {
+  :is(.hl-app--employee, .hl-app--manager) .hl-stat-value {
     color: var(--dep-ink);
     font-size: 16px;
     line-height: 22px;
     font-weight: 700;
   }
 
-  .hl-app--employee .hl-dep-card-head {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-card-head {
     display: flex;
     align-items: center;
     gap: 12px;
   }
 
-  .hl-app--employee .hl-dep-card-badge {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-card-badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3763,44 +3764,44 @@ textarea {
     font-weight: 700;
   }
 
-  .hl-app--employee .hl-dep-card-badge svg {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-card-badge svg {
     width: 20px;
     height: 20px;
   }
 
-  .hl-app--employee .hl-dep-badge-shifts {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-badge-shifts {
     background: #0e3b25;
     color: #ffffff;
   }
 
-  .hl-app--employee[data-dep-theme="light"] .hl-dep-badge-shifts {
+  :is(.hl-app--employee, .hl-app--manager)[data-dep-theme="light"] .hl-dep-badge-shifts {
     background: #e4f0ea;
     color: #186848;
   }
 
-  .hl-app--employee .hl-dep-badge-pay,
-  .hl-app--employee .hl-dep-badge-timeoff {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-badge-pay,
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-badge-timeoff {
     background: #083450;
     color: #ffffff;
   }
 
-  .hl-app--employee .hl-dep-badge-tasks {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-badge-tasks {
     background: #4a1432;
     color: #ffffff;
   }
 
-  .hl-app--employee .hl-dep-card-title {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-card-title {
     margin: 0;
     font-size: 18px;
     line-height: 24px;
     font-weight: 700;
   }
 
-  .hl-app--employee .hl-dep-shifts-card {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-shifts-card {
     gap: 12px;
   }
 
-  .hl-app--employee .hl-dep-upcoming-list {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-upcoming-list {
     list-style: none;
     margin: 0;
     padding: 0;
@@ -3809,17 +3810,17 @@ textarea {
     gap: 0;
   }
 
-  .hl-app--employee .hl-dep-upcoming-item {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-upcoming-item {
     padding: 0;
     border: 0;
     background: transparent;
   }
 
-  .hl-app--employee .hl-dep-upcoming-item:nth-child(n + 4) {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-upcoming-item:nth-child(n + 4) {
     display: none;
   }
 
-  .hl-app--employee .hl-dep-upcoming-link {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-upcoming-link {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -3829,37 +3830,37 @@ textarea {
     text-decoration: none;
   }
 
-  .hl-app--employee .hl-dep-upcoming-copy {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-upcoming-copy {
     display: flex;
     flex-direction: column;
     gap: 2px;
     min-width: 0;
   }
 
-  .hl-app--employee .hl-dep-upcoming-copy strong {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-upcoming-copy strong {
     font-size: 15px;
     line-height: 21px;
     font-weight: 600;
   }
 
-  .hl-app--employee .hl-dep-upcoming-copy span {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-upcoming-copy span {
     color: var(--dep-muted);
     font-size: 14px;
     line-height: 19px;
   }
 
-  .hl-app--employee .hl-dep-row-chevron {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-row-chevron {
     color: var(--dep-muted);
     font-size: 22px;
     line-height: 1;
   }
 
-  .hl-app--employee .hl-dep-shift-links {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-shift-links {
     flex-direction: column;
     gap: 0;
   }
 
-  .hl-app--employee .hl-dep-shift-link {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-shift-link {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -3870,7 +3871,7 @@ textarea {
     text-decoration: none;
   }
 
-  .hl-app--employee .hl-dep-count-badge {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-count-badge {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3883,38 +3884,38 @@ textarea {
     font-weight: 700;
   }
 
-  .hl-app--employee .hl-dep-stats-grid {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-stats-grid {
     display: flex;
     flex-direction: column;
     gap: 12px;
   }
 
-  .hl-app--employee .hl-dep-stats-grid .hl-card {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-stats-grid .hl-card {
     gap: 12px;
   }
 
-  .hl-app--employee .hl-dash-grid {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dash-grid {
     gap: 12px;
   }
 
-  .hl-app--employee .hl-dash-stat {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dash-stat {
     padding: 0;
     border: 0;
     background: transparent;
   }
 
-  .hl-app--employee .hl-dash-stat-value {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dash-stat-value {
     color: var(--dep-ink);
     font-size: 18px;
     line-height: 24px;
     font-weight: 700;
   }
 
-  .hl-app--employee .hl-dep-linkcard {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-linkcard {
     gap: 12px;
   }
 
-  .hl-app--employee .hl-dep-linkrow {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-linkrow {
     display: flex;
     align-items: center;
     min-height: 40px;
@@ -3925,7 +3926,7 @@ textarea {
   }
 
   /* Festive mode */
-  .hl-app--employee .dep-festive {
+  :is(.hl-app--employee, .hl-app--manager) .dep-festive {
     position: fixed;
     inset: 0;
     z-index: 35;
@@ -3933,7 +3934,7 @@ textarea {
     overflow: hidden;
   }
 
-  .hl-app--employee .dep-fairy-lights {
+  :is(.hl-app--employee, .hl-app--manager) .dep-fairy-lights {
     position: absolute;
     top: 62px;
     left: 18px;
@@ -3944,26 +3945,26 @@ textarea {
     padding: 0 6px;
   }
 
-  .hl-app--employee .dep-fairy-bulb {
+  :is(.hl-app--employee, .hl-app--manager) .dep-fairy-bulb {
     width: 8px;
     height: 11px;
     border-radius: 50% 50% 60% 60%;
     animation: dep-glow 2.4s ease-in-out infinite alternate;
   }
 
-  .hl-app--employee .dep-snowflakes {
+  :is(.hl-app--employee, .hl-app--manager) .dep-snowflakes {
     position: absolute;
     inset: 0;
   }
 
-  .hl-app--employee .dep-snowflake {
+  :is(.hl-app--employee, .hl-app--manager) .dep-snowflake {
     position: absolute;
     top: -24px;
     color: rgba(255, 255, 255, 0.72);
     animation: dep-snowfall linear infinite;
   }
 
-  .hl-app--employee[data-dep-theme="light"] .dep-snowflake {
+  :is(.hl-app--employee, .hl-app--manager)[data-dep-theme="light"] .dep-snowflake {
     color: rgba(120, 120, 140, 0.32);
   }
 
@@ -3986,22 +3987,22 @@ textarea {
   }
 
   /* Preferences */
-  .hl-app--employee .dep-preferences {
+  :is(.hl-app--employee, .hl-app--manager) .dep-preferences {
     display: flex;
     flex-direction: column;
     gap: 6px;
   }
 
-  .hl-app--employee .dep-settings-section {
+  :is(.hl-app--employee, .hl-app--manager) .dep-settings-section {
     padding: 14px 0;
     border-bottom: 1px solid var(--dep-line);
   }
 
-  .hl-app--employee .dep-settings-section:last-child {
+  :is(.hl-app--employee, .hl-app--manager) .dep-settings-section:last-child {
     border-bottom: 0;
   }
 
-  .hl-app--employee .dep-micro-header {
+  :is(.hl-app--employee, .hl-app--manager) .dep-micro-header {
     margin: 0 0 8px;
     color: var(--dep-muted);
     font-size: 12px;
@@ -4011,7 +4012,7 @@ textarea {
     text-transform: uppercase;
   }
 
-  .hl-app--employee .dep-settings-row {
+  :is(.hl-app--employee, .hl-app--manager) .dep-settings-row {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
@@ -4019,40 +4020,40 @@ textarea {
     padding: 10px 0;
   }
 
-  .hl-app--employee .dep-settings-copy {
+  :is(.hl-app--employee, .hl-app--manager) .dep-settings-copy {
     display: flex;
     flex-direction: column;
     gap: 4px;
     min-width: 0;
   }
 
-  .hl-app--employee .dep-settings-title {
+  :is(.hl-app--employee, .hl-app--manager) .dep-settings-title {
     color: var(--dep-ink);
     font-size: 16px;
     line-height: 22px;
     font-weight: 500;
   }
 
-  .hl-app--employee .dep-settings-help,
-  .hl-app--employee .dep-settings-note {
+  :is(.hl-app--employee, .hl-app--manager) .dep-settings-help,
+  :is(.hl-app--employee, .hl-app--manager) .dep-settings-note {
     color: var(--dep-muted);
     font-size: 14px;
     line-height: 20px;
   }
 
-  .hl-app--employee .dep-link {
+  :is(.hl-app--employee, .hl-app--manager) .dep-link {
     color: var(--dep-accent);
     text-decoration: none;
   }
 
   /* Availability */
-  .hl-app--employee .dep-availability {
+  :is(.hl-app--employee, .hl-app--manager) .dep-availability {
     display: flex;
     flex-direction: column;
     gap: 14px;
   }
 
-  .hl-app--employee .dep-availability-row {
+  :is(.hl-app--employee, .hl-app--manager) .dep-availability-row {
     position: relative;
     display: flex;
     align-items: center;
@@ -4061,7 +4062,7 @@ textarea {
     padding: 12px 0;
   }
 
-  .hl-app--employee .dep-availability-button {
+  :is(.hl-app--employee, .hl-app--manager) .dep-availability-button {
     width: 100%;
     border: 0;
     background: transparent;
@@ -4070,7 +4071,7 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .dep-availability-copy {
+  :is(.hl-app--employee, .hl-app--manager) .dep-availability-copy {
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -4078,19 +4079,19 @@ textarea {
     flex: 1 1 auto;
   }
 
-  .hl-app--employee .dep-availability-copy strong {
+  :is(.hl-app--employee, .hl-app--manager) .dep-availability-copy strong {
     font-size: 16px;
     line-height: 22px;
     font-weight: 500;
   }
 
-  .hl-app--employee .dep-availability-copy span {
+  :is(.hl-app--employee, .hl-app--manager) .dep-availability-copy span {
     color: var(--dep-muted);
     font-size: 14px;
     line-height: 19px;
   }
 
-  .hl-app--employee .dep-inserted-divider {
+  :is(.hl-app--employee, .hl-app--manager) .dep-inserted-divider {
     position: absolute;
     left: 0;
     right: 0;
@@ -4099,7 +4100,7 @@ textarea {
     background: var(--dep-line);
   }
 
-  .hl-app--employee .dep-icon-small {
+  :is(.hl-app--employee, .hl-app--manager) .dep-icon-small {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -4112,14 +4113,14 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .dep-location-label {
+  :is(.hl-app--employee, .hl-app--manager) .dep-location-label {
     margin: 2px 0 0;
     color: var(--dep-muted);
     font-size: 13px;
     font-weight: 600;
   }
 
-  .hl-app--employee .dep-availability-sheet {
+  :is(.hl-app--employee, .hl-app--manager) .dep-availability-sheet {
     position: fixed;
     inset: 0;
     z-index: 95;
@@ -4129,7 +4130,7 @@ textarea {
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .dep-sheet-head {
+  :is(.hl-app--employee, .hl-app--manager) .dep-sheet-head {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -4139,15 +4140,15 @@ textarea {
     border-bottom: 1px solid var(--dep-line);
   }
 
-  .hl-app--employee .dep-sheet-head strong {
+  :is(.hl-app--employee, .hl-app--manager) .dep-sheet-head strong {
     font-size: 20px;
     line-height: 26px;
     font-weight: 600;
     flex: 1 1 auto;
   }
 
-  .hl-app--employee .dep-back-btn,
-  .hl-app--employee .dep-save-check {
+  :is(.hl-app--employee, .hl-app--manager) .dep-back-btn,
+  :is(.hl-app--employee, .hl-app--manager) .dep-save-check {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -4161,7 +4162,7 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .dep-sheet-body {
+  :is(.hl-app--employee, .hl-app--manager) .dep-sheet-body {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
@@ -4170,11 +4171,11 @@ textarea {
     overflow-y: auto;
   }
 
-  .hl-app--employee .dep-sheet-footer {
+  :is(.hl-app--employee, .hl-app--manager) .dep-sheet-footer {
     padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
   }
 
-  .hl-app--employee .dep-segmented {
+  :is(.hl-app--employee, .hl-app--manager) .dep-segmented {
     display: flex;
     gap: 2px;
     height: 44px;
@@ -4183,7 +4184,7 @@ textarea {
     background: var(--dep-card);
   }
 
-  .hl-app--employee .dep-segmented button {
+  :is(.hl-app--employee, .hl-app--manager) .dep-segmented button {
     flex: 1 1 0;
     border: 0;
     border-radius: 6px;
@@ -4194,13 +4195,13 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .dep-segmented button.is-active {
+  :is(.hl-app--employee, .hl-app--manager) .dep-segmented button.is-active {
     background: var(--dep-secondary);
     color: var(--dep-secondary-ink);
     font-weight: 600;
   }
 
-  .hl-app--employee .dep-form-row {
+  :is(.hl-app--employee, .hl-app--manager) .dep-form-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -4208,38 +4209,38 @@ textarea {
     min-height: 52px;
   }
 
-  .hl-app--employee .dep-form-row label,
-  .hl-app--employee .dep-form-label {
+  :is(.hl-app--employee, .hl-app--manager) .dep-form-row label,
+  :is(.hl-app--employee, .hl-app--manager) .dep-form-label {
     color: var(--dep-ink);
     font-size: 16px;
     font-weight: 400;
   }
 
-  .hl-app--employee .dep-subrow {
+  :is(.hl-app--employee, .hl-app--manager) .dep-subrow {
     flex-direction: column;
     align-items: flex-start;
     gap: 2px;
     padding-left: 16px;
   }
 
-  .hl-app--employee .dep-subrow small {
+  :is(.hl-app--employee, .hl-app--manager) .dep-subrow small {
     display: block;
     color: var(--dep-muted);
     font-size: 13px;
   }
 
-  .hl-app--employee .dep-form-row > span {
+  :is(.hl-app--employee, .hl-app--manager) .dep-form-row > span {
     display: flex;
     flex-direction: column;
     gap: 2px;
   }
 
-  .hl-app--employee .dep-dropdown-anchor {
+  :is(.hl-app--employee, .hl-app--manager) .dep-dropdown-anchor {
     position: relative;
     flex-wrap: wrap;
   }
 
-  .hl-app--employee .dep-dropdown-trigger {
+  :is(.hl-app--employee, .hl-app--manager) .dep-dropdown-trigger {
     border: 0;
     background: transparent;
     color: var(--dep-accent);
@@ -4248,7 +4249,7 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .dep-dropdown-menu {
+  :is(.hl-app--employee, .hl-app--manager) .dep-dropdown-menu {
     position: absolute;
     right: 0;
     top: 44px;
@@ -4263,7 +4264,7 @@ textarea {
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
   }
 
-  .hl-app--employee .dep-dropdown-option {
+  :is(.hl-app--employee, .hl-app--manager) .dep-dropdown-option {
     min-height: 48px;
     padding: 0 12px;
     border: 0;
@@ -4275,11 +4276,11 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .dep-dropdown-option[aria-selected="true"] {
+  :is(.hl-app--employee, .hl-app--manager) .dep-dropdown-option[aria-selected="true"] {
     color: var(--dep-accent);
   }
 
-  .hl-app--employee .dep-time-chips {
+  :is(.hl-app--employee, .hl-app--manager) .dep-time-chips {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -4287,12 +4288,12 @@ textarea {
     padding-left: 16px;
   }
 
-  .hl-app--employee .dep-time-input {
+  :is(.hl-app--employee, .hl-app--manager) .dep-time-input {
     width: 96px;
     min-height: 40px;
   }
 
-  .hl-app--employee .dep-comment-input {
+  :is(.hl-app--employee, .hl-app--manager) .dep-comment-input {
     width: 100%;
     min-height: 64px;
     padding: 12px;
@@ -4303,7 +4304,7 @@ textarea {
     font: inherit;
   }
 
-  .hl-app--employee .dep-modal-scrim {
+  :is(.hl-app--employee, .hl-app--manager) .dep-modal-scrim {
     position: fixed;
     inset: 0;
     z-index: 98;
@@ -4314,7 +4315,7 @@ textarea {
     background: var(--dep-overlay);
   }
 
-  .hl-app--employee .dep-datepicker {
+  :is(.hl-app--employee, .hl-app--manager) .dep-datepicker {
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -4327,35 +4328,35 @@ textarea {
     box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32);
   }
 
-  .hl-app--employee .dep-datepicker-label {
+  :is(.hl-app--employee, .hl-app--manager) .dep-datepicker-label {
     color: var(--dep-muted);
     font-size: 13px;
   }
 
-  .hl-app--employee .dep-datepicker-selected {
+  :is(.hl-app--employee, .hl-app--manager) .dep-datepicker-selected {
     color: var(--dep-muted);
     font-size: 28px;
     line-height: 34px;
     font-weight: 500;
   }
 
-  .hl-app--employee .dep-datepicker-head {
+  :is(.hl-app--employee, .hl-app--manager) .dep-datepicker-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
   }
 
-  .hl-app--employee .dep-datepicker-head .dep-dropdown-trigger {
+  :is(.hl-app--employee, .hl-app--manager) .dep-datepicker-head .dep-dropdown-trigger {
     color: var(--dep-ink);
     font-size: 16px;
   }
 
-  .hl-app--employee .dep-datepicker-nav {
+  :is(.hl-app--employee, .hl-app--manager) .dep-datepicker-nav {
     display: flex;
     gap: 4px;
   }
 
-  .hl-app--employee .dep-datepicker-nav button {
+  :is(.hl-app--employee, .hl-app--manager) .dep-datepicker-nav button {
     width: 40px;
     height: 40px;
     border: 0;
@@ -4366,21 +4367,21 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .dep-datepicker-weekdays,
-  .hl-app--employee .dep-datepicker-grid {
+  :is(.hl-app--employee, .hl-app--manager) .dep-datepicker-weekdays,
+  :is(.hl-app--employee, .hl-app--manager) .dep-datepicker-grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 2px;
     text-align: center;
   }
 
-  .hl-app--employee .dep-datepicker-weekdays span {
+  :is(.hl-app--employee, .hl-app--manager) .dep-datepicker-weekdays span {
     color: var(--dep-muted);
     font-size: 12px;
     padding: 4px 0;
   }
 
-  .hl-app--employee .dep-datepicker-day {
+  :is(.hl-app--employee, .hl-app--manager) .dep-datepicker-day {
     width: 36px;
     height: 36px;
     margin: 0 auto;
@@ -4392,28 +4393,28 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .dep-datepicker-day:disabled {
+  :is(.hl-app--employee, .hl-app--manager) .dep-datepicker-day:disabled {
     color: var(--dep-muted);
     opacity: 0.45;
     cursor: not-allowed;
   }
 
-  .hl-app--employee .dep-datepicker-day[data-today="true"] {
+  :is(.hl-app--employee, .hl-app--manager) .dep-datepicker-day[data-today="true"] {
     border: 1px solid var(--dep-accent);
   }
 
-  .hl-app--employee .dep-datepicker-day[data-selected="true"] {
+  :is(.hl-app--employee, .hl-app--manager) .dep-datepicker-day[data-selected="true"] {
     background: var(--dep-primary);
     color: #ffffff;
   }
 
-  .hl-app--employee .dep-datepicker-actions {
+  :is(.hl-app--employee, .hl-app--manager) .dep-datepicker-actions {
     display: flex;
     justify-content: flex-end;
     gap: 8px;
   }
 
-  .hl-app--employee .dep-link-button {
+  :is(.hl-app--employee, .hl-app--manager) .dep-link-button {
     min-height: 40px;
     padding: 0 12px;
     border: 0;
@@ -4425,13 +4426,13 @@ textarea {
   }
 
   /* Leave */
-  .hl-app--employee .dep-leave {
+  :is(.hl-app--employee, .hl-app--manager) .dep-leave {
     display: flex;
     flex-direction: column;
     min-height: calc(100vh - 190px);
   }
 
-  .hl-app--employee .dep-leave-empty {
+  :is(.hl-app--employee, .hl-app--manager) .dep-leave-empty {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
@@ -4444,42 +4445,42 @@ textarea {
     line-height: 22px;
   }
 
-  .hl-app--employee .dep-leave-empty p {
+  :is(.hl-app--employee, .hl-app--manager) .dep-leave-empty p {
     margin: 0;
   }
 
-  .hl-app--employee .dep-leave-list {
+  :is(.hl-app--employee, .hl-app--manager) .dep-leave-list {
     display: flex;
     flex-direction: column;
     gap: 12px;
   }
 
-  .hl-app--employee .dep-leave-card {
+  :is(.hl-app--employee, .hl-app--manager) .dep-leave-card {
     gap: 8px;
   }
 
-  .hl-app--employee .dep-leave-card-head {
+  :is(.hl-app--employee, .hl-app--manager) .dep-leave-card-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
   }
 
-  .hl-app--employee .dep-leave-reason,
-  .hl-app--employee .dep-leave-note {
+  :is(.hl-app--employee, .hl-app--manager) .dep-leave-reason,
+  :is(.hl-app--employee, .hl-app--manager) .dep-leave-note {
     margin: 0;
     color: var(--dep-muted);
     font-size: 14px;
     line-height: 20px;
   }
 
-  .hl-app--employee .dep-balance-row {
+  :is(.hl-app--employee, .hl-app--manager) .dep-balance-row {
     display: flex;
     flex-wrap: wrap;
     gap: 8px;
   }
 
-  .hl-app--employee .dep-balance-chip {
+  :is(.hl-app--employee, .hl-app--manager) .dep-balance-chip {
     padding: 6px 10px;
     border-radius: 999px;
     background: var(--dep-card);
@@ -4487,7 +4488,7 @@ textarea {
     font-size: 13px;
   }
 
-  .hl-app--employee .dep-fab {
+  :is(.hl-app--employee, .hl-app--manager) .dep-fab {
     position: fixed;
     right: 20px;
     bottom: 96px;
@@ -4507,21 +4508,21 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .dep-field {
+  :is(.hl-app--employee, .hl-app--manager) .dep-field {
     display: flex;
     flex-direction: column;
     gap: 6px;
     min-width: 0;
   }
 
-  .hl-app--employee .dep-field label {
+  :is(.hl-app--employee, .hl-app--manager) .dep-field label {
     color: var(--dep-muted);
     font-size: 12px;
     line-height: 16px;
     font-weight: 500;
   }
 
-  .hl-app--employee .dep-input {
+  :is(.hl-app--employee, .hl-app--manager) .dep-input {
     width: 100%;
     min-height: 44px;
     padding: 10px 12px;
@@ -4533,17 +4534,17 @@ textarea {
   }
 
   /* Shift detail */
-  .hl-app--employee .dep-shift-page {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-page {
     gap: 0;
     padding-top: 4px;
   }
 
-  .hl-app--employee .dep-shift-rows {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-rows {
     display: flex;
     flex-direction: column;
   }
 
-  .hl-app--employee .dep-shift-row {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-row {
     display: flex;
     align-items: center;
     gap: 14px;
@@ -4554,7 +4555,7 @@ textarea {
     text-decoration: none;
   }
 
-  .hl-app--employee .dep-shift-icon {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-icon {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -4564,12 +4565,12 @@ textarea {
     color: var(--dep-muted);
   }
 
-  .hl-app--employee .dep-shift-icon svg {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-icon svg {
     width: 22px;
     height: 22px;
   }
 
-  .hl-app--employee .dep-shift-copy {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-copy {
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -4577,50 +4578,50 @@ textarea {
     flex: 1 1 auto;
   }
 
-  .hl-app--employee .dep-shift-copy strong {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-copy strong {
     font-size: 16px;
     line-height: 22px;
     font-weight: 500;
   }
 
-  .hl-app--employee .dep-shift-copy span {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-copy span {
     color: var(--dep-muted);
     font-size: 14px;
     line-height: 19px;
   }
 
-  .hl-app--employee .dep-shift-identity {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-identity {
     gap: 10px;
   }
 
-  .hl-app--employee .dep-shift-primary {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-primary {
     font-size: 15px;
     font-weight: 500;
   }
 
-  .hl-app--employee .dep-shift-note strong {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-note strong {
     font-weight: 400;
     white-space: pre-wrap;
   }
 
-  .hl-app--employee .dep-shift-actions {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-actions {
     padding: 16px 0 8px;
   }
 
-  .hl-app--employee .dep-shift-footer {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-footer {
     display: flex;
     flex-direction: column;
     gap: 12px;
   }
 
-  .hl-app--employee .dep-shift-footer p {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-footer p {
     margin: 0;
     color: var(--dep-muted);
     font-size: 14px;
     text-align: center;
   }
 
-  .hl-app--employee .dep-shift-action-note {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-action-note {
     margin: 0 0 10px;
     color: var(--dep-muted);
     font-size: 14px;
@@ -4628,19 +4629,19 @@ textarea {
   }
 
   /* Schedule day list + week grid */
-  .hl-app--employee [data-testid="schedule-toolbar"] {
+  :is(.hl-app--employee, .hl-app--manager) [data-testid="schedule-toolbar"] {
     display: none;
   }
 
-  .hl-app--employee .hl-page:has(.hl-dep-schedule) {
+  :is(.hl-app--employee, .hl-app--manager) .hl-page:has(.hl-dep-schedule) {
     gap: 0;
   }
 
-  .hl-app--employee .hl-stack:has(.hl-dep-schedule) {
+  :is(.hl-app--employee, .hl-app--manager) .hl-stack:has(.hl-dep-schedule) {
     gap: 0;
   }
 
-  .hl-app--employee .hl-dep-schedule {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-schedule {
     display: flex;
     flex-direction: column;
     margin: -12px -16px 0;
@@ -4648,7 +4649,7 @@ textarea {
     background: var(--dep-canvas);
   }
 
-  .hl-app--employee .hl-dep-datebar {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-datebar {
     position: relative;
     display: flex;
     align-items: center;
@@ -4659,7 +4660,7 @@ textarea {
     background: var(--dep-header);
   }
 
-  .hl-app--employee .hl-dep-datebar > button {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-datebar > button {
     width: 40px;
     height: 40px;
     border: 0;
@@ -4670,7 +4671,7 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .hl-dep-datebar .hl-dep-datebar-label {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-datebar .hl-dep-datebar-label {
     width: auto;
     padding: 0 8px;
     border-radius: 8px;
@@ -4679,7 +4680,7 @@ textarea {
     font-weight: 600;
   }
 
-  .hl-app--employee .hl-dep-datebar-handle {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-datebar-handle {
     position: absolute;
     left: 50%;
     bottom: 3px;
@@ -4691,7 +4692,7 @@ textarea {
     transform: translateX(-50%);
   }
 
-  .hl-app--employee .hl-dep-month-handle {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-month-handle {
     position: relative;
     align-self: center;
     width: 60px;
@@ -4702,7 +4703,7 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .hl-dep-month-handle::after {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-month-handle::after {
     content: "";
     position: absolute;
     left: 50%;
@@ -4715,21 +4716,21 @@ textarea {
     transform: translateX(-50%);
   }
 
-  .hl-app--employee .hl-dep-calendar {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-calendar {
     padding: 6px 16px 12px;
     background: var(--dep-header);
     border-bottom: 1px solid var(--dep-line);
   }
 
-  .hl-app--employee .hl-dep-calendar-head {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-calendar-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     margin-bottom: 6px;
   }
 
-  .hl-app--employee .hl-dep-calendar-month,
-  .hl-app--employee .hl-dep-calendar-nav button {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-calendar-month,
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-calendar-nav button {
     border: 0;
     background: transparent;
     color: var(--dep-accent);
@@ -4738,33 +4739,33 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .hl-dep-calendar-nav {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-calendar-nav {
     display: flex;
     gap: 6px;
   }
 
-  .hl-app--employee .hl-dep-calendar-nav button {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-calendar-nav button {
     width: 32px;
     height: 32px;
     border-radius: 50%;
     font-size: 20px;
   }
 
-  .hl-app--employee .hl-dep-calendar-weekdays,
-  .hl-app--employee .hl-dep-calendar-grid {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-calendar-weekdays,
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-calendar-grid {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: 2px;
     text-align: center;
   }
 
-  .hl-app--employee .hl-dep-calendar-weekdays span {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-calendar-weekdays span {
     padding: 2px 0;
     color: var(--dep-muted);
     font-size: 11px;
   }
 
-  .hl-app--employee .hl-dep-calendar-day {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-calendar-day {
     width: 34px;
     height: 34px;
     margin: 0 auto;
@@ -4776,29 +4777,29 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .hl-dep-calendar-day[data-today="true"] {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-calendar-day[data-today="true"] {
     background: var(--dep-today-bg);
     color: var(--dep-canvas);
     font-weight: 700;
   }
 
-  .hl-app--employee[data-dep-theme="light"] .hl-dep-calendar-day[data-today="true"] {
+  :is(.hl-app--employee, .hl-app--manager)[data-dep-theme="light"] .hl-dep-calendar-day[data-today="true"] {
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .hl-dep-calendar-day[data-selected="true"] {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-calendar-day[data-selected="true"] {
     background: var(--dep-selected-bg);
     color: #ffffff;
     font-weight: 700;
   }
 
-  .hl-app--employee .hl-dep-day-content {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-day-content {
     flex: 1 1 auto;
     display: flex;
     flex-direction: column;
   }
 
-  .hl-app--employee .hl-dep-area-band {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-area-band {
     margin: 0;
     padding: 8px 16px;
     background: var(--dep-area-band);
@@ -4808,7 +4809,7 @@ textarea {
     font-weight: 500;
   }
 
-  .hl-app--employee .hl-dep-shift-row {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-shift-row {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -4821,23 +4822,23 @@ textarea {
     text-decoration: none;
   }
 
-  .hl-app--employee .hl-dep-shift-copy {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-shift-copy {
     flex: 1 1 auto;
   }
 
-  .hl-app--employee .hl-dep-shift-copy strong {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-shift-copy strong {
     font-size: 16px;
     line-height: 22px;
     font-weight: 600;
   }
 
-  .hl-app--employee .hl-dep-shift-copy span {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-shift-copy span {
     color: var(--dep-muted);
     font-size: 14px;
     line-height: 19px;
   }
 
-  .hl-app--employee .hl-dep-schedule-empty {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-schedule-empty {
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -4852,19 +4853,19 @@ textarea {
     text-align: center;
   }
 
-  .hl-app--employee .hl-dep-weekgrid-wrap {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-weekgrid-wrap {
     display: flex;
     flex-direction: column;
     min-width: 0;
   }
 
-  .hl-app--employee .hl-dep-week-strip {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-week-strip {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
     background: var(--dep-header);
   }
 
-  .hl-app--employee .hl-dep-week-day {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-week-day {
     position: relative;
     display: flex;
     flex-direction: column;
@@ -4879,14 +4880,14 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .hl-dep-week-day strong {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-week-day strong {
     color: var(--dep-ink);
     font-size: 15px;
     line-height: 19px;
     font-weight: 700;
   }
 
-  .hl-app--employee .hl-dep-week-day[data-selected="true"]::after {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-week-day[data-selected="true"]::after {
     content: "";
     position: absolute;
     left: 50%;
@@ -4898,18 +4899,18 @@ textarea {
     transform: translateX(-50%);
   }
 
-  .hl-app--employee .hl-dep-weekgrid {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-weekgrid {
     flex: 1 1 auto;
     padding: 12px 0 28px;
     background: var(--dep-grid-canvas);
     overflow-x: hidden;
   }
 
-  .hl-app--employee .hl-dep-week-area {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-week-area {
     margin-bottom: 16px;
   }
 
-  .hl-app--employee .hl-dep-area-pill {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-area-pill {
     width: fit-content;
     max-width: 86%;
     margin: 0 auto 10px;
@@ -4925,12 +4926,12 @@ textarea {
     text-overflow: ellipsis;
   }
 
-  .hl-app--employee .hl-dep-week-cols {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-week-cols {
     display: grid;
     grid-template-columns: repeat(7, minmax(0, 1fr));
   }
 
-  .hl-app--employee .hl-dep-week-cell {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-week-cell {
     display: flex;
     flex-direction: column;
     gap: 3px;
@@ -4939,15 +4940,15 @@ textarea {
     border-left: 1px solid var(--dep-grid-line);
   }
 
-  .hl-app--employee .hl-dep-week-cell:last-child {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-week-cell:last-child {
     border-right: 1px solid var(--dep-grid-line);
   }
 
-  .hl-app--employee .hl-dep-week-cell[data-selected="true"] {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-week-cell[data-selected="true"] {
     background: rgba(204, 184, 255, 0.07);
   }
 
-  .hl-app--employee .hl-dep-week-block {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-week-block {
     position: relative;
     display: flex;
     flex-direction: column;
@@ -4963,16 +4964,16 @@ textarea {
     overflow: hidden;
   }
 
-  .hl-app--employee .hl-dep-block-name {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-block-name {
     font-weight: 600;
   }
 
-  .hl-app--employee .hl-dep-block-person {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-block-person {
     color: #8fe0a0;
     font-size: 10px;
   }
 
-  .hl-app--employee .hl-dep-block-badge {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-block-badge {
     position: absolute;
     left: 0;
     right: 0;
@@ -4986,21 +4987,21 @@ textarea {
     color: #ffffff;
   }
 
-  .hl-app--employee .hl-dep-badge-open {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-badge-open {
     background: #ba4892;
   }
 
-  .hl-app--employee .hl-dep-badge-pending {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-badge-pending {
     background: #6e6a7c;
   }
 
   /* Team hub */
-  .hl-app--employee .hl-page:has([data-testid="team-page"]) .hl-site,
-  .hl-app--employee [data-testid="team-page"] {
+  :is(.hl-app--employee, .hl-app--manager) .hl-page:has([data-testid="team-page"]) .hl-site,
+  :is(.hl-app--employee, .hl-app--manager) [data-testid="team-page"] {
     gap: 16px;
   }
 
-  .hl-app--employee section[aria-labelledby="team-news-title"] {
+  :is(.hl-app--employee, .hl-app--manager) section[aria-labelledby="team-news-title"] {
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -5009,11 +5010,11 @@ textarea {
     gap: 12px;
   }
 
-  .hl-app--employee section[aria-labelledby="team-news-title"] .hl-page-kicker {
+  :is(.hl-app--employee, .hl-app--manager) section[aria-labelledby="team-news-title"] .hl-page-kicker {
     display: none;
   }
 
-  .hl-app--employee .hl-dep-seeall {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-seeall {
     border: 0;
     background: transparent;
     color: var(--dep-accent);
@@ -5022,7 +5023,7 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .hl-news-feed {
+  :is(.hl-app--employee, .hl-app--manager) .hl-news-feed {
     flex-direction: row;
     gap: 12px;
     overflow-x: auto;
@@ -5030,12 +5031,12 @@ textarea {
     scroll-snap-type: x mandatory;
   }
 
-  .hl-app--employee .hl-news-feed[data-expanded="true"] {
+  :is(.hl-app--employee, .hl-app--manager) .hl-news-feed[data-expanded="true"] {
     flex-direction: column;
     overflow-x: visible;
   }
 
-  .hl-app--employee .hl-news-post {
+  :is(.hl-app--employee, .hl-app--manager) .hl-news-post {
     flex: 0 0 78%;
     min-width: 78%;
     gap: 10px;
@@ -5047,19 +5048,19 @@ textarea {
     box-shadow: var(--dep-shadow);
   }
 
-  .hl-app--employee .hl-news-feed[data-expanded="true"] .hl-news-post {
+  :is(.hl-app--employee, .hl-app--manager) .hl-news-feed[data-expanded="true"] .hl-news-post {
     flex: 1 1 auto;
     min-width: 0;
   }
 
-  .hl-app--employee .hl-news-title {
+  :is(.hl-app--employee, .hl-app--manager) .hl-news-title {
     color: var(--dep-ink);
     font-size: 15px;
     line-height: 20px;
     font-weight: 600;
   }
 
-  .hl-app--employee .hl-news-body {
+  :is(.hl-app--employee, .hl-app--manager) .hl-news-body {
     color: var(--dep-ink);
     font-size: 15px;
     line-height: 21px;
@@ -5069,18 +5070,18 @@ textarea {
     overflow: hidden;
   }
 
-  .hl-app--employee .hl-news-feed[data-expanded="true"] .hl-news-body {
+  :is(.hl-app--employee, .hl-app--manager) .hl-news-feed[data-expanded="true"] .hl-news-body {
     display: block;
     -webkit-line-clamp: unset;
     overflow: visible;
   }
 
-  .hl-app--employee .hl-dep-news-counters {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-news-counters {
     display: flex;
     gap: 8px;
   }
 
-  .hl-app--employee .hl-dep-news-counters span {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-news-counters span {
     padding: 4px 9px;
     border-radius: 8px;
     background: var(--dep-chip);
@@ -5089,13 +5090,13 @@ textarea {
     line-height: 16px;
   }
 
-  .hl-app--employee .hl-news-author {
+  :is(.hl-app--employee, .hl-app--manager) .hl-news-author {
     color: var(--dep-muted);
     font-size: 13px;
     font-weight: 400;
   }
 
-  .hl-app--employee .hl-card[data-testid="messaging"] {
+  :is(.hl-app--employee, .hl-app--manager) .hl-card[data-testid="messaging"] {
     padding: 0;
     border: 0;
     border-radius: 0;
@@ -5104,24 +5105,24 @@ textarea {
     gap: 12px;
   }
 
-  .hl-app--employee .hl-card[data-testid="messaging"] .hl-page-kicker {
+  :is(.hl-app--employee, .hl-app--manager) .hl-card[data-testid="messaging"] .hl-page-kicker {
     display: none;
   }
 
-  .hl-app--employee .hl-card[data-testid="messaging"] .hl-team-msg-actions .hl-btn {
+  :is(.hl-app--employee, .hl-app--manager) .hl-card[data-testid="messaging"] .hl-team-msg-actions .hl-btn {
     min-height: 40px;
     padding: 0 12px;
     font-size: 13px;
   }
 
-  .hl-app--employee .hl-filter-chips {
+  :is(.hl-app--employee, .hl-app--manager) .hl-filter-chips {
     flex-wrap: nowrap;
     overflow-x: auto;
     gap: 8px;
     padding-bottom: 4px;
   }
 
-  .hl-app--employee .hl-chip {
+  :is(.hl-app--employee, .hl-app--manager) .hl-chip {
     flex: 0 0 auto;
     min-height: 40px;
     padding: 0 16px;
@@ -5133,18 +5134,18 @@ textarea {
     font-weight: 500;
   }
 
-  .hl-app--employee .hl-chip[aria-pressed="true"] {
+  :is(.hl-app--employee, .hl-app--manager) .hl-chip[aria-pressed="true"] {
     border-color: var(--dep-accent);
     background: var(--dep-accent-soft);
     color: var(--dep-ink);
     font-weight: 600;
   }
 
-  .hl-app--employee .hl-team-msg-grid {
+  :is(.hl-app--employee, .hl-app--manager) .hl-team-msg-grid {
     display: block;
   }
 
-  .hl-app--employee .hl-conversation-list {
+  :is(.hl-app--employee, .hl-app--manager) .hl-conversation-list {
     gap: 0;
     padding: 0 16px;
     background: var(--dep-card);
@@ -5153,7 +5154,7 @@ textarea {
     box-shadow: var(--dep-shadow);
   }
 
-  .hl-app--employee .hl-conversation-item {
+  :is(.hl-app--employee, .hl-app--manager) .hl-conversation-item {
     align-items: center;
     gap: 12px;
     min-height: 72px;
@@ -5165,16 +5166,16 @@ textarea {
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .hl-conversation-item:last-child {
+  :is(.hl-app--employee, .hl-app--manager) .hl-conversation-item:last-child {
     border-bottom: 0;
   }
 
-  .hl-app--employee .hl-conversation-item:hover,
-  .hl-app--employee .hl-conversation-item[data-active="true"] {
+  :is(.hl-app--employee, .hl-app--manager) .hl-conversation-item:hover,
+  :is(.hl-app--employee, .hl-app--manager) .hl-conversation-item[data-active="true"] {
     background: transparent;
   }
 
-  .hl-app--employee .hl-dep-conversation-avatar {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-conversation-avatar {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -5188,42 +5189,42 @@ textarea {
     font-weight: 700;
   }
 
-  .hl-app--employee .hl-conversation-name {
+  :is(.hl-app--employee, .hl-app--manager) .hl-conversation-name {
     color: var(--dep-ink);
     font-size: 16px;
     line-height: 21px;
     font-weight: 600;
   }
 
-  .hl-app--employee .hl-conversation-time {
+  :is(.hl-app--employee, .hl-app--manager) .hl-conversation-time {
     color: var(--dep-muted);
     font-size: 12px;
   }
 
-  .hl-app--employee .hl-conversation-preview {
+  :is(.hl-app--employee, .hl-app--manager) .hl-conversation-preview {
     color: var(--dep-muted);
     font-size: 14px;
     line-height: 19px;
     -webkit-line-clamp: 1;
   }
 
-  .hl-app--employee .hl-unread-badge {
+  :is(.hl-app--employee, .hl-app--manager) .hl-unread-badge {
     background: var(--dep-primary);
     color: #ffffff;
   }
 
-  .hl-app--employee .hl-thread-empty {
+  :is(.hl-app--employee, .hl-app--manager) .hl-thread-empty {
     display: none;
   }
 
-  .hl-app--employee .hl-thread {
+  :is(.hl-app--employee, .hl-app--manager) .hl-thread {
     padding: 0;
     border: 0;
     border-radius: 0;
     background: var(--dep-canvas);
   }
 
-  .hl-app--employee .hl-card[data-testid="messaging"][data-thread-open="true"] {
+  :is(.hl-app--employee, .hl-app--manager) .hl-card[data-testid="messaging"][data-thread-open="true"] {
     position: fixed;
     inset: 0;
     z-index: 75;
@@ -5234,40 +5235,40 @@ textarea {
     background: var(--dep-canvas);
   }
 
-  .hl-app--employee
+  :is(.hl-app--employee, .hl-app--manager)
     .hl-card[data-testid="messaging"][data-thread-open="true"]
     > .hl-row,
-  .hl-app--employee
+  :is(.hl-app--employee, .hl-app--manager)
     .hl-card[data-testid="messaging"][data-thread-open="true"]
     > .hl-filter-chips,
-  .hl-app--employee .hl-card[data-testid="messaging"][data-thread-open="true"] .hl-conversation-list,
-  .hl-app--employee
+  :is(.hl-app--employee, .hl-app--manager) .hl-card[data-testid="messaging"][data-thread-open="true"] .hl-conversation-list,
+  :is(.hl-app--employee, .hl-app--manager)
     .hl-card[data-testid="messaging"][data-thread-open="true"]
     .hl-shimmer-list {
     display: none;
   }
 
-  .hl-app--employee .hl-card[data-testid="messaging"][data-thread-open="true"] .hl-team-msg-grid {
+  :is(.hl-app--employee, .hl-app--manager) .hl-card[data-testid="messaging"][data-thread-open="true"] .hl-team-msg-grid {
     display: flex;
     flex: 1 1 auto;
     min-height: 0;
   }
 
-  .hl-app--employee .hl-card[data-testid="messaging"][data-thread-open="true"] .hl-thread {
+  :is(.hl-app--employee, .hl-app--manager) .hl-card[data-testid="messaging"][data-thread-open="true"] .hl-thread {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
   }
 
-  .hl-app--employee .hl-thread-head {
+  :is(.hl-app--employee, .hl-app--manager) .hl-thread-head {
     min-height: 56px;
     padding: 8px 12px;
     background: var(--dep-header);
     border-bottom: 1px solid var(--dep-line);
   }
 
-  .hl-app--employee .hl-dep-thread-back {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-thread-back {
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -5281,14 +5282,14 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .hl-thread-messages {
+  :is(.hl-app--employee, .hl-app--manager) .hl-thread-messages {
     flex: 1 1 auto;
     gap: 12px;
     padding: 12px 16px;
     overflow-y: auto;
   }
 
-  .hl-app--employee .hl-message {
+  :is(.hl-app--employee, .hl-app--manager) .hl-message {
     align-items: flex-end;
     padding: 12px 14px;
     border: 1px solid var(--dep-input-border);
@@ -5296,25 +5297,25 @@ textarea {
     background: transparent;
   }
 
-  .hl-app--employee .hl-message-avatar {
+  :is(.hl-app--employee, .hl-app--manager) .hl-message-avatar {
     width: 28px;
     height: 28px;
     background: var(--dep-accent-soft);
     color: var(--dep-accent);
   }
 
-  .hl-app--employee .hl-message-meta strong {
+  :is(.hl-app--employee, .hl-app--manager) .hl-message-meta strong {
     color: var(--dep-ink);
     font-size: 14px;
   }
 
-  .hl-app--employee .hl-message-body {
+  :is(.hl-app--employee, .hl-app--manager) .hl-message-body {
     color: var(--dep-ink);
     font-size: 15px;
     line-height: 21px;
   }
 
-  .hl-app--employee .hl-composer {
+  :is(.hl-app--employee, .hl-app--manager) .hl-composer {
     align-items: center;
     gap: 8px;
     padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
@@ -5322,28 +5323,28 @@ textarea {
     background: var(--dep-canvas);
   }
 
-  .hl-app--employee .hl-composer .hl-field {
+  :is(.hl-app--employee, .hl-app--manager) .hl-composer .hl-field {
     flex: 1 1 auto;
     flex-wrap: nowrap;
   }
 
-  .hl-app--employee .hl-composer .hl-label {
+  :is(.hl-app--employee, .hl-app--manager) .hl-composer .hl-label {
     display: none;
   }
 
-  .hl-app--employee .hl-composer .hl-input {
+  :is(.hl-app--employee, .hl-app--manager) .hl-composer .hl-input {
     min-height: 44px;
     border-radius: 999px;
     padding: 10px 16px;
   }
 
-  .hl-app--employee .hl-composer .hl-btn {
+  :is(.hl-app--employee, .hl-app--manager) .hl-composer .hl-btn {
     min-width: 44px;
     min-height: 44px;
     padding: 0 14px;
   }
 
-  .hl-app--employee .hl-dep-shimmer-list {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-shimmer-list {
     display: flex;
     flex-direction: column;
     gap: 10px;
@@ -5352,7 +5353,7 @@ textarea {
     border-radius: 16px;
   }
 
-  .hl-app--employee .hl-dep-shimmer-row {
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-shimmer-row {
     height: 42px;
     border-radius: 10px;
     background: linear-gradient(
@@ -5372,21 +5373,21 @@ textarea {
   }
 
   /* Timesheets */
-  .hl-app--employee .dep-timesheets {
+  :is(.hl-app--employee, .hl-app--manager) .dep-timesheets {
     gap: 12px;
   }
 
-  .hl-app--employee .dep-timesheets > .hl-stat-row {
+  :is(.hl-app--employee, .hl-app--manager) .dep-timesheets > .hl-stat-row {
     display: none;
   }
 
-  .hl-app--employee .dep-timesheets-loading {
+  :is(.hl-app--employee, .hl-app--manager) .dep-timesheets-loading {
     display: flex;
     justify-content: center;
     padding: 72px 0;
   }
 
-  .hl-app--employee .dep-spinner {
+  :is(.hl-app--employee, .hl-app--manager) .dep-spinner {
     width: 30px;
     height: 30px;
     border: 3px solid transparent;
@@ -5402,7 +5403,7 @@ textarea {
     }
   }
 
-  .hl-app--employee .hl-ts-week {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-week {
     gap: 0;
     padding: 16px;
     background: var(--dep-card);
@@ -5411,37 +5412,37 @@ textarea {
     box-shadow: var(--dep-shadow);
   }
 
-  .hl-app--employee .hl-ts-week-head {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-week-head {
     flex-wrap: nowrap;
     align-items: center;
     padding-bottom: 12px;
     border-bottom: 1px solid var(--dep-line);
   }
 
-  .hl-app--employee .hl-ts-week-head .hl-card-title {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-week-head .hl-card-title {
     color: var(--dep-ink);
     font-size: 16px;
     line-height: 22px;
     font-weight: 700;
   }
 
-  .hl-app--employee .hl-ts-week-head .hl-meta {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-week-head .hl-meta {
     color: var(--dep-muted);
     font-size: 13px;
   }
 
-  .hl-app--employee .hl-ts-week-total {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-week-total {
     color: var(--dep-muted);
     font-size: 14px;
     line-height: 20px;
     font-weight: 400;
   }
 
-  .hl-app--employee .hl-ts-entries {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entries {
     gap: 0;
   }
 
-  .hl-app--employee .hl-ts-entry {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entry {
     gap: 8px;
     padding: 12px 0;
     border: 0;
@@ -5450,23 +5451,23 @@ textarea {
     background: transparent;
   }
 
-  .hl-app--employee .hl-ts-entry:last-child {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entry:last-child {
     border-bottom: 0;
     padding-bottom: 0;
   }
 
-  .hl-app--employee .hl-ts-entry-head {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entry-head {
     gap: 8px;
   }
 
-  .hl-app--employee .hl-ts-date {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-date {
     color: var(--dep-ink);
     font-size: 15px;
     line-height: 21px;
     font-weight: 700;
   }
 
-  .hl-app--employee .hl-ts-entry-head .hl-pill {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entry-head .hl-pill {
     padding: 3px 9px;
     border: 1px solid var(--dep-input-border);
     border-radius: 999px;
@@ -5476,37 +5477,37 @@ textarea {
     line-height: 16px;
   }
 
-  .hl-app--employee .hl-ts-entry-head .hl-pill::before {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entry-head .hl-pill::before {
     content: "● ";
   }
 
-  .hl-app--employee .hl-ts-entry-head .hl-pill-pending {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entry-head .hl-pill-pending {
     border-color: #d4cca0;
     background: #fef8ec;
     color: #1c1830;
   }
 
-  .hl-app--employee[data-dep-theme="dark"] .hl-ts-entry-head .hl-pill-pending {
+  :is(.hl-app--employee, .hl-app--manager)[data-dep-theme="dark"] .hl-ts-entry-head .hl-pill-pending {
     border-color: #e8c06a;
     background: #282218;
     color: #f8f8fc;
   }
 
-  .hl-app--employee .hl-ts-entry-head .hl-pill-approved {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entry-head .hl-pill-approved {
     border-color: #289460;
     background: #0d2b1f;
     color: #f8f8fc;
   }
 
-  .hl-app--employee .hl-ts-entry-head .hl-pill-pending::before {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entry-head .hl-pill-pending::before {
     color: #c2a442;
   }
 
-  .hl-app--employee .hl-ts-entry-head .hl-pill-approved::before {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entry-head .hl-pill-approved::before {
     color: #2ecc71;
   }
 
-  .hl-app--employee .hl-ts-entry-grid {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entry-grid {
     display: flex;
     flex-direction: column;
     gap: 2px;
@@ -5515,42 +5516,42 @@ textarea {
     line-height: 19px;
   }
 
-  .hl-app--employee .hl-ts-entry-grid [data-testid="entry-actual"] {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entry-grid [data-testid="entry-actual"] {
     color: var(--dep-ink);
     font-size: 15px;
     line-height: 21px;
   }
 
-  .hl-app--employee .hl-ts-entry-grid span,
-  .hl-app--employee .hl-ts-notes,
-  .hl-app--employee .hl-ts-rejection {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entry-grid span,
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-notes,
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-rejection {
     color: var(--dep-muted);
   }
 
-  .hl-app--employee .hl-ts-entry-actions {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entry-actions {
     gap: 8px;
   }
 
-  .hl-app--employee .hl-ts-entry-actions .hl-btn {
+  :is(.hl-app--employee, .hl-app--manager) .hl-ts-entry-actions .hl-btn {
     min-height: 40px;
   }
 
-  .hl-app--employee .dep-ts-form {
+  :is(.hl-app--employee, .hl-app--manager) .dep-ts-form {
     gap: 12px;
   }
 
-  .hl-app--employee .dep-ts-form .dep-card {
+  :is(.hl-app--employee, .hl-app--manager) .dep-ts-form .dep-card {
     gap: 4px;
     padding: 12px 14px;
   }
 
-  .hl-app--employee .dep-ts-fieldgrid {
+  :is(.hl-app--employee, .hl-app--manager) .dep-ts-fieldgrid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 12px;
   }
 
-  .hl-app--employee .dep-ts-total {
+  :is(.hl-app--employee, .hl-app--manager) .dep-ts-total {
     flex-direction: row;
     align-items: center;
     justify-content: space-between;
@@ -5559,17 +5560,17 @@ textarea {
     font-weight: 500;
   }
 
-  .hl-app--employee .dep-input-inline {
+  :is(.hl-app--employee, .hl-app--manager) .dep-input-inline {
     width: auto;
     max-width: 60%;
   }
 
   /* Sub pages: upcoming and available shifts */
-  .hl-app--employee .dep-subpage {
+  :is(.hl-app--employee, .hl-app--manager) .dep-subpage {
     gap: 14px;
   }
 
-  .hl-app--employee .dep-week-card {
+  :is(.hl-app--employee, .hl-app--manager) .dep-week-card {
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -5580,26 +5581,26 @@ textarea {
     box-shadow: var(--dep-shadow);
   }
 
-  .hl-app--employee .dep-week-card-head {
+  :is(.hl-app--employee, .hl-app--manager) .dep-week-card-head {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: 10px;
   }
 
-  .hl-app--employee .dep-week-card-head h2 {
+  :is(.hl-app--employee, .hl-app--manager) .dep-week-card-head h2 {
     margin: 0;
     font-size: 18px;
     line-height: 24px;
     font-weight: 700;
   }
 
-  .hl-app--employee .dep-week-card-head span {
+  :is(.hl-app--employee, .hl-app--manager) .dep-week-card-head span {
     color: var(--dep-muted);
     font-size: 14px;
   }
 
-  .hl-app--employee .dep-shift-list {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-list {
     list-style: none;
     margin: 0;
     padding: 0;
@@ -5608,7 +5609,7 @@ textarea {
     gap: 0;
   }
 
-  .hl-app--employee .dep-shift-list-row {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-list-row {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -5618,45 +5619,45 @@ textarea {
     text-decoration: none;
   }
 
-  .hl-app--employee .dep-shift-list-copy {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-list-copy {
     display: flex;
     flex-direction: column;
     gap: 2px;
     min-width: 0;
   }
 
-  .hl-app--employee .dep-shift-list-copy strong {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-list-copy strong {
     font-size: 15px;
     line-height: 21px;
     font-weight: 600;
   }
 
-  .hl-app--employee .dep-shift-list-copy span {
+  :is(.hl-app--employee, .hl-app--manager) .dep-shift-list-copy span {
     color: var(--dep-muted);
     font-size: 14px;
     line-height: 19px;
   }
 
-  .hl-app--employee .dep-available-list {
+  :is(.hl-app--employee, .hl-app--manager) .dep-available-list {
     display: flex;
     flex-direction: column;
     gap: 14px;
   }
 
-  .hl-app--employee .dep-available-group {
+  :is(.hl-app--employee, .hl-app--manager) .dep-available-group {
     display: flex;
     flex-direction: column;
     gap: 8px;
   }
 
-  .hl-app--employee .dep-section-label {
+  :is(.hl-app--employee, .hl-app--manager) .dep-section-label {
     margin: 4px 0 0;
     color: var(--dep-muted);
     font-size: 15px;
     font-weight: 500;
   }
 
-  .hl-app--employee .dep-available-card {
+  :is(.hl-app--employee, .hl-app--manager) .dep-available-card {
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -5669,32 +5670,32 @@ textarea {
     box-shadow: var(--dep-shadow);
   }
 
-  .hl-app--employee .dep-available-card-head h2 {
+  :is(.hl-app--employee, .hl-app--manager) .dep-available-card-head h2 {
     margin: 0;
     font-size: 18px;
     line-height: 24px;
     font-weight: 700;
   }
 
-  .hl-app--employee .dep-available-card-body {
+  :is(.hl-app--employee, .hl-app--manager) .dep-available-card-body {
     display: flex;
     flex-direction: column;
     align-items: flex-start;
     gap: 6px;
   }
 
-  .hl-app--employee .dep-available-card-body strong {
+  :is(.hl-app--employee, .hl-app--manager) .dep-available-card-body strong {
     font-size: 16px;
     line-height: 22px;
     font-weight: 500;
   }
 
-  .hl-app--employee .dep-available-card-body > span:not(.dep-status-pill) {
+  :is(.hl-app--employee, .hl-app--manager) .dep-available-card-body > span:not(.dep-status-pill) {
     color: var(--dep-muted);
     font-size: 14px;
   }
 
-  .hl-app--employee .dep-empty-note {
+  :is(.hl-app--employee, .hl-app--manager) .dep-empty-note {
     margin: 0;
     padding: 32px 16px;
     color: var(--dep-muted);
@@ -5703,11 +5704,11 @@ textarea {
   }
 
   /* Generic adjustments for existing sub screens (profile, payroll, notifications, calendar) */
-  .hl-app--employee .hl-cal-mobile {
+  :is(.hl-app--employee, .hl-app--manager) .hl-cal-mobile {
     gap: 10px;
   }
 
-  .hl-app--employee .hl-mobile-day-chip {
+  :is(.hl-app--employee, .hl-app--manager) .hl-mobile-day-chip {
     min-height: 52px;
     background: var(--dep-card);
     border-color: var(--dep-line);
@@ -5715,14 +5716,14 @@ textarea {
     border-radius: 12px;
   }
 
-  .hl-app--employee .hl-mobile-day-chip[aria-pressed="true"],
-  .hl-app--employee .hl-mobile-day-chip[data-selected="true"] {
+  :is(.hl-app--employee, .hl-app--manager) .hl-mobile-day-chip[aria-pressed="true"],
+  :is(.hl-app--employee, .hl-app--manager) .hl-mobile-day-chip[data-selected="true"] {
     background: var(--dep-accent-soft);
     border-color: var(--dep-accent);
     color: var(--dep-accent);
   }
 
-  .hl-app--employee .hl-cal-card {
+  :is(.hl-app--employee, .hl-app--manager) .hl-cal-card {
     background: var(--dep-card);
     border: 1px solid var(--dep-line);
     border-left: 4px solid #1f9d3a;
@@ -5730,12 +5731,12 @@ textarea {
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .hl-totals {
+  :is(.hl-app--employee, .hl-app--manager) .hl-totals {
     background: var(--dep-accent-soft);
     color: var(--dep-accent);
   }
 
-  .hl-app--employee .hl-pill {
+  :is(.hl-app--employee, .hl-app--manager) .hl-pill {
     border: 1px solid transparent;
     border-radius: 999px;
     padding: 3px 9px;
@@ -5744,57 +5745,57 @@ textarea {
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .hl-pill-pending {
+  :is(.hl-app--employee, .hl-app--manager) .hl-pill-pending {
     border-color: #d4cca0;
     background: #fef8ec;
     color: #1c1830;
   }
 
-  .hl-app--employee .hl-pill-approved {
+  :is(.hl-app--employee, .hl-app--manager) .hl-pill-approved {
     border-color: #289460;
     background: #0d2b1f;
     color: #f8f8fc;
   }
 
-  .hl-app--employee .hl-pill-rejected {
+  :is(.hl-app--employee, .hl-app--manager) .hl-pill-rejected {
     border-color: #a63b3b;
     background: #3a1c2b;
     color: #ffc1ce;
   }
 
-  .hl-app--employee .hl-profile-card,
-  .hl-app--employee .hl-payslip-list,
-  .hl-app--employee [data-testid="notifications-list"] {
+  :is(.hl-app--employee, .hl-app--manager) .hl-profile-card,
+  :is(.hl-app--employee, .hl-app--manager) .hl-payslip-list,
+  :is(.hl-app--employee, .hl-app--manager) [data-testid="notifications-list"] {
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .hl-notification-item {
+  :is(.hl-app--employee, .hl-app--manager) .hl-notification-item {
     background: var(--dep-card);
     border-color: var(--dep-line);
     border-radius: 16px;
     color: var(--dep-ink);
   }
 
-  .hl-app--employee .hl-news-post {
+  :is(.hl-app--employee, .hl-app--manager) .hl-news-post {
     color: var(--dep-ink);
   }
 
   @media (prefers-reduced-motion: reduce) {
-    .hl-app--employee .dep-snowflake,
-    .hl-app--employee .dep-fairy-bulb,
-    .hl-app--employee .hl-dep-shimmer-row,
-    .hl-app--employee .dep-spinner {
+    :is(.hl-app--employee, .hl-app--manager) .dep-snowflake,
+    :is(.hl-app--employee, .hl-app--manager) .dep-fairy-bulb,
+    :is(.hl-app--employee, .hl-app--manager) .hl-dep-shimmer-row,
+    :is(.hl-app--employee, .hl-app--manager) .dep-spinner {
       animation: none !important;
     }
 
-    .hl-app--employee .dep-switch-thumb {
+    :is(.hl-app--employee, .hl-app--manager) .dep-switch-thumb {
       transition: none;
     }
   }
 }
 
 @media (max-width: 767px) {
-  .hl-app--employee .dep-confirm-scrim {
+  :is(.hl-app--employee, .hl-app--manager) .dep-confirm-scrim {
     position: fixed;
     inset: 0;
     z-index: 100;
@@ -5805,7 +5806,7 @@ textarea {
     background: var(--dep-overlay);
   }
 
-  .hl-app--employee .dep-confirm-dialog {
+  :is(.hl-app--employee, .hl-app--manager) .dep-confirm-dialog {
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -5818,27 +5819,27 @@ textarea {
     box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32);
   }
 
-  .hl-app--employee .dep-confirm-dialog h2 {
+  :is(.hl-app--employee, .hl-app--manager) .dep-confirm-dialog h2 {
     margin: 0;
     font-size: 18px;
     font-weight: 600;
   }
 
-  .hl-app--employee .dep-confirm-dialog p {
+  :is(.hl-app--employee, .hl-app--manager) .dep-confirm-dialog p {
     margin: 0;
     color: var(--dep-muted);
     font-size: 14px;
     line-height: 20px;
   }
 
-  .hl-app--employee .dep-confirm-actions {
+  :is(.hl-app--employee, .hl-app--manager) .dep-confirm-actions {
     display: flex;
     justify-content: flex-end;
     gap: 12px;
     margin-top: 8px;
   }
 
-  .hl-app--employee .dep-confirm-actions button {
+  :is(.hl-app--employee, .hl-app--manager) .dep-confirm-actions button {
     min-height: 40px;
     padding: 0 8px;
     border: 0;
@@ -5849,11 +5850,281 @@ textarea {
     cursor: pointer;
   }
 
-  .hl-app--employee .dep-confirm-cancel {
+  :is(.hl-app--employee, .hl-app--manager) .dep-confirm-cancel {
     color: var(--dep-muted);
   }
 
-  .hl-app--employee .dep-confirm-save {
+  :is(.hl-app--employee, .hl-app--manager) .dep-confirm-save {
     color: var(--dep-accent);
+  }
+}
+
+/* ==========================================================================
+   Phase 9: manager mobile Deputy overrides (mobile only, manager-scoped).
+   Desktop manager and employee mobile styles above remain unchanged.
+   ========================================================================== */
+
+@media (max-width: 767px) {
+  .hl-app--manager .hl-dep-manager-home {
+    gap: 14px;
+  }
+
+  .hl-app--manager .hl-dep-manager-home .hl-dash-links {
+    gap: 8px;
+  }
+
+  .hl-app--manager .hl-dep-manager-home .hl-dash-links .hl-btn {
+    flex: 1 1 calc(50% - 8px);
+    min-height: 48px;
+    padding: 0 12px;
+    border-radius: 8px;
+    color: var(--dep-secondary-ink);
+  }
+
+  .hl-app--manager nav.hl-dep-manager-shortcuts.hl-dep-only-mobile {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .hl-app--manager .hl-dep-shortcut {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 78px;
+    padding: 12px;
+    border: 1px solid var(--dep-line);
+    border-radius: 16px;
+    background: var(--dep-card);
+    box-shadow: var(--dep-shadow);
+    color: var(--dep-ink);
+    text-decoration: none;
+  }
+
+  .hl-app--manager .hl-dep-shortcut strong {
+    color: var(--dep-ink);
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 700;
+  }
+
+  /* Manager mobile schedule */
+  .hl-app--manager [data-testid="schedule-toolbar"] {
+    display: block;
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  .hl-app--manager [data-testid="schedule-toolbar"] .hl-sched-toolbar {
+    align-items: stretch;
+    gap: 10px;
+  }
+
+  .hl-app--manager [data-testid="schedule-toolbar"] .hl-sched-toolbar .hl-field {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .hl-app--manager [data-testid="schedule-toolbar"] .hl-sched-toolbar .hl-btn {
+    flex: 1 1 calc(50% - 10px);
+  }
+
+  .hl-app--manager [data-testid="schedule-toolbar"] .hl-legend {
+    margin-top: 10px;
+    gap: 6px;
+  }
+
+  .hl-app--manager [data-testid="schedule-toolbar"] .hl-legend-item {
+    padding: 3px 8px;
+    border-color: var(--dep-line);
+    background: var(--dep-chip);
+    color: var(--dep-ink);
+    font-size: 11px;
+  }
+
+  .hl-app--manager .hl-page:has(.hl-dep-schedule) {
+    gap: 12px;
+  }
+
+  .hl-app--manager .hl-stack:has(.hl-dep-schedule) {
+    gap: 12px;
+  }
+
+  .hl-app--manager .hl-dep-schedule {
+    margin: 0 -16px;
+    min-height: 0;
+    border-top: 1px solid var(--dep-line);
+    border-bottom: 1px solid var(--dep-line);
+  }
+
+  .hl-app--manager .hl-dep-other-days {
+    display: flex;
+    flex-direction: column;
+    border-top: 1px solid var(--dep-line);
+  }
+
+  .hl-app--manager .hl-dep-other-day {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .hl-app--manager .hl-open-list {
+    gap: 12px;
+  }
+
+  .hl-app--manager .hl-open-card,
+  .hl-app--manager .hl-review-item {
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--dep-line);
+    border-radius: 16px;
+    background: var(--dep-card);
+    box-shadow: var(--dep-shadow);
+    color: var(--dep-ink);
+  }
+
+  .hl-app--manager .hl-request-row {
+    padding: 10px;
+    border-color: var(--dep-line);
+    border-radius: 10px;
+    background: var(--dep-field);
+    color: var(--dep-ink);
+  }
+
+  .hl-app--manager .hl-open-card .hl-form-actions {
+    align-items: stretch;
+  }
+
+  .hl-app--manager .hl-open-card .hl-form-actions .hl-field {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  .hl-app--manager .hl-open-card .hl-form-actions .hl-btn {
+    flex: 1 1 auto;
+  }
+
+  .hl-app--manager .hl-marker-open {
+    border-color: var(--dep-input-border);
+    background: var(--dep-chip);
+    color: var(--dep-accent);
+  }
+
+  /* Manager mobile timesheets */
+  .hl-app--manager .hl-ts-toolbar {
+    gap: 10px;
+  }
+
+  .hl-app--manager .hl-ts-toolbar .hl-btn {
+    flex: 1 1 auto;
+    min-height: 48px;
+  }
+
+  .hl-app--manager .hl-ts-filters {
+    padding: 14px;
+    border-radius: 16px;
+  }
+
+  .hl-app--manager .hl-ts-filters .hl-form-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .hl-app--manager .hl-ts-filters .hl-form-actions .hl-btn {
+    width: 100%;
+    min-height: 44px;
+  }
+
+  .hl-app--manager .hl-ts-entries {
+    gap: 12px;
+  }
+
+  .hl-app--manager .hl-ts-entries > [data-testid="manager-timesheet-entry"],
+  .hl-app--manager .hl-ts-entries > [data-testid="manager-timesheet-entry"]:last-child {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--dep-line);
+    border-radius: 16px;
+    background: var(--dep-card);
+    box-shadow: var(--dep-shadow);
+    color: var(--dep-ink);
+    overflow-wrap: anywhere;
+  }
+
+  .hl-app--manager .hl-ts-entries > [data-testid="manager-timesheet-entry"] .hl-ts-entry-main {
+    gap: 8px;
+  }
+
+  .hl-app--manager .hl-ts-entries > [data-testid="manager-timesheet-entry"] .hl-ts-entry-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .hl-app--manager .hl-ts-entries > [data-testid="manager-timesheet-entry"] .hl-ts-entry-actions {
+    gap: 8px;
+  }
+
+  .hl-app--manager .hl-ts-entries > [data-testid="manager-timesheet-entry"] .hl-ts-entry-actions .hl-btn {
+    flex: 1 1 auto;
+    min-width: 40px;
+    min-height: 40px;
+  }
+
+  .hl-app--manager .hl-ts-entries > [data-testid="manager-timesheet-entry"] .hl-ts-checkbox {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  /* Manager mobile team */
+  .hl-app--manager .hl-thread-head h3 {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .hl-app--manager .hl-dep-thread-newdm {
+    flex: 0 0 auto;
+    border-radius: 50%;
+  }
+
+  .hl-app--manager .hl-news-meta .hl-btn {
+    min-height: 40px;
+    min-width: 40px;
+  }
+}
+
+@media (max-width: 767px) {
+  .hl-app--manager .hl-dep-avatar-btn {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+  }
+
+  .hl-app--manager .hl-dep-today-btn {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    min-width: 40px;
+  }
+}
+
+@media (max-width: 767px) {
+  .hl-app--manager .hl-dep-clock-heading {
+    position: absolute;
+    display: flex;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 }

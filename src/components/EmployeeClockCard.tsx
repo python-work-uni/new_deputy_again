@@ -335,17 +335,19 @@ export function EmployeeClockCard({ timezone }: { timezone: string }) {
         ) : (
           <div className="hl-emp-clock-unscheduled">
             <p className="hl-emp-clock-empty">No scheduled shifts</p>
-            <button
-              type="button"
-              className="hl-btn hl-btn-primary hl-dep-unscheduled-cta"
-              disabled={busy}
-              onClick={() => {
-                setError(null);
-                setShowUnscheduledForm(true);
-              }}
-            >
-              Start unscheduled shift
-            </button>
+            {!showUnscheduledForm ? (
+              <button
+                type="button"
+                className="hl-btn hl-btn-primary hl-dep-unscheduled-cta"
+                disabled={busy}
+                onClick={() => {
+                  setError(null);
+                  setShowUnscheduledForm(true);
+                }}
+              >
+                Start unscheduled shift
+              </button>
+            ) : null}
             {showUnscheduledForm ? (
               <form className="hl-stack hl-emp-clock-form" onSubmit={handleUnscheduledClockIn} noValidate>
                 <div className="hl-form-grid">

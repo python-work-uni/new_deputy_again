@@ -3,8 +3,9 @@ import { notFound } from "next/navigation";
 import { requirePageUser } from "@/lib/auth";
 import { getShiftById, listOpenShiftsForUser } from "@/lib/schedule-store";
 import { formatTime12h } from "@/lib/rostering";
-import { getBusinessSettings } from "@/lib/store";
+import { getBusinessSettings, listAreas, listLocations, listStaff } from "@/lib/store";
 import { ShiftDetailActions } from "@/components/ShiftDetailActions";
+import { ShiftDetailManagerActions } from "@/components/ShiftDetailManagerActions";
 
 export const metadata = { title: "Shift details" };
 
@@ -16,9 +17,7 @@ function fullDate(date: string): string {
     day: "numeric",
     month: "long",
     year: "numeric",
-  })
-    .format(new Date(Date.UTC(year, month - 1, day)))
-    .replace(",", "");
+  }).format(new Date(Date.UTC(year, month - 1, day)));
 }
 
 function durationLabel(minutes: number): string {
@@ -49,6 +48,35 @@ export default async function ShiftDetailPage({
   if (!shift) notFound();
   if (user.role !== "manager" && shift.status !== "published") notFound();
   const settings = await getBusinessSettings();
+  let managerMeta: {
+    locations: Array<{ id: number; name: string }>;
+    areas: Array<{ id: number; name: string; colour: string }>;
+    staff: Array<{
+      id: number;
+      role: string;
+      active: boolean;
+      firstName: string;
+      lastName: string;
+    }>;
+  } | null = null;
+  if (user.role === "manager") {
+    const [locations, areas, staff] = await Promise.all([
+      listLocations(),
+      listAreas(),
+      listStaff(),
+    ]);
+    managerMeta = {
+      locations: locations.map((location) => ({ id: location.id, name: location.name })),
+      areas: areas.map((area) => ({ id: area.id, name: area.name, colour: area.colour })),
+      staff: staff.map((person) => ({
+        id: person.id,
+        role: person.role,
+        active: person.active,
+        firstName: person.firstName,
+        lastName: person.lastName,
+      })),
+    };
+  }
   const isOwn = shift.employeeId === user.id;
   const isOpen = shift.isOpen;
   let requested = false;
@@ -172,6 +200,13 @@ export default async function ShiftDetailPage({
           isOpen={isOpen}
           initiallyRequested={requested}
           canEdit={isOwn && !isOpen}
+        />
+      ) : managerMeta ? (
+        <ShiftDetailManagerActions
+          shift={shift}
+          locations={managerMeta.locations}
+          areas={managerMeta.areas}
+          staff={managerMeta.staff}
         />
       ) : null}
     </div>

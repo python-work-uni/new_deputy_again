@@ -45,6 +45,14 @@ export function ManagerTimesheetsClient({ timezone }: { timezone: string }) {
   const [manualOpen, setManualOpen] = useState(false);
 
   useEffect(() => {
+    function handleNewTimesheet() {
+      setManualOpen(true);
+    }
+    window.addEventListener("harbourline:timesheets-new", handleNewTimesheet);
+    return () => window.removeEventListener("harbourline:timesheets-new", handleNewTimesheet);
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     async function loadMeta() {
       try {

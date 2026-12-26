@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Modal } from "@/components/Modal";
+import { ShiftDialog } from "@/components/ShiftDialog";
 import {
   LEAVE_TYPE_LABELS,
   WEEKDAY_NAMES,
@@ -18,7 +19,6 @@ import type {
   OpenShiftRequestRecord,
   ScheduleLeaveEntry,
   ShiftRecord,
-  ShiftStatus,
   SwapRecord,
   UnavailableEntry,
 } from "@/lib/rostering-types";
@@ -67,295 +67,6 @@ const SHORT_DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 function staffName(staff: StaffOption): string {
   return `${staff.firstName} ${staff.lastName}`.trim();
-}
-
-function ShiftDialog({
-  mode,
-  shift,
-  defaults,
-  locations,
-  areas,
-  staff,
-  onClose,
-  onSaved,
-}: {
-  mode: "add" | "edit";
-  shift?: ShiftRecord;
-  defaults: { date: string; locationId: string; areaId: string };
-  locations: LocationOption[];
-  areas: AreaOption[];
-  staff: StaffOption[];
-  onClose: () => void;
-  onSaved: () => void;
-}) {
-  const [employeeId, setEmployeeId] = useState(
-    shift && shift.employeeId !== null ? String(shift.employeeId) : "",
-  );
-  const [locationId, setLocationId] = useState(
-    shift ? String(shift.locationId) : defaults.locationId,
-  );
-  const [areaId, setAreaId] = useState(shift ? String(shift.areaId) : defaults.areaId);
-  const [date, setDate] = useState(shift?.date ?? defaults.date);
-  const [startTime, setStartTime] = useState(shift?.startTime ?? "09:00");
-  const [endTime, setEndTime] = useState(shift?.endTime ?? "17:00");
-  const [breakMinutes, setBreakMinutes] = useState(shift ? String(shift.breakMinutes) : "0");
-  const [notes, setNotes] = useState(shift?.notes ?? "");
-  const [status, setStatus] = useState<ShiftStatus>(shift?.status ?? "draft");
-  const [error, setError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
-
-  const title = mode === "add" ? "Add shift" : "Edit shift";
-  const activeStaff = staff.filter((person) => person.active || person.id === shift?.employeeId);
-
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setError(null);
-    setBusy(true);
-    try {
-      const payload = {
-        employeeId: employeeId === "" ? null : Number(employeeId),
-        locationId: Number(locationId),
-        areaId: Number(areaId),
-        date,
-        startTime,
-        endTime,
-        breakMinutes: Number(breakMinutes || "0"),
-        notes,
-        status,
-      };
-      const response = await fetch(
-        mode === "add" ? "/api/shifts" : `/api/shifts/${shift?.id}`,
-        {
-          method: mode === "add" ? "POST" : "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(payload),
-        },
-      );
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) {
-        setError(data.error ?? "Could not save shift.");
-        return;
-      }
-      onSaved();
-    } catch {
-      setError("Network error: could not save shift right now. Check your connection.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function runAction(url: string, method: "POST" | "DELETE", body?: unknown) {
-    setError(null);
-    setBusy(true);
-    try {
-      const response = await fetch(url, {
-        method,
-        headers: body !== undefined ? { "Content-Type": "application/json" } : undefined,
-        body: body !== undefined ? JSON.stringify(body) : undefined,
-      });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
-      if (!response.ok) {
-        setError(data.error ?? "Could not complete the action.");
-        return;
-      }
-      onSaved();
-    } catch {
-      setError("Network error: could not complete the action right now. Check your connection.");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal title={title} onClose={onClose}>
-      <form className="hl-stack" onSubmit={handleSubmit}>
-        {error ? (
-          <div className="hl-alert" role="alert">
-            {error}
-          </div>
-        ) : null}
-        <div className="hl-form-grid">
-          <div className="hl-field">
-            <label className="hl-label" htmlFor="shift-employee">
-              Employee
-            </label>
-            <select
-              id="shift-employee"
-              className="hl-input"
-              value={employeeId}
-              onChange={(event) => setEmployeeId(event.target.value)}
-            >
-              <option value="">Open (unassigned)</option>
-              {activeStaff.map((person) => (
-                <option key={person.id} value={person.id}>
-                  {staffName(person)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="hl-field">
-            <label className="hl-label" htmlFor="shift-location">
-              Location
-            </label>
-            <select
-              id="shift-location"
-              className="hl-input"
-              value={locationId}
-              onChange={(event) => setLocationId(event.target.value)}
-            >
-              {locations.map((location) => (
-                <option key={location.id} value={location.id}>
-                  {location.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="hl-field">
-            <label className="hl-label" htmlFor="shift-area">
-              Area
-            </label>
-            <select
-              id="shift-area"
-              className="hl-input"
-              value={areaId}
-              onChange={(event) => setAreaId(event.target.value)}
-            >
-              {areas.map((area) => (
-                <option key={area.id} value={area.id}>
-                  {area.name}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="hl-field">
-            <label className="hl-label" htmlFor="shift-date">
-              Date
-            </label>
-            <input
-              id="shift-date"
-              className="hl-input"
-              type="date"
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-              required
-            />
-          </div>
-          <div className="hl-field">
-            <label className="hl-label" htmlFor="shift-start">
-              Start time
-            </label>
-            <input
-              id="shift-start"
-              className="hl-input"
-              type="time"
-              value={startTime}
-              onChange={(event) => setStartTime(event.target.value)}
-              required
-            />
-          </div>
-          <div className="hl-field">
-            <label className="hl-label" htmlFor="shift-end">
-              End time
-            </label>
-            <input
-              id="shift-end"
-              className="hl-input"
-              type="time"
-              value={endTime}
-              onChange={(event) => setEndTime(event.target.value)}
-              required
-            />
-          </div>
-          <div className="hl-field">
-            <label className="hl-label" htmlFor="shift-break">
-              Unpaid break (minutes)
-            </label>
-            <input
-              id="shift-break"
-              className="hl-input"
-              type="number"
-              min={0}
-              value={breakMinutes}
-              onChange={(event) => setBreakMinutes(event.target.value)}
-            />
-          </div>
-          <div className="hl-field">
-            <label className="hl-label" htmlFor="shift-status">
-              Status
-            </label>
-            <select
-              id="shift-status"
-              className="hl-input"
-              value={status}
-              onChange={(event) => setStatus(event.target.value as ShiftStatus)}
-            >
-              <option value="draft">Draft</option>
-              <option value="published">Published</option>
-            </select>
-          </div>
-        </div>
-        <div className="hl-field">
-          <label className="hl-label" htmlFor="shift-notes">
-            Notes
-          </label>
-          <textarea
-            id="shift-notes"
-            className="hl-input"
-            rows={2}
-            value={notes}
-            onChange={(event) => setNotes(event.target.value)}
-          />
-        </div>
-        <div className="hl-form-actions">
-          <button type="submit" className="hl-btn hl-btn-primary" disabled={busy}>
-            Save shift
-          </button>
-          <button type="button" className="hl-btn hl-btn-secondary" onClick={onClose}>
-            Cancel
-          </button>
-          {mode === "edit" && shift ? (
-            <>
-              <button
-                type="button"
-                className="hl-btn hl-btn-secondary"
-                disabled={busy}
-                onClick={() => runAction(`/api/shifts/${shift.id}/duplicate`, "POST", {})}
-              >
-                Duplicate
-              </button>
-              {shift.status === "draft" ? (
-                <button
-                  type="button"
-                  className="hl-btn hl-btn-mint"
-                  disabled={busy}
-                  onClick={() => runAction(`/api/shifts/${shift.id}/publish`, "POST", {})}
-                >
-                  Publish
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="hl-btn hl-btn-secondary"
-                  disabled={busy}
-                  onClick={() => runAction(`/api/shifts/${shift.id}/unpublish`, "POST", {})}
-                >
-                  Unpublish
-                </button>
-              )}
-              <button
-                type="button"
-                className="hl-btn hl-btn-danger"
-                disabled={busy}
-                onClick={() => runAction(`/api/shifts/${shift.id}`, "DELETE")}
-              >
-                Delete
-              </button>
-            </>
-          ) : null}
-        </div>
-      </form>
-    </Modal>
-  );
 }
 
 function OfferReviewDialog({
@@ -1089,7 +800,57 @@ export function ScheduleClient({
     );
   }
 
+  function renderMobileShiftRow(shift: ShiftRecord) {
+    const areaName = shift.areaName;
+    return (
+      <Link
+        key={shift.id}
+        href={`/shifts/${shift.id}`}
+        className="hl-mobile-shift hl-dep-shift-row"
+        data-testid="mobile-shift"
+        data-shift-id={shift.id}
+        data-status={shift.status}
+        data-open={shift.isOpen ? "true" : "false"}
+        data-warning={shift.warnings.length > 0 ? "true" : "false"}
+        {...(shift.employeeId !== null ? { "data-employee-id": shift.employeeId } : {})}
+      >
+        <span
+          className={`hl-dep-avatar ${shift.isOpen ? "hl-dep-avatar-open" : ""}`}
+          aria-hidden="true"
+        >
+          {shift.isOpen ? "👤" : initialsOf(shift.employeeName)}
+        </span>
+        <span className="hl-dep-shift-copy">
+          <strong>{shift.isOpen ? "Open Shift" : shift.employeeName}</strong>
+          <span>
+            {formatTime12h(shift.startTime)} - {formatTime12h(shift.endTime)} at {areaName}
+          </span>
+          {shift.warnings.length > 0 ? (
+            <span className="hl-sched-warning" data-testid="shift-warning">
+              Warning: {shift.warnings.map((warning) => warning.message).join("; ")}
+            </span>
+          ) : null}
+        </span>
+        <span className="hl-dep-row-chevron" aria-hidden="true">
+          ›
+        </span>
+      </Link>
+    );
+  }
+
   function renderEmployeeMobile() {
+    const otherDayGroups = isManager
+      ? Array.from(
+          filteredShifts
+            .filter((shift) => shift.date !== selectedDate)
+            .reduce((map, shift) => {
+              const list = map.get(shift.date) ?? [];
+              list.push(shift);
+              map.set(shift.date, list);
+              return map;
+            }, new Map<string, ShiftRecord[]>()),
+        )
+      : [];
     return (
       <section className="hl-dep-schedule" data-testid="mobile-schedule">
         {mobileView === "day" ? (
@@ -1148,38 +909,21 @@ export function ScheduleClient({
               dayAreaGroups.map(([areaName, areaShifts]) => (
                 <section key={areaName} className="hl-dep-area-section" aria-label={areaName}>
                   <h3 className="hl-dep-area-band">{areaName}</h3>
-                  {areaShifts.map((shift) => (
-                    <Link
-                      key={shift.id}
-                      href={`/shifts/${shift.id}`}
-                      className="hl-mobile-shift hl-dep-shift-row"
-                      data-testid="mobile-shift"
-                      data-shift-id={shift.id}
-                      data-status={shift.status}
-                      data-open={shift.isOpen ? "true" : "false"}
-                      {...(shift.employeeId !== null ? { "data-employee-id": shift.employeeId } : {})}
-                    >
-                      <span
-                        className={`hl-dep-avatar ${shift.isOpen ? "hl-dep-avatar-open" : ""}`}
-                        aria-hidden="true"
-                      >
-                        {shift.isOpen ? "👤" : initialsOf(shift.employeeName)}
-                      </span>
-                      <span className="hl-dep-shift-copy">
-                        <strong>{shift.isOpen ? "Open Shift" : shift.employeeName}</strong>
-                        <span>
-                          {formatTime12h(shift.startTime)} - {formatTime12h(shift.endTime)} at{" "}
-                          {areaName}
-                        </span>
-                      </span>
-                      <span className="hl-dep-row-chevron" aria-hidden="true">
-                        ›
-                      </span>
-                    </Link>
-                  ))}
+                  {areaShifts.map((shift) => renderMobileShiftRow(shift))}
                 </section>
               ))
             )}
+            {otherDayGroups.length > 0 ? (
+              <section className="hl-dep-other-days" aria-label="Other days this week">
+                <h2 className="hl-dep-visually-hidden">Other days this week</h2>
+                {otherDayGroups.map(([date, dateShifts]) => (
+                  <div key={date} className="hl-dep-other-day">
+                    <h3 className="hl-dep-area-band">{formatShiftDate(date)}</h3>
+                    {dateShifts.map((shift) => renderMobileShiftRow(shift))}
+                  </div>
+                ))}
+              </section>
+            ) : null}
           </div>
         ) : (
           <div className="hl-dep-weekgrid-wrap" data-testid="deputy-week-grid">
@@ -1434,95 +1178,7 @@ export function ScheduleClient({
       </section>
       ) : null}
 
-      {isMobile ? (
-        isManager ? (
-      <section className="hl-sched-mobile" data-testid="mobile-schedule">
-        <div className="hl-sched-nav">
-          <button
-            type="button"
-            className="hl-btn hl-btn-secondary hl-btn-small"
-            onClick={() => changeSelectedDay(addDays(selectedDate, -1))}
-          >
-            Previous day
-          </button>
-          <button
-            type="button"
-            className="hl-btn hl-btn-secondary hl-btn-small"
-            onClick={() => changeSelectedDay(addDays(selectedDate, 1))}
-          >
-            Next day
-          </button>
-          <button
-            type="button"
-            className="hl-btn hl-btn-secondary hl-btn-small"
-            onClick={goToToday}
-          >
-            Today
-          </button>
-        </div>
-        <div className="hl-mobile-week-strip" data-testid="mobile-week-strip">
-          {days.map((date) => (
-            <button
-              key={date}
-              type="button"
-              className="hl-mobile-day-chip"
-              data-testid="mobile-day-chip"
-              data-date={date}
-              data-selected={selectedDate === date ? "true" : "false"}
-              aria-pressed={selectedDate === date}
-              onClick={() => setSelectedDate(date)}
-            >
-              <span>{SHORT_DAYS[weekdayIndexMondayFirst(date)]}</span>
-              <strong>{date.slice(8)}</strong>
-            </button>
-          ))}
-        </div>
-        <div className="hl-mobile-day-list" data-testid="mobile-day-list">
-          {renderDayMarkers(selectedDate)}
-          {filteredShifts
-            .filter((shift) => shift.date === selectedDate)
-            .map((shift) => (
-              <div
-                key={shift.id}
-                className="hl-mobile-shift"
-                data-testid="mobile-shift"
-                data-shift-id={shift.id}
-                data-status={shift.status}
-                data-open={shift.isOpen ? "true" : "false"}
-                {...(shift.employeeId !== null ? { "data-employee-id": shift.employeeId } : {})}
-              >
-                <strong>{shift.isOpen ? "Open" : shift.employeeName}</strong>
-                <span>
-                  {formatTime12h(shift.startTime)} – {formatTime12h(shift.endTime)}
-                </span>
-                <span className="hl-meta">
-                  {shift.areaName} · {shift.locationName}
-                </span>
-                {shift.warnings.length > 0 ? (
-                  <span className="hl-sched-warning" data-testid="shift-warning">
-                    Warning: {shift.warnings.map((warning) => warning.message).join("; ")}
-                  </span>
-                ) : null}
-                {isManager ? (
-                  <button
-                    type="button"
-                    className="hl-btn hl-btn-secondary hl-btn-small"
-                    onClick={() => setDialog({ mode: "edit", shift })}
-                  >
-                    Edit
-                  </button>
-                ) : null}
-              </div>
-            ))}
-          {filteredShifts.filter((shift) => shift.date === selectedDate).length === 0 ? (
-            <p className="hl-empty-note">No shifts for this day.</p>
-          ) : null}
-        </div>
-      </section>
-        ) : (
-          renderEmployeeMobile()
-        )
-      ) : null}
+      {isMobile ? renderEmployeeMobile() : null}
 
       {isManager ? (
         <>
