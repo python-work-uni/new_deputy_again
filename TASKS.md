@@ -3,14 +3,18 @@
 ## Current phase
 
 **Phase 9 — Manager mobile Deputy shell, Home and shared tabs (RYA-66)** —
-PLANNED, awaiting Zone 1 Board approval of `SPEC.md` (AC-42..AC-46) and the
-Phase 9–10 plan (confirmation card posted on RYA-66; answers to the five
-clarification questions are recorded in `ANSWERS.md` Q-013, interaction
-`2487b19f-1a5e-43f8-8d13-9504e17aed40`). No Zone 2 sub-issues are created and
-no implementation work starts until the Board accepts. Branch planned:
-`factory/phase-9-manager-mobile-shell` from `main` `ec14cb9` + this planning
-commit. Phase 10 (remaining manager mobile routes + regression) follows only
-after Phase 9 reaches verified PASS and is merged.
+implementation verified PASS at `c1f00fe`; awaiting merge/push + production
+deploy. Board accepted the Zone 1 plan on 2026-12-26 (interaction
+`9197c55d-6d3d-422c-8017-36b661fe77c0`; answers to the five clarification
+questions are recorded in `ANSWERS.md` Q-013, interaction
+`2487b19f-1a5e-43f8-8d13-9504e17aed40`). Branch
+`factory/phase-9-manager-mobile-shell` from `main` `20da034`; planning
+`20da034`, acceptance `401928a` (+ corrections `43f7817`, `ea1f902`),
+implementation `27443c5`, fix round 1 `c1f00fe`; RYA-73 Independent Verifier
+PASS (`.pipeline/verify-c1f00fe.md`, 0 open findings, 1 verify ⇄ fix round used
+of 3). Merging/pushing `main` for Cloudflare production deploy via GitHub
+Actions; Phase 10 (remaining manager mobile routes + regression) starts after
+the Phase 9 release completes.
 
 **Phase 8 — Employee Home clock card refinement (RYA-62)** — COMPLETE.
 Board answered all five clarification questions on 2026-12-26 via interaction
@@ -148,7 +152,7 @@ on RYA-66 (recorded in `ANSWERS.md` Q-013):
    (same localStorage store), with dark canvas and festive overlays on manager
    mobile.
 
-## Phase 9 tasks (planned — awaiting Zone 1 Board approval)
+## Phase 9 tasks (completed — verified PASS at c1f00fe)
 
 Phase 9 applies the Deputy mobile UI/UX to manager accounts on mobile for the
 shell, Home and shared tabs (AC-42, AC-43, AC-44; cumulative AC-46). Work on
@@ -593,11 +597,12 @@ Factory Lead and are not encoded as brittle visual assertions:
    at 390px traversing Home, Schedule, Timesheets, Team and shift details, then
    desktop smoke, on the deployed URL.
 
-## Phase 10 tasks (planned — after Phase 9 verified PASS)
+## Phase 10 tasks (planned — Phase 9 verified PASS at c1f00fe; start after release)
 
 Phase 10 converts the remaining manager mobile routes (AC-45) and closes
 regression/release (AC-46). Branch `factory/phase-10-manager-mobile-admin`
-from the Phase 9 verified/merged HEAD. Do not start before Phase 9 PASS.
+from the Phase 9 verified/merged HEAD. Phase 9 is independently verified PASS;
+start Phase 10 execution after the Phase 9 merge/push/deploy completes.
 
 ### P10-T1 Manager mobile Payroll and payslip detail (AC-45)
 
@@ -4722,3 +4727,46 @@ of brittle automated assertions:
   `/_next/static/chunks/CD0FWM5-.js` 200 and contains `No scheduled shifts`
   and `Start unscheduled shift`. Remaining human follow-up: manual
   handset/desktop visual review (subjective/device check).
+
+### Phase 9 — Manager mobile Deputy shell, Home and shared tabs (VERIFIED PASS)
+
+- **Verified commit:** `c1f00fe2dc9ac88c60f735fe6b8e433a768aee93` on
+  `factory/phase-9-manager-mobile-shell` (planning `20da034`, acceptance red
+  tests + contract `401928a`, implementation `27443c5`, test-only corrections
+  `43f7817` and `ea1f902`, fix round 1 `c1f00fe`).
+- **Independent Verifier evidence:** `.pipeline/verify-c1f00fe.md` (verify
+  round 2) — Verdict `PASS`, 0 blocking gaps, 0 open findings, advisories A3/A4
+  non-blocking. Commands passed at exact HEAD: `npm run db:reset`, `npm run
+  gate` (lint, typecheck, 60/60 Node tests, Next build), `npm run test:e2e`
+  (144/144 Chromium incl. 11 new Phase 9 AC-42..AC-44/AC-46 tests and updated
+  `06`/`09`/`18`/`31` specs), targeted Phase 9 Playwright spec (11/11),
+  `git diff --check` (worktree and delivery range `20da034..HEAD`), hygiene and
+  skip/only scans, independent 23/23 Playwright probe at 390×844 and 1280×800.
+- **ACs verified:** AC-42, AC-43, AC-44 + cumulative AC-46 and regression
+  AC-1..AC-41 (desktop manager and employee flows preserved; no
+  server/API/schema/seed/RBAC changes).
+- **Tasks complete:** P9-T1, P9-T2, P9-T3, P9-T4 (verified through RYA-67 →
+  RYA-68/RYA-70 → RYA-69 FAIL → RYA-71 → RYA-72 → RYA-73 PASS).
+- **Verify ⇄ fix rounds used:** 1 of max 3. Round 1 (`43f7817`) FAIL with F1
+  (manager mobile `/availability` topbar `Add availability` inert) and
+  advisories A1/A2; fix round 1 (`c1f00fe`) wired the `harbourline:availability-add`
+  listener in `AvailabilityClient` to scroll/focus the labelled
+  `Unavailable date` field, removed the `ShiftDialog` EOF blank line, and
+  restored employee mobile shift Back to `/home`; acceptance correction
+  `ea1f902` strengthened the test to click the action.
+- **Board decisions applied (`ANSWERS.md` Q-013):** manager mobile only at
+  ≤767px; manager mobile Home gets the same simplified note-free clock card as
+  employees while desktop manager keeps the legacy card; 4-tab floating pill
+  (Home, Team, Schedule, Timesheets) with Preferences, Payroll, Staff,
+  Settings, Leave, Availability, Calendar and Log out in the manager account
+  drawer; all manager routes to Deputy style across Phases 9–10; same dark
+  mode / device timezone / Snow / Lights preferences store.
+- **Non-blocking advisories carried forward:** A3 — manager mobile Schedule
+  day view appends an extra "Other days this week" section; A4 — shared
+  component side effects (employee unscheduled CTA hides after reveal, active
+  user DM labels use full names, shift full date comma); manual handset visual
+  review remains a human follow-up.
+- **Release:** merging/pushing verified HEAD to `main` and watching the GitHub
+  Actions gate → migrate → build/deploy `digipark` → `smoke:live` pipeline per
+  the Board-approved plan; live deployment evidence to be recorded after the
+  run completes.

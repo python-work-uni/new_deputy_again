@@ -556,10 +556,16 @@ retained).
 
 ## Phase 9: Manager mobile Deputy shell, Home and shared tabs (RYA-66)
 
-**Status:** PLANNED — awaiting Zone 1 Board approval of `SPEC.md`
-(AC-42..AC-46) and this two-phase plan. Board clarification answers received
-2026-12-26 via interaction `2487b19f-1a5e-43f8-8d13-9504e17aed40`
-(`ANSWERS.md` Q-013).
+**Status:** COMPLETE (implementation independently verified) — Independent
+Verifier PASS at `c1f00fe` (verify round 2; `.pipeline/verify-c1f00fe.md`;
+AC-42, AC-43, AC-44 + cumulative AC-46 and regression AC-1..AC-41 met; 0 open
+findings; 1 verify ⇄ fix round used of 3). Board approved the Zone 1 plan on
+2026-12-26 via interaction `9197c55d-6d3d-422c-8017-36b661fe77c0`; clarification
+answers are recorded in `ANSWERS.md` Q-013. Planning `20da034`, acceptance
+`401928a` (+ corrections `43f7817`, `ea1f902`), implementation `27443c5`,
+fix round 1 `c1f00fe`; execution chain RYA-67 → RYA-68 (RYA-70) → RYA-69 FAIL →
+RYA-71 → RYA-72 → RYA-73 PASS. Merge/push to `main` and Cloudflare production
+deploy pending completion record.
 
 **Branch:** `factory/phase-9-manager-mobile-shell` (from `main` `ec14cb9` +
 the RYA-66 planning commit)
