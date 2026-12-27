@@ -21,7 +21,8 @@ Production target values:
   D1 Free includes up to 500 MB storage and a 7-day recovery/backups window).
 - A fresh D1 database named `harbourline` in that account.
 - GitHub repository access to configure Actions secrets and variables.
-- Local Node 24/npm for build, migration, bootstrap and verification commands.
+- Local Node 24/npm for build, migration, bootstrap, provisioning and
+  verification commands.
 - Never commit Cloudflare API tokens, account IDs, bootstrap passwords, hashes
   or `.dev.vars`/`.env*` files.
 
@@ -114,6 +115,66 @@ secure environment rather than placing a plaintext password on a command line
 or in shell history. Supply secrets from a secure vault/CI secret or Paperclip
 secure storage; never write them into files in the repository.
 
+## One-time 24-account production provisioning (Phase 11)
+
+After the production baseline exists with exactly `manager01@digipark.com.au`
+(manager) and `ryan@digipark.com.au` (employee) on the migrated Kestrel
+Pavilion business/locations/areas, run the deterministic provisioning CLI once
+to create the Board-approved 24 named `@digipark.com.au` staff accounts (5
+managers, 19 employees). Provisioning is a one-time operation: a second run or
+re-run, a conflicting pre-existing target email, or any baseline drift is
+refused with zero row changes.
+
+Local D1 dry-run against isolated state:
+
+```bash
+HARBOURLINE_WORKER_STATE_DIR=.tmp/worker-state \
+  npm run provision:staff -- --local
+```
+
+One-time remote production provisioning (credentials supplied only via the
+environment):
+
+```bash
+CLOUDFLARE_API_TOKEN=<least-privilege-token> \
+CLOUDFLARE_ACCOUNT_ID=<account-id> \
+  npm run provision:staff -- --remote
+```
+
+Provisioning rules:
+
+- The module validates the Kestrel Pavilion baseline read-only before writing:
+  locations Kestrel Pavilion and North Quay, areas Floor Lead, Guest Desk,
+  Reception and Kitchen, the exact `manager01@` manager employment baseline and
+  the exact `ryan@` Ryan Liang casual Reception profile. It refuses conflicting
+  target emails and any extra/missing/drifted rows without changing any row.
+- It repurposes `manager01@digipark.com.au` as `digipark@digipark.com.au`
+  (DigiPark, keeping its existing employment fields), keeps
+  `ryan@digipark.com.au` as RYAN with the existing profile, creates the other
+  22 named accounts with split first/last names (single-word names get a
+  blank last name), and sets each account's initial password to `Demo1234`
+  with a distinct salted scrypt hash per account.
+- All user/profile updates and inserts plus revocation of the existing
+  managers' sessions run in one atomic D1 batch; if any statement fails the
+  whole batch rolls back with no partial changes. All 24 accounts end active
+  and no pre-existing session remains unrevoked.
+- Remote mode fails closed before any write if either `CLOUDFLARE_API_TOKEN`
+  or `CLOUDFLARE_ACCOUNT_ID` is missing, naming both variables. The CLI never
+  prints passwords, hashes, tokens or credentials; output is limited to the
+  safe 24-account summary (emails, user ids, role counts). Never print, log or
+  commit passwords, hashes, tokens, account IDs or credentials; compare with
+  the second-run refusal after deployment and rotate any onboarding password
+  via the authenticated `/profile` flow.
+
+**Board-approved `Demo1234` exception:** the exact 24 named `@digipark.com.au`
+accounts use the Board-approved `Demo1234` onboarding password (capital D) as
+a one-time exception. Production never runs `db:reset`, never runs the demo
+seed, and production never contains demo accounts or lowercase `demo1234`
+credentials. The lowercase `demo1234` password is only for local seeded demo
+accounts and must never appear in production D1; the only production password
+exception is the Board-approved `Demo1234` onboarding password for the 24
+named accounts, which staff should change via **Profile**.
+
 ## First deploy and auto-deploy policy
 
 1. Run the local verification gates before releasing:
@@ -178,6 +239,10 @@ Other useful commands:
   `harbourline`; fails closed if credentials are missing or a migration fails.
 - `npm run bootstrap:manager -- --local|--remote` — clean production manager
   bootstrap.
+- `npm run provision:staff -- --local|--remote` — one-time atomic provisioning
+  of the 24 named `@digipark.com.au` accounts on the Kestrel Pavilion baseline
+  (remote fails closed without both Cloudflare env variables; never prints
+  credentials, prints only the safe 24-account summary).
 - `npm run gate` — lint, typecheck, Node tests and local Next.js build.
 - `npm run build:worker` — credential-free vinext Cloudflare Worker build.
 - `npm run smoke:live` — post-deploy live smoke check using `WORKER_URL`.
@@ -245,6 +310,11 @@ Rollback options:
 - **`bootstrap:manager` refuses:** inspect the error; it refuses missing/invalid
   env, an existing manager or an existing email by design. Check whether the
   database is already bootstrapped.
+- **`provision:staff` refuses:** inspect the error; it refuses missing/partial
+  Cloudflare env, a second run or re-run, conflicting target emails and drifted
+  Kestrel Pavilion baseline rows with zero writes. Do not force or delete rows
+  to bypass the baseline check; fix the baseline or use the approved recovery
+  procedure, and never reset production with the demo seed.
 - **Worker preview cannot start:** ensure `npm run build:worker` ran first and
   port 3109 is free (`WORKER_PREVIEW_PORT` overrides); clear or choose a fresh
   `HARBOURLINE_WORKER_STATE_DIR`.

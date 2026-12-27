@@ -5794,6 +5794,97 @@ textarea {
   }
 }
 
+/* Shared self-service confirmation dialogs and fixed-domain email input. */
+.hl-email-local {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hl-email-local .hl-input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.hl-email-domain {
+  flex: 0 0 auto;
+  color: #1e163c;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 20px;
+  white-space: nowrap;
+}
+
+.dep-confirm-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(22, 16, 43, 0.55);
+}
+
+.dep-confirm-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 340px;
+  max-height: calc(100vh - 48px);
+  overflow: auto;
+  padding: 20px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #1e163c;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.32);
+}
+
+.dep-confirm-dialog h2 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+}
+
+.dep-confirm-dialog p {
+  margin: 0;
+  color: #55515f;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.dep-confirm-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 8px;
+}
+
+.dep-confirm-actions button {
+  min-width: 40px;
+  min-height: 40px;
+  padding: 0 8px;
+  border: 0;
+  background: transparent;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+  cursor: pointer;
+}
+
+.dep-confirm-cancel {
+  color: #55515f;
+}
+
+.dep-confirm-save {
+  color: #3d1cba;
+}
+
 @media (max-width: 767px) {
   :is(.hl-app--employee, .hl-app--manager) .dep-confirm-scrim {
     position: fixed;

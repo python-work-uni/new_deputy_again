@@ -88,7 +88,12 @@ export async function PATCH(request: Request, context: IdContext) {
     let active = existing.active;
 
     if (hasOwn(body, "firstName")) firstName = expectString(body.firstName, "firstName", { maxLength: 100 });
-    if (hasOwn(body, "lastName")) lastName = expectString(body.lastName, "lastName", { maxLength: 100 });
+    if (hasOwn(body, "lastName")) {
+      lastName = expectOptionalString(body.lastName, "lastName", {
+        maxLength: 100,
+        allowEmpty: true,
+      });
+    }
     if (hasOwn(body, "preferredName")) {
       preferredName = expectOptionalString(body.preferredName, "preferredName", {
         maxLength: 100,

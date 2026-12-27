@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { formatPersonName } from "@/lib/names";
 import type { TimesheetEntryRecord } from "@/lib/timesheet-types";
 import { localToUtc, weekBounds } from "@/lib/rostering";
 import { TimesheetEntryDetails } from "./TimesheetEntryDetails";
@@ -280,7 +281,7 @@ export function ManagerTimesheetsClient({ timezone }: { timezone: string }) {
               <option value="">All employees</option>
               {activeStaff.map((person) => (
                 <option key={person.id} value={String(person.id)}>
-                  {person.firstName} {person.lastName}
+                  {formatPersonName(person.firstName, person.lastName)}
                 </option>
               ))}
             </select>
@@ -617,7 +618,7 @@ function ManualEntryDialog({
               <option value="">Choose an employee</option>
               {staff.map((person) => (
                 <option key={person.id} value={String(person.id)}>
-                  {person.firstName} {person.lastName}
+                  {formatPersonName(person.firstName, person.lastName)}
                 </option>
               ))}
             </select>

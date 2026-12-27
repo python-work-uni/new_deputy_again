@@ -3,7 +3,7 @@ import { hashPassword } from "./password";
 import type { SqlStatement } from "./sql";
 import type { EmploymentTypeValue, RoleValue, WeekStartValue } from "./validation";
 
-export const DEFAULT_STAFF_PASSWORD = "demo1234";
+export const DEFAULT_STAFF_PASSWORD = "Demo1234";
 
 type Row = Record<string, unknown>;
 

@@ -75,8 +75,11 @@ Kitchen (`#ba4993`). All seeded accounts use the password **`demo1234`**.
 | `elizabeth@kestrel.test` | Elizabeth Petrova | employee | full-time | Floor Lead | $33.00 |
 
 Full-time and part-time accounts start with 20 annual / 10 sick leave days;
-casual accounts start with 0 / 0. Manager-created staff default to the demo
-password `demo1234` in Phase 1 (password reset flows arrive later).
+casual accounts start with 0 / 0. The seeded demo accounts keep the lowercase
+`demo1234` password. Newly created Staff accounts default to `Demo1234`
+(capital D); change it on first sign-in from **Profile** (or via
+`npm run provision:staff` for the 24 production `@digipark.com.au` accounts
+below).
 
 ## Demo walkthrough
 
@@ -88,8 +91,14 @@ password `demo1234` in Phase 1 (password reset flows arrive later).
 4. Open **Settings** to edit the business name/timezone/currency/week start and
    add, edit or delete locations and areas. In-use locations/areas cannot be
    deleted.
-5. Open your **Account menu** → **Profile** to edit your preferred name/phone
-   or change your password (current password required). Sign out.
+5. Open your **Account menu** → **Profile** to edit your preferred name/phone,
+   use **Change sign-in email** (editable local part with the fixed
+   `@digipark.com.au` domain) and **Change password**. Both credential changes
+   require your current password and an explicit in-app confirmation dialog;
+   on confirm they update atomically, sign out all active sessions on all
+   devices, clear the `harbourline_session` cookie and redirect to `/login`.
+   Sign back in with your new password or new email. Preferred name/phone
+   saves remain non-signing-out. Sign out.
 6. Sign in as employee `owen@kestrel.test` / `demo1234`: the desktop/mobile nav
    shows employee-appropriate links only, `/staff` and `/settings` redirect
    away, and **Profile** self-service works. Open **Payroll** to see the
@@ -330,6 +339,49 @@ login keep the Phase 1–5 design.
    `/schedule`, `/availability`, `/leave`, `/team`, `/timesheets`, `/profile`)
    switch to the Deputy components only on employee handsets.
 
+### Phase 11 walkthrough (account onboarding, profile security and names)
+
+1. **Profile security (AC-47):** open `/profile`. The **Change sign-in email**
+   section edits only the local part before the fixed visible
+   `@digipark.com.au` suffix, and **Change password** sets a new password of at
+   least 8 characters. Both require the current password and open an explicit
+   in-app confirmation dialog; **Cancel** sends no request and leaves the
+   account untouched. **Confirm** calls `POST /api/profile/email` or
+   `POST /api/profile/password`, which verifies the current password, updates
+   the credential and revokes all active sessions for that user in one atomic
+   SQL batch, then clears the `harbourline_session` cookie and redirects the
+   browser to `/login`. Old credentials fail sign-in, new credentials succeed,
+   and previously issued sessions on other devices are rejected. Preferred
+   name/phone edits stay signed in.
+2. **Staff defaults and names (AC-48):** newly created Staff accounts default
+   to `Demo1234` (capital D) with a fresh salted scrypt hash per account; the
+   seeded demo accounts keep the lowercase `demo1234` password. Staff records
+   support a blank last name for single-word names such as `Elle`, `DigiPark`
+   and `RYAN`; the Staff directory, search, deactivate prompt and `/profile`
+   display trimmed names with no stray spaces. First name remains required and
+   duplicate-email/validation/RBAC rules are unchanged.
+3. **Production provisioning (AC-49 / AC-50):** the one-time deterministic
+   provisioning CLI creates the Board-approved 24 named `@digipark.com.au`
+   accounts (5 managers, 19 employees) with the `Demo1234` onboarding password
+   hashed per account, reusing `manager01@digipark.com.au` as
+   `digipark@digipark.com.au` and keeping `ryan@digipark.com.au`, and revokes
+   existing sessions in one atomic batch. It refuses re-runs, conflicting target
+   emails or baseline drift with zero writes and never prints passwords,
+   hashes, tokens or credentials:
+
+   ```bash
+   npm run provision:staff -- --local    # isolated local D1 state dry-run
+   npm run provision:staff -- --remote   # one-time remote D1 (Cloudflare env)
+   ```
+
+   Remote provisioning requires `CLOUDFLARE_API_TOKEN` and
+   `CLOUDFLARE_ACCOUNT_ID` from the environment and fails closed when either is
+   missing. Production never runs `db:reset` or the demo seed and never
+   contains lowercase `demo1234` demo accounts; only the Board-approved 24
+   named accounts use `Demo1234`, and staff should change it from **Profile**.
+   See [docs/CLOUDFLARE_DEPLOYMENT.md](docs/CLOUDFLARE_DEPLOYMENT.md) for the
+   full one-time runbook, atomic/refusal rules and secret handling.
+
 ## Commands
 
 | Command | Purpose |
@@ -342,7 +394,8 @@ login keep the Phase 1–5 design.
 | `npm test` | Node test runner (`node --test`), including `tests/acceptance`. |
 | `npm run gate` | `npm run lint && npm run typecheck && npm test && npm run build`. |
 | `npm run test:e2e` | Playwright E2E against an isolated production server/DB. |
-| `npm run db:reset` | Drop, recreate and deterministically seed the SQLite database. |
+| `npm run db:reset` | Drop, recreate and deterministically seed the SQLite database (`demo1234` seeded demo accounts). |
+| `npm run provision:staff -- --local\|--remote` | One-time atomic provisioning of the 24 named `@digipark.com.au` accounts. |
 
 Playwright runs one production server on `http://localhost:3107` using
 `DATABASE_PATH=.tmp/e2e/harbourline-e2e.db`; it resets the DB, builds and
@@ -366,8 +419,13 @@ records.
   error, regardless of whether the email exists or the account is deactivated.
 - RBAC is enforced server-side: managers manage staff, settings, locations and
   areas; employees can read their own profile, edit only preferred name/phone
-  and change their own password. Employee attempts at manager APIs return
-  `403` JSON with no data changes.
+  and change their own password or sign-in email (with current-password
+  verification and all-session sign-out). Employee attempts at manager APIs
+  return `403` JSON with no data changes.
+- Self-service sign-in emails must be lowercase `@digipark.com.au` addresses
+  (validated local part, case-insensitive uniqueness); changing email or
+  password revokes every active session for that user atomically and clears
+  the session cookie, while preferred name/phone saves remain non-signing-out.
 - All SQL uses parameterised statements, multi-record writes use SQLite
   transactions, and API validation errors use the consistent
   `{ "error": "..." }` shape with `400/401/403/404/409` statuses and no stack
@@ -426,6 +484,8 @@ npm run db:migrate:local      # apply D1 migrations to local Worker state
 npm run preview:worker        # local Worker preview on http://localhost:3109
 npm run db:migrate:remote     # apply migrations to remote D1 (needs Cloudflare env)
 npm run smoke:live            # post-deploy health/login smoke check (WORKER_URL)
+npm run provision:staff -- --local   # local D1 provisioning dry-run (one-time)
+npm run provision:staff -- --remote  # one-time remote D1 provisioning (Cloudflare env)
 ```
 
 Production bootstrap is a one-time idempotent CLI using

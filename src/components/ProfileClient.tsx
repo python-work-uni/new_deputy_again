@@ -1,9 +1,22 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { useRouter } from "next/navigation";
+import { formatPersonName } from "@/lib/names";
 import type { StaffRecord } from "@/lib/store";
 
+const PROFILE_EMAIL_SUFFIX = "@digipark.com.au";
+const EMAIL_LOCAL_PART_PATTERN = /^[A-Za-z0-9]+(?:[._-][A-Za-z0-9]+)*$/;
+
+type ConfirmAction = "profile" | "password" | "email" | null;
+
+function localPartFromEmail(email: string): string {
+  const at = email.indexOf("@");
+  return at >= 0 ? email.slice(0, at) : email;
+}
+
 export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord }) {
+  const router = useRouter();
   const [profile, setProfile] = useState(initialProfile);
   const [preferredName, setPreferredName] = useState(initialProfile.preferredName);
   const [phone, setPhone] = useState(initialProfile.phone);
@@ -12,16 +25,18 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [passwordError, setPasswordError] = useState<string | null>(null);
-  const [passwordSaved, setPasswordSaved] = useState(false);
+  const [emailLocal, setEmailLocal] = useState(() => localPartFromEmail(initialProfile.email));
+  const [emailCurrentPassword, setEmailCurrentPassword] = useState("");
+  const [emailError, setEmailError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmAction, setConfirmAction] = useState<ConfirmAction>(null);
 
   useEffect(() => {
     function handleTopbarSave() {
       if (window.matchMedia("(max-width: 767px)").matches) {
         setProfileError(null);
         setProfileSaved(false);
-        setConfirmOpen(true);
+        setConfirmAction("profile");
       } else {
         document.querySelector<HTMLFormElement>(".hl-profile-form")?.requestSubmit();
       }
@@ -64,16 +79,20 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
     ) {
       setProfileError(null);
       setProfileSaved(false);
-      setConfirmOpen(true);
+      setConfirmAction("profile");
       return;
     }
     await commitProfile();
   }
 
-  async function changePassword(event: FormEvent<HTMLFormElement>) {
+  function requestPasswordChange(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setPasswordError(null);
-    setPasswordSaved(false);
+    setConfirmAction("password");
+  }
+
+  async function commitPasswordChange() {
+    setPasswordError(null);
     setBusy(true);
     try {
       const response = await fetch("/api/profile/password", {
@@ -81,20 +100,90 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ currentPassword, newPassword }),
       });
-      const data = (await response.json()) as { error?: string };
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
       if (!response.ok) {
         setPasswordError(data.error ?? "Could not change password.");
         return;
       }
       setCurrentPassword("");
       setNewPassword("");
-      setPasswordSaved(true);
+      router.replace("/login");
     } catch {
       setPasswordError("Network error: could not change password right now. Check your connection.");
     } finally {
       setBusy(false);
     }
   }
+
+  function requestEmailChange(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setEmailError(null);
+    const local = emailLocal;
+    if (
+      local.length < 1 ||
+      local.length > 64 ||
+      !EMAIL_LOCAL_PART_PATTERN.test(local)
+    ) {
+      setEmailError(
+        "Enter a valid local part for your sign-in email; it must end in @digipark.com.au.",
+      );
+      return;
+    }
+    setConfirmAction("email");
+  }
+
+  async function commitEmailChange() {
+    setEmailError(null);
+    setBusy(true);
+    try {
+      const response = await fetch("/api/profile/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: emailCurrentPassword,
+          email: `${emailLocal.toLowerCase()}${PROFILE_EMAIL_SUFFIX}`,
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) {
+        setEmailError(data.error ?? "Could not change sign-in email.");
+        return;
+      }
+      setEmailCurrentPassword("");
+      router.replace("/login");
+    } catch {
+      setEmailError(
+        "Network error: could not change sign-in email right now. Check your connection.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function confirmPendingAction() {
+    const action = confirmAction;
+    setConfirmAction(null);
+    if (action === "profile") {
+      await commitProfile();
+      return;
+    }
+    if (action === "password") {
+      await commitPasswordChange();
+      return;
+    }
+    if (action === "email") {
+      await commitEmailChange();
+    }
+  }
+
+  const dialogLabel =
+    confirmAction === "profile"
+      ? "Edit Profile"
+      : confirmAction === "password"
+        ? "Change password"
+        : confirmAction === "email"
+          ? "Change sign-in email"
+          : "";
 
   return (
     <div className="hl-stack" data-testid="deputy-profile">
@@ -105,8 +194,8 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
         <div className="hl-form-grid">
           <div>
             <span className="hl-label">Name</span>
-            <span>
-              {profile.firstName} {profile.lastName}
+            <span data-testid="profile-display-name">
+              {formatPersonName(profile.firstName, profile.lastName)}
             </span>
           </div>
           <div>
@@ -183,11 +272,72 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
         </form>
       </section>
 
+      <section className="hl-card" aria-labelledby="profile-email-title">
+        <h2 id="profile-email-title" className="hl-card-title">
+          Change sign-in email
+        </h2>
+        <form
+          className="hl-stack"
+          data-testid="profile-email-form"
+          onSubmit={requestEmailChange}
+        >
+          <div className="hl-form-grid">
+            <div className="hl-field">
+              <label className="hl-label" htmlFor="profile-email-local">
+                New sign-in email
+              </label>
+              <div className="hl-email-local">
+                <input
+                  id="profile-email-local"
+                  type="text"
+                  inputMode="email"
+                  autoComplete="username"
+                  className="hl-input"
+                  value={emailLocal}
+                  onChange={(event) => setEmailLocal(event.target.value)}
+                  maxLength={64}
+                />
+                <span className="hl-email-domain" data-testid="profile-email-domain">
+                  {PROFILE_EMAIL_SUFFIX}
+                </span>
+              </div>
+              <p className="hl-meta hl-muted">
+                Sign-in emails use the fixed @digipark.com.au domain — enter only the part
+                before @digipark.com.au.
+              </p>
+            </div>
+            <div className="hl-field">
+              <label className="hl-label" htmlFor="profile-email-current-password">
+                Confirm current password
+              </label>
+              <input
+                id="profile-email-current-password"
+                type="password"
+                autoComplete="current-password"
+                className="hl-input"
+                value={emailCurrentPassword}
+                onChange={(event) => setEmailCurrentPassword(event.target.value)}
+              />
+            </div>
+          </div>
+          {emailError ? (
+            <p className="hl-alert" role="alert">
+              {emailError}
+            </p>
+          ) : null}
+          <div className="hl-form-actions">
+            <button type="submit" className="hl-btn hl-btn-primary" disabled={busy}>
+              Change sign-in email
+            </button>
+          </div>
+        </form>
+      </section>
+
       <section className="hl-card" aria-labelledby="profile-password-title">
         <h2 id="profile-password-title" className="hl-card-title">
           Change password
         </h2>
-        <form className="hl-stack" onSubmit={changePassword}>
+        <form className="hl-stack" onSubmit={requestPasswordChange}>
           <div className="hl-form-grid">
             <div className="hl-field">
               <label className="hl-label" htmlFor="profile-current-password">
@@ -221,11 +371,6 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
               {passwordError}
             </p>
           ) : null}
-          {passwordSaved ? (
-            <p className="hl-success" role="status">
-              Password changed. Use your new password next time you sign in.
-            </p>
-          ) : null}
           <div className="hl-form-actions">
             <button type="submit" className="hl-btn hl-btn-primary" disabled={busy}>
               Change password
@@ -233,27 +378,83 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
           </div>
         </form>
       </section>
-      {confirmOpen ? (
-        <div className="dep-confirm-scrim" role="dialog" aria-modal="true" aria-label="Edit Profile">
+
+      {confirmAction ? (
+        <div className="dep-confirm-scrim" role="dialog" aria-modal="true" aria-label={dialogLabel}>
           <div className="dep-confirm-dialog">
-            <h2>Edit Profile</h2>
-            <p>Your changes will apply to all businesses you&apos;re connected to.</p>
-            <div className="dep-confirm-actions">
-              <button type="button" className="dep-confirm-cancel" onClick={() => setConfirmOpen(false)}>
-                CANCEL
-              </button>
-              <button
-                type="button"
-                className="dep-confirm-save"
-                disabled={busy}
-                onClick={() => {
-                  setConfirmOpen(false);
-                  void commitProfile();
-                }}
-              >
-                SAVE CHANGES
-              </button>
-            </div>
+            {confirmAction === "profile" ? (
+              <>
+                <h2>Edit Profile</h2>
+                <p>Your changes will apply to all businesses you&apos;re connected to.</p>
+                <div className="dep-confirm-actions">
+                  <button
+                    type="button"
+                    className="dep-confirm-cancel"
+                    onClick={() => setConfirmAction(null)}
+                  >
+                    CANCEL
+                  </button>
+                  <button
+                    type="button"
+                    className="dep-confirm-save"
+                    disabled={busy}
+                    onClick={() => void confirmPendingAction()}
+                  >
+                    SAVE CHANGES
+                  </button>
+                </div>
+              </>
+            ) : confirmAction === "password" ? (
+              <>
+                <h2>Change password</h2>
+                <p>
+                  Changing your password signs you out of all active sessions on every device.
+                  You will need to sign in again with your new password.
+                </p>
+                <div className="dep-confirm-actions">
+                  <button
+                    type="button"
+                    className="dep-confirm-cancel"
+                    onClick={() => setConfirmAction(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="dep-confirm-save"
+                    disabled={busy}
+                    onClick={() => void confirmPendingAction()}
+                  >
+                    Confirm
+                  </button>
+                </div>
+              </>
+            ) : (
+              <>
+                <h2>Change sign-in email</h2>
+                <p>
+                  Changing your sign-in email signs you out of all active sessions on every
+                  device. You will need to sign in again with your new email address.
+                </p>
+                <div className="dep-confirm-actions">
+                  <button
+                    type="button"
+                    className="dep-confirm-cancel"
+                    onClick={() => setConfirmAction(null)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    className="dep-confirm-save"
+                    disabled={busy}
+                    onClick={() => void confirmPendingAction()}
+                  >
+                    Confirm
+                  </button>
+                </div>
+              </>
+            )}
           </div>
         </div>
       ) : null}

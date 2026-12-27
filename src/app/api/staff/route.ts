@@ -69,7 +69,10 @@ export async function POST(request: Request) {
     rejectUnknownKeys(body, STAFF_FIELDS);
 
     const firstName = expectString(body.firstName, "firstName", { maxLength: 100 });
-    const lastName = expectString(body.lastName, "lastName", { maxLength: 100 });
+    const lastName = expectOptionalString(body.lastName, "lastName", {
+      maxLength: 100,
+      allowEmpty: true,
+    });
     const preferredName = hasOwn(body, "preferredName")
       ? expectOptionalString(body.preferredName, "preferredName", { maxLength: 100, allowEmpty: true })
       : "";

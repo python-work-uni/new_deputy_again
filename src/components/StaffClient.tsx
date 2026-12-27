@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { formatPersonName } from "@/lib/names";
 import type { AreaRecord, LocationRecord, StaffRecord } from "@/lib/store";
 
 interface StaffFormState {
@@ -79,6 +80,8 @@ export function StaffClient({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const busyRef = useRef(false);
+  const mutationVersionRef = useRef(0);
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
@@ -90,11 +93,41 @@ export function StaffClient({
     return () => media.removeEventListener("change", update);
   }, []);
 
+  useEffect(() => {
+    let cancelled = false;
+    async function refreshStaff() {
+      if (busyRef.current) return;
+      const versionAtStart = mutationVersionRef.current;
+      try {
+        const response = await fetch("/api/staff", { cache: "no-store" });
+        if (!response.ok) return;
+        const data = (await response.json().catch(() => ({}))) as { staff?: StaffRecord[] };
+        if (cancelled || busyRef.current) return;
+        if (mutationVersionRef.current !== versionAtStart) return;
+        if (Array.isArray(data.staff)) setStaff(data.staff);
+      } catch {
+        // Background refresh is best-effort; existing list remains usable.
+      }
+    }
+    const timer = window.setInterval(() => void refreshStaff(), 1000);
+    const handleVisibility = () => {
+      if (!document.hidden) void refreshStaff();
+    };
+    window.addEventListener("focus", handleVisibility);
+    document.addEventListener("visibilitychange", handleVisibility);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+      window.removeEventListener("focus", handleVisibility);
+      document.removeEventListener("visibilitychange", handleVisibility);
+    };
+  }, []);
+
   const filtered = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return staff.filter((person) => {
       if (needle) {
-        const haystack = `${person.firstName} ${person.lastName} ${person.preferredName} ${person.email}`.toLowerCase();
+        const haystack = `${formatPersonName(person.firstName, person.lastName)} ${person.preferredName} ${person.email}`.toLowerCase();
         if (!haystack.includes(needle)) return false;
       }
       if (locationFilter && String(person.primaryLocationId) !== locationFilter) return false;
@@ -157,6 +190,7 @@ export function StaffClient({
       role: form.role,
     };
 
+    busyRef.current = true;
     setBusy(true);
     try {
       const response = await fetch(
@@ -173,6 +207,7 @@ export function StaffClient({
         return;
       }
       const saved = data.staff;
+      mutationVersionRef.current += 1;
       setStaff((current) =>
         editing.mode === "new"
           ? [...current, saved]
@@ -183,6 +218,7 @@ export function StaffClient({
     } catch {
       setError("Network error: could not save staff member right now. Check your connection.");
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -191,11 +227,16 @@ export function StaffClient({
     setError(null);
     setStatusMessage(null);
     if (person.active) {
+      // Let the click event finish before the native prompt blocks the UI thread.
+      await new Promise<void>((resolve) => {
+        window.setTimeout(resolve, 0);
+      });
       const confirmed = window.confirm(
-        `Deactivate ${person.firstName} ${person.lastName}? They will no longer be able to sign in.`,
+        `Deactivate ${formatPersonName(person.firstName, person.lastName)}? They will no longer be able to sign in.`,
       );
       if (!confirmed) return;
     }
+    busyRef.current = true;
     setBusy(true);
     try {
       const response = await fetch(`/api/staff/${person.id}`, {
@@ -209,6 +250,7 @@ export function StaffClient({
         return;
       }
       const saved = data.staff;
+      mutationVersionRef.current += 1;
       setStaff((current) => current.map((item) => (item.id === saved.id ? saved : item)));
       setStatusMessage(
         saved.active ? "Staff member reactivated." : "Staff member deactivated.",
@@ -216,6 +258,7 @@ export function StaffClient({
     } catch {
       setError("Network error: could not update staff status right now. Check your connection.");
     } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   }
@@ -539,8 +582,8 @@ export function StaffClient({
                 return (
                   <tr key={person.id}>
                     <td>
-                      <strong>
-                        {person.firstName} {person.lastName}
+                      <strong data-testid="staff-name">
+                        {formatPersonName(person.firstName, person.lastName)}
                       </strong>
                     </td>
                     <td>{person.email}</td>
@@ -602,8 +645,8 @@ export function StaffClient({
               >
                 <div className="hl-staff-card-head">
                   <div className="hl-staff-card-copy">
-                    <strong>
-                      {person.firstName} {person.lastName}
+                    <strong data-testid="staff-name">
+                      {formatPersonName(person.firstName, person.lastName)}
                     </strong>
                     <span>{person.email}</span>
                   </div>

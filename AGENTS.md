@@ -47,7 +47,12 @@ npm run test:e2e
   D1-compatible `migrations/001`–`005`; `npm run bootstrap:manager -- --local`
   / `--remote` creates the one private production manager from
   `BOOTSTRAP_MANAGER_EMAIL` + `BOOTSTRAP_MANAGER_PASSWORD` or
-  `BOOTSTRAP_MANAGER_PASSWORD_HASH`; `npm run smoke:live` checks `WORKER_URL`.
+  `BOOTSTRAP_MANAGER_PASSWORD_HASH`; `npm run provision:staff -- --local` /
+  `--remote` (Phase 11) atomically provisions the Board-approved 24 named
+  `@digipark.com.au` accounts on the production baseline (remote requires
+  `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` and fails closed; one-time
+  only, refuses re-runs/drift, never prints credentials/hashes);
+  `npm run smoke:live` checks `WORKER_URL`.
   Details and rollback/rotation/lockout guidance live in
   `docs/CLOUDFLARE_DEPLOYMENT.md`. Never put Cloudflare tokens, account
   secrets or bootstrap passwords in the repo; local tests must not require
@@ -65,8 +70,9 @@ npm run test:e2e
 - `src/lib/` — portable async SQL data layer (`sql.ts`, `node-sql.ts`, local
   `db.ts`, Worker `db-worker.ts`), migrations/seed, password hashing, sessions,
   auth guards, validation, consistent API errors, production bootstrap
-  (`bootstrap.ts`) and data stores (rostering, timesheet/clock, payroll, team/
-  dashboard).
+  (`bootstrap.ts`), profile security (`profile-security.ts`), person-name
+  formatting (`names.ts`), one-time provisioning (`provision-staff.ts`) and
+  data stores (rostering, timesheet/clock, payroll, team/dashboard).
 - `scripts/` — `reset-db.ts` (`npm run db:reset`) plus Phase 7 Worker D1
   migration, production bootstrap, local preview and live smoke scripts.
 - `migrations/` — canonical D1-compatible SQL schema migrations `001`–`005`.
@@ -110,6 +116,17 @@ npm run test:e2e
   are local test data, not production secrets. Production D1 is initialized
   only by migrations plus a one-time private manager bootstrap from secrets
   (never the demo seed); production must never contain `demo1234` accounts.
+  Phase 11's Board-approved `Demo1234` onboarding exception applies only to
+  the 24 named `@digipark.com.au` accounts provisioned by `provision:staff`;
+  seeded local demo accounts keep lowercase `demo1234`, newly created Staff
+  accounts default to `Demo1234`, and production never runs `db:reset`/the
+  demo seed.
+- Self-service `/profile` email/password changes require current-password
+  verification and an explicit in-app confirmation dialog; emails use the
+  fixed `@digipark.com.au` domain after trim/lowercase; success atomically
+  updates the credential, revokes every active session for that user and
+  clears the `harbourline_session` cookie (redirect to `/login`), while
+  preferred name/phone edits stay non-signing-out.
 - Cloudflare deployment: Worker name `digipark`, D1 binding `DB`, Workers Free
   plan, no secrets in `cloudflare.config.ts`/`wrangler` config; CI/CD secrets
   live only in GitHub Actions (`CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`)

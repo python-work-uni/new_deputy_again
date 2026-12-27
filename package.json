@@ -18,6 +18,7 @@
     "db:migrate:local": "tsx scripts/d1-migrate.ts --local",
     "db:migrate:remote": "tsx scripts/d1-migrate.ts --remote",
     "bootstrap:manager": "tsx scripts/bootstrap-manager.ts",
+    "provision:staff": "tsx scripts/provision-staff.ts",
     "smoke:live": "tsx scripts/smoke-live.ts",
     "test:worker": "node --test tests/acceptance/ac-37-worker.test.mjs"
   },
