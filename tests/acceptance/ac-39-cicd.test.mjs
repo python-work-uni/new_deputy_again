@@ -303,10 +303,21 @@ test("AC-39: deployment/rollback/bootstrap/secret-setup runbook exists with requ
   assert.match(runbook, /d1\s+create/i, "runbook must document initial D1 database creation");
   assert.match(runbook, /rotat/i, "runbook must document secret/bootstrap rotation");
   assert.match(runbook, /lockout|lock out|emergency/i, "runbook must document emergency lockout handling");
+  const runbookFlat = runbook.replace(/\s+/g, " ");
   assert.match(
-    runbook,
-    /production[^\n]*(?:never|no|not|forbidden|must not)[^\n]*(?:demo seed|demo1234|demo accounts?)/i,
+    runbookFlat,
+    /production[^.]*(?:never|no|not|forbidden|must not)[^.]*(?:demo seed|demo accounts?)/i,
     "runbook must state production never uses demo seed/demo accounts",
+  );
+  assert.match(
+    runbookFlat,
+    /production[^.]*(?:never|no|not|forbidden|must not)[^.]*(?:lowercase\s+)?`?demo1234`?/i,
+    "runbook must state production never contains lowercase demo1234 accounts",
+  );
+  assert.match(
+    runbookFlat,
+    /board[- ]approved.{0,300}Demo1234|Demo1234.{0,300}board[- ]approved/i,
+    "runbook must document the Board-approved Demo1234 provisioning exception",
   );
 
   const readme = readText("README.md");

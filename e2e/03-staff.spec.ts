@@ -152,7 +152,8 @@ test("AC-4: create/edit staff validates all fields, uses integer cents and write
   const invalidPayloads: Array<{ label: string; payload: Record<string, unknown>; status: number | number[] }> = [
     { label: "duplicate email (case-insensitive)", payload: { ...valid, email: valid.email.toUpperCase() }, status: 409 },
     { label: "invalid email", payload: { ...valid, email: "not-an-email" }, status: 400 },
-    { label: "missing last name", payload: { ...valid, lastName: "" }, status: 400 },
+    { label: "missing first name", payload: { ...valid, firstName: "" }, status: 400 },
+    { label: "whitespace-only first name", payload: { ...valid, firstName: "   " }, status: 400 },
     { label: "invalid employment type", payload: { ...valid, employmentType: "contract" }, status: 400 },
     { label: "invalid start date", payload: { ...valid, startDate: "2026-13-40" }, status: 400 },
     { label: "missing primary location", payload: { ...valid, primaryLocationId: 999999 }, status: 400 },
@@ -177,6 +178,23 @@ test("AC-4: create/edit staff validates all fields, uses integer cents and write
   const afterInvalid = await staffList(manager);
   expect(afterInvalid.length, "invalid staff creates must not insert any rows").toBe(afterValid.length);
   expect(afterInvalid.filter((s) => s.email === valid.email)).toHaveLength(1);
+
+  // AC-48: blank or omitted last name is accepted for single-word names.
+  const blankEmail = `e2e.blank.${uniqueSuffix()}@kestrel.test`;
+  const blankLastRes = await manager.post("/api/staff", {
+    data: { ...valid, firstName: "Elle", lastName: "", email: blankEmail },
+  });
+  const blankLast = expectJsonContent(blankLastRes, 201).staff;
+  expect(blankLast.firstName).toBe("Elle");
+  expect(blankLast.lastName).toBe("");
+  expectJsonContent(await manager.get(`/api/staff/${Number(blankLast.id)}`), 200);
+  const omittedEmail = `e2e.omitted.${uniqueSuffix()}@kestrel.test`;
+  const omittedPayload: Record<string, unknown> = { ...valid, firstName: "DigiPark", email: omittedEmail };
+  delete omittedPayload.lastName;
+  const omittedLastRes = await manager.post("/api/staff", { data: omittedPayload });
+  const omittedLast = expectJsonContent(omittedLastRes, 201).staff;
+  expect(omittedLast.firstName).toBe("DigiPark");
+  expect(omittedLast.lastName).toBe("");
 
   const otherLocation = locations.find((l) => Number(l.id) !== valid.primaryLocationId) ?? locations[1];
   const otherArea = areas.find((a) => Number(a.id) !== valid.areaId) ?? areas[1];
@@ -281,16 +299,28 @@ test("AC-4: employee can edit own preferred name/phone and change password only 
     const changeRes = await employee.post("/api/profile/password", {
       data: { currentPassword: SEED_PASSWORD, newPassword: "newpass1234" },
     });
-    expect([200, 204]).toContain(changeRes.status);
+    expect(changeRes.status, changeRes.text).toBe(200);
+    expect(changeRes.json()).toEqual({ ok: true });
+    expect(
+      changeRes.setCookies.some(
+        (cookie) =>
+          /^harbourline_session=;/.test(cookie) &&
+          /max-age=0/i.test(cookie) &&
+          /path=\//i.test(cookie),
+      ),
+      "password change must clear the harbourline_session cookie",
+    ).toBe(true);
     newPassword = "newpass1234";
     expectJsonError(await newClient().login("sora@kestrel.test", SEED_PASSWORD), 401);
+    expectJsonError(await employee.get("/api/profile"), 401);
     const withNew = await loginClient("sora@kestrel.test", newPassword);
     expect(expectJsonContent(await withNew.get("/api/profile"), 200).profile.email).toBe("sora@kestrel.test");
 
     const restorePass = await withNew.post("/api/profile/password", {
       data: { currentPassword: newPassword, newPassword: SEED_PASSWORD },
     });
-    expect([200, 204]).toContain(restorePass.status);
+    expect(restorePass.status, restorePass.text).toBe(200);
+    expectJsonError(await withNew.get("/api/profile"), 401);
     newPassword = null;
   } finally {
     let cleanupClient: HttpClient | null = null;
@@ -429,7 +459,7 @@ test("AC-4: manager deactivates/reactivates staff in UI and deactivated employee
   expect(queryOne("SELECT active FROM users WHERE email = ?", "liam@kestrel.test")!.active).toBeTruthy();
 });
 
-test("AC-4: employee UI edits own profile and changes password (current password required)", async ({ page }) => {
+test("AC-4: employee UI edits own profile and changes password (confirmation, all-session sign-out and redirect)", async ({ page }) => {
   const soraClient = await loginClient("sora@kestrel.test", SEED_PASSWORD);
   const original = expectJsonContent(await soraClient.get("/api/profile"), 200).profile;
   const originalPreferred = original.preferredName ?? "";
@@ -450,26 +480,41 @@ test("AC-4: employee UI edits own profile and changes password (current password
     await expect(page.getByLabel(/^preferred name$/i)).toHaveValue("Sora UI");
     await expect(page.getByLabel(/^phone$/i)).toHaveValue("0422 333 444");
 
-    await page.getByLabel(/current password/i).fill("wrong-current-password");
-    await page.getByLabel(/new password/i).fill("newpass1234");
-    await page.getByRole("button", { name: /change password/i }).click();
+    await page.getByLabel(/^current password$/i).fill("wrong-current-password");
+    await page.getByLabel(/^new password$/i).fill("newpass1234");
+    await page.getByRole("button", { name: /^change password$/i }).click();
+    const confirm = page.getByRole("dialog", { name: /^change password$/i });
+    await expect(confirm).toBeVisible();
+    await confirm.getByRole("button", { name: /^confirm$/i }).click();
+    await expect(page.getByRole("alert")).toContainText(/incorrect/i);
     await expect
       .poll(async () => (await newClient().login("sora@kestrel.test", "newpass1234")).status)
       .toBe(401);
 
-    await page.getByLabel(/current password/i).fill(SEED_PASSWORD);
-    await page.getByLabel(/new password/i).fill("newpass1234");
-    await page.getByRole("button", { name: /change password/i }).click();
-    await expect
-      .poll(async () => (await newClient().login("sora@kestrel.test", "newpass1234")).status)
-      .toBe(200);
-    expectJsonError(await newClient().login("sora@kestrel.test", SEED_PASSWORD), 401);
+    await page.getByLabel(/^current password$/i).fill(SEED_PASSWORD);
+    await page.getByLabel(/^new password$/i).fill("newpass1234");
+    await page.getByRole("button", { name: /^change password$/i }).click();
+    await expect(confirm).toBeVisible();
+    await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes("/api/profile/password") &&
+          res.request().method() === "POST" &&
+          res.status() === 200,
+      ),
+      confirm.getByRole("button", { name: /^confirm$/i }).click(),
+    ]);
+    await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
+    const cookies = await page.context().cookies();
+    expect(cookies.some((cookie) => cookie.name === "harbourline_session" && cookie.value !== "")).toBe(false);
+    expect((await newClient().login("sora@kestrel.test", SEED_PASSWORD)).status).toBe(401);
+    expect((await newClient().login("sora@kestrel.test", "newpass1234")).status).toBe(200);
 
     const newClientLogin = await loginClient("sora@kestrel.test", "newpass1234");
     const restorePass = await newClientLogin.post("/api/profile/password", {
       data: { currentPassword: "newpass1234", newPassword: SEED_PASSWORD },
     });
-    expect([200, 204]).toContain(restorePass.status);
+    expect(restorePass.status, restorePass.text).toBe(200);
     const restored = await loginClient("sora@kestrel.test", SEED_PASSWORD);
     expect(restored).toBeTruthy();
   } finally {

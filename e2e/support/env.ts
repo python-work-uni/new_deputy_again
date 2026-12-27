@@ -2,11 +2,12 @@ import path from "node:path";
 
 // Playwright is always invoked from the repository root via `npm run test:e2e`.
 export const REPO_ROOT = process.cwd();
-export const E2E_PORT = 3107;
+export const E2E_PORT = Number(process.env.E2E_PORT ?? 3107);
 export const BASE_URL = `http://localhost:${E2E_PORT}`;
 export const E2E_DB_PATH = path.join(REPO_ROOT, ".tmp", "e2e", "harbourline-e2e.db");
 
 export const SEED_PASSWORD = "demo1234";
+export const STAFF_DEFAULT_PASSWORD = "Demo1234";
 export const SEED_MANAGER_EMAIL = "maya@kestrel.test";
 
 export const SEED_EMPLOYEES = [

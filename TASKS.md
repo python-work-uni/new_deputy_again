@@ -5402,3 +5402,399 @@ test inventory and updated superseded assertions) before implementation.
   employee `elle@digipark.com.au` login with `Demo1234`; record
   evidence in TASKS.md and pipeline state. Report manual visual/handset review
   as follow-up if needed.
+
+## Phase 11 acceptance contract (adopted at /acceptance, 2026-12-27)
+
+Phase 11 (RYA-79 → RYA-80 → RYA-81; parent RYA-78) encodes AC-47–AC-50 on
+branch `factory/phase-11-account-onboarding-profile-changes` from planning
+HEAD `6aabf52`. `src/**` remains at `6aabf52` in this acceptance commit; no
+production feature code is implemented by acceptance. All Phase 1–10 schema,
+seed, APIs, backend behavior, tests and E2E coverage remain unchanged unless
+explicitly superseded below for AC-47/AC-48/AC-50. No internal component/prop
+API beyond the pinned behavior, accessible roles/names/labels, test hooks and
+helper interfaces below is prescribed.
+
+### AC-47 contract — confirmed self-service email/password changes
+
+**Profile API (`src/app/api/profile/email/route.ts`,
+`src/app/api/profile/password/route.ts`, `src/app/api/profile/route.ts`,
+`src/lib/profile-security.ts`).**
+
+- `src/lib/profile-security.ts` exports:
+  - `PROFILE_EMAIL_DOMAIN = "digipark.com.au"`;
+  - `normalizeProfileEmail(value: unknown): string` — trims and lowercases;
+    requires a string whose full form is <=254 chars, local part length 1–64
+    matching `^[a-z0-9]+(?:[._-][a-z0-9]+)*$` (no leading/trailing/consecutive
+    separators, no spaces/`@`), and domain exactly `@digipark.com.au`
+    (case-insensitive). Any invalid/missing value throws `ApiError(400,
+    "Email must be a valid @digipark.com.au address")`. Errors never include
+    hashes, tokens or plaintext passwords.
+  - `changeProfilePassword(db, userId, currentPassword, newPassword): Promise<void>`
+    and `changeProfileEmail(db, userId, currentPassword, email): Promise<{ email: string }>`
+    using the portable async `SqlDatabase` (`db.prepare`, one atomic
+    `db.batch([...])`; no `node:sqlite`/`node:fs`, no `./db`/`./seed`, no
+    console logging, no hardcoded secrets).
+  - Current-password semantics: missing/empty/non-string `currentPassword`
+    → 400 `currentPassword is required`; missing/empty/non-string
+    `newPassword` → 400 `newPassword is required`; `newPassword.length < 8` →
+    400 `New password must be at least 8 characters`; unknown user → 404
+    `Profile not found`; wrong current password → 400
+    `Current password is incorrect` (verified against the stored salted
+    scrypt hash via `verifyPassword`). Rejected requests make no writes and
+    revoke no sessions.
+  - Email semantics after current-password verification and normalization:
+    address equal (case-insensitively) to the user's current email → 400
+    `New email must be different from your current email`; another user with
+    the same address case-insensitively → 409 `This email is already in use`;
+    success stores trimmed lowercase, returns `{ email }`, and changes no
+    password hash.
+  - Success for both helpers atomically (single `db.batch`) updates the
+    credential (`users.password_hash`/`users.email`, `updated_at`) and sets
+    `revoked_at` for every active session row of that user
+    (`WHERE user_id = ? AND revoked_at IS NULL`). Other users' rows/sessions
+    are untouched. If any batch statement fails, all credential and
+    session-revocation changes roll back. Passwords remain
+    `scrypt$<32 hex>$<128 hex>` with a fresh per-change salt; no plaintext or
+    hash appears in response/errors.
+- `POST /api/profile/password` (authenticated own-account only via
+  `requireApiUser`; unauthenticated → 401 JSON `{ error }`): accepts exactly
+  the JSON object `{ currentPassword, newPassword }`; unknown keys →
+  400 `Unexpected field: <key>` (use `rejectUnknownKeys(body,
+  ["currentPassword", "newPassword"])`); validation/statuses above; success
+  → 200 JSON `{ "ok": true }`, content-type `application/json`, and clears
+  the `harbourline_session` cookie using `SESSION_COOKIE` +
+  `clearedSessionCookieOptions()` (`harbourline_session=; Max-Age=0; Expires=
+  Thu, 01 Jan 1970 00:00:00 GMT; Path=/; HttpOnly; SameSite=Lax`, `Secure`
+  in production).
+- `POST /api/profile/email` (authenticated own-account only; unauthenticated
+  → 401 JSON `{ error }`): accepts exactly `{ currentPassword, email }`;
+  unknown keys including `userId`/`id`/`role`/`firstName` → 400 using
+  `rejectUnknownKeys(body, ["currentPassword", "email"])`; current-password
+  verification and email/status/message rules above; employees and managers
+  may change only their own email; success → 200 JSON `{ "ok": true }` and
+  clears `harbourline_session` with the same expired cookie attributes. No
+  response or error leaks hashes, tokens or plaintext passwords.
+- `PATCH /api/profile` remains non-auth: allow-list stays
+  `["preferredName", "phone"]`, uses `updateProfileFields`, sends no cookie
+  clear, revokes no sessions and keeps existing sessions valid across
+  devices. `GET /api/profile`, role/active status/RBAC and login/logout
+  behavior are unchanged; old password/old email fail login (401) after a
+  change, new password/new email succeed.
+
+**Profile UI (`/profile`, `src/components/ProfileClient.tsx`; desktop
+1280×800 and mobile 390×844; existing `[data-testid="deputy-profile"]`
+root, headings `Your details` / `Edit profile` / `Change password` and
+preferred name/phone flow preserved).**
+
+- New clearly labelled section/heading `Change sign-in email`; form
+  `data-testid="profile-email-form"`.
+- Email local-part input with visible label `New sign-in email`; initial
+  value is the current email's local part only (for `sora@kestrel.test` →
+  `sora`; no editable domain). Fixed visible suffix element
+  `data-testid="profile-email-domain"` with exact text
+  `@digipark.com.au`, plus visible explanation of the fixed domain. Submit
+  button accessible name `Change sign-in email`.
+- Email section password input visible label `Confirm current password`;
+  password section keeps labels `Current password`, `New password` and
+  button `Change password`.
+- Client-side local-part validation before opening a dialog: blank/invalid
+  local part or any pasted full/external address (`someone@example.com`,
+  `@`, spaces, leading/trailing/consecutive separators) surfaces a visible
+  `role="alert"` matching `/valid.*@digipark\.com\.au|@digipark\.com\.au/i`,
+  opens no dialog and sends no `POST /api/profile/email`; valid local parts
+  (letters/digits/`.`/`_`/`-`, including uppercase) proceed and the full
+  lowercase address is sent server-side.
+- Both changes open an explicit in-app confirmation dialog
+  (`role="dialog"`, `aria-modal="true"`) with accessible name exactly
+  `Change password` or `Change sign-in email` (recognisable by action) and
+  visible explanation matching `/all (?:active )?sessions|all sessions|all
+  devices|every session|sign out|signed out/i`, with buttons accessible
+  names `Cancel` and `Confirm`. `Cancel` closes the dialog, sends no
+  mutation request and leaves credentials/sessions unchanged.
+- `Confirm` sends the corresponding POST. Errors surface a visible
+  `role="alert"` with server error copy: wrong current password matches
+  `/incorrect|current password/i`; duplicate email matches
+  `/already|in use|exists/i`; invalid/domain matches
+  `/valid|@digipark\.com\.au/i`; short password matches `/at least 8/i`.
+  Errors do not sign the user out or change credentials.
+- Success clears the session cookie, redirects the browser to `/login`, and
+  the old password/old email fail sign-in while the new password/new email
+  succeed. Previously issued sessions in the current browser and a second
+  browser context/API session are invalidated (401/redirect to `/login`).
+- No email-verification link or delivery is added. Mobile inputs/buttons/
+  dialog buttons are >=40px high; dialogs fit within 390px; keyboard usable;
+  no horizontal overflow at 390×844 or 1280×800.
+- Local seeded accounts (`maya@kestrel.test`, `sora@kestrel.test`, etc.)
+  keep signing in with lowercase `demo1234`.
+
+### AC-48 contract — Staff default `Demo1234` and blank/single-word last names
+
+- `src/lib/store.ts` exports `DEFAULT_STAFF_PASSWORD = "Demo1234"` exact
+  (capital D) and hashes each created account with a per-user random salted
+  scrypt hash. `src/lib/seed.ts` keeps `SEED_PASSWORD = "demo1234"` and all
+  9 seeded demo accounts verify only lowercase `demo1234` (not `Demo1234`).
+  Newly created staff accounts sign in with `Demo1234` and reject
+  `demo1234`; no response/log exposes the plaintext or hash.
+- `src/lib/names.ts` exports `formatPersonName(firstName, lastName)` returning
+  trimmed names joined by a single space when both exist (e.g.
+  `("Elle","")` → `Elle`, `("DigiPark","")` → `DigiPark`, `("RYAN","")` →
+  `RYAN`, `("Ryan","Liang")` → `Ryan Liang`,
+  `("Aneeza","Jhulia Sanchez Gutierrez")` →
+  `Aneeza Jhulia Sanchez Gutierrez`, whitespace-only last name trimmed).
+- `ProfileClient.tsx` exposes the displayed `Your details` name as
+  `[data-testid="profile-display-name"]` with exact trimmed text and uses
+  `formatPersonName`. `StaffClient.tsx` exposes the displayed name in both
+  desktop table rows and mobile `staff-card`s as `[data-testid="staff-name"]`
+  with exact trimmed text, uses `formatPersonName` for display/search and the
+  deactivate prompt, whose exact message for a single-word account is
+  `Deactivate Elle? They will no longer be able to sign in.` (no stray space
+  before `?`). `ManagerTimesheetsClient.tsx` and shared schedule/timesheet/
+  team/notification/payroll displays trim names cleanly (existing trimmed
+  helpers remain).
+- Staff APIs (`POST /api/staff`, `PATCH /api/staff/[id]`): `lastName` is
+  optional on create and blank/whitespace/omitted becomes stored `""`; PATCH
+  without `lastName` leaves it unchanged and PATCH with blank clears it to
+  `""`. Non-empty trimmed `firstName` remains required (blank/whitespace →
+  400). Invalid email, duplicate email (case-insensitive → 409), invalid
+  enum/date/ids/negative/fractional fields, unknown fields and last-active-
+  manager protection remain 400/409; employees receive 403 for staff
+  mutations; existing store `createStaffRecord`/`updateStaffRecord`/
+  `updateProfileFields` behavior is preserved and `updateProfileFields` does
+  not revoke sessions.
+- Add staff UI (desktop and mobile 390px) creates `Elle` with blank/empty last
+  name in one save; edit form shows last name `""` and saves without a last
+  name; Staff table/cards and search display `Elle`, `DigiPark`, `RYAN`
+  cleanly with exact trimmed text; mobile `staff-card`/Deputy cards fit 390px
+  with no horizontal overflow and >=40px labelled controls (`First name`,
+  `Last name`, `Search staff`, `Add staff`, `Edit`, `Save`); `/profile`
+  `Your details` displays single-word names cleanly; new staff signs in with
+  `Demo1234` while seed `owen@kestrel.test` still signs in with lowercase
+  `demo1234`.
+
+### AC-49 contract — deterministic 24-account provisioning module/CLI
+
+- `package.json` script pinned:
+  `"provision:staff": "tsx scripts/provision-staff.ts"`.
+- `src/lib/provision-staff.ts` exports:
+  - `PROVISION_STAFF_PASSWORD = "Demo1234"`;
+  - `PROVISION_STAFF_MANIFEST`: array of exactly 24 objects with exact keys
+    `{ email, firstName, lastName, preferredName, role, active,
+    employmentType, location, area, hourlyRateCents, annualLeaveDays,
+    sickLeaveDays, startDate, reuseFromEmail }` (all active `true`; emails
+    unique lowercase `firstname@digipark.com.au`; exact names/emails/roles/
+    placeholders below);
+  - `provisionStaffAccounts(db: SqlDatabase): Promise<{ total: number;
+    managers: number; employees: number; created: number; reused: number;
+    ...safeSummary }>` returning `{ total: 24, managers: 5, employees: 19,
+    created: 22, reused: 2 }` plus only safe summary data (never plaintext
+    passwords, hashes, tokens or credentials).
+- Exact 24-account manifest (first/last/preferred, role, placeholder
+  employment, location, area, hourlyRateCents, annual/sick days, startDate,
+  `reuseFromEmail`):
+
+| Email | First | Last | Preferred | Role | Type | Location | Area | Rate | Leave | Start | Reuse from |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `digipark@digipark.com.au` | DigiPark | `""` | DigiPark | manager | full-time | Kestrel Pavilion | Floor Lead | 0 | 20/10 | 2026-12-25 | `manager01@digipark.com.au` |
+| `elizabeth@digipark.com.au` | Elizabeth | Petrova | Elizabeth | manager | full-time | Kestrel Pavilion | Floor Lead | 0 | 20/10 | 2026-12-27 | — |
+| `jing@digipark.com.au` | Jing | `""` | Jing | manager | full-time | Kestrel Pavilion | Floor Lead | 0 | 20/10 | 2026-12-27 | — |
+| `mark@digipark.com.au` | Mark | `""` | Mark | manager | full-time | Kestrel Pavilion | Floor Lead | 0 | 20/10 | 2026-12-27 | — |
+| `vincent@digipark.com.au` | Vincent | `""` | Vincent | manager | full-time | Kestrel Pavilion | Floor Lead | 0 | 20/10 | 2026-12-27 | — |
+| `aneeza@digipark.com.au` | Aneeza | Jhulia Sanchez Gutierrez | Aneeza | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `ashley@digipark.com.au` | Ashley | Nie | Ashley | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `charleigh@digipark.com.au` | Charleigh | Brennan | Charleigh | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `ching@digipark.com.au` | Ching | Yan Wong | Ching | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `daniel@digipark.com.au` | Daniel | Jessup | Daniel | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `elle@digipark.com.au` | Elle | `""` | Elle | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `gevin@digipark.com.au` | Gevin | Chithiraanjan | Gevin | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `jessica@digipark.com.au` | Jessica | Near | Jessica | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `kashan@digipark.com.au` | Kashan | Ali | Kashan | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `khushi@digipark.com.au` | Khushi | Bhandari | Khushi | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `nina@digipark.com.au` | Nina | Ng | Nina | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `nycie@digipark.com.au` | Nycie | Gracia Dushime | Nycie | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `pau@digipark.com.au` | Pau | Matabang | Pau | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `qingru@digipark.com.au` | Qingru | Xu | Qingru | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `raksha@digipark.com.au` | Raksha | `""` | Raksha | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `rianna@digipark.com.au` | Rianna | Pereira | Rianna | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `ryan@digipark.com.au` | Ryan | Liang | Ryan | employee | casual | Kestrel Pavilion | Reception | 3305 | 0/0 | 2026-12-21 | `ryan@digipark.com.au` |
+| `suhaina@digipark.com.au` | Suhaina | `""` | Suhaina | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+| `zyra@digipark.com.au` | Zyra | `""` | Zyra | employee | casual | Kestrel Pavilion | Reception | 0 | 0/0 | 2026-12-27 | — |
+
+- Preflight (read-only, before any write) fails closed with a clear error and
+  zero row changes unless: business is `Kestrel Pavilion`; locations include
+  `Kestrel Pavilion` and `North Quay`; areas include `Floor Lead`,
+  `Guest Desk`, `Reception`, `Kitchen`; exactly the two expected existing
+  users exist: `manager01@digipark.com.au` (manager, active; profile
+  employment full-time, Kestrel Pavilion, Floor Lead, 0 cents/hr, 20 annual /
+  10 sick, start `2026-12-25`) and `ryan@digipark.com.au` (employee, active;
+  first `Ryan`, last `Liang`, preferred `Ryan`, casual, Kestrel Pavilion,
+  Reception, 3305 cents/hr, 0/0 leave, start `2026-12-21`). Any missing/
+  drifted baseline, extra user, pre-existing target email (including
+  `elle@digipark.com.au` or `digipark@digipark.com.au`), or already-
+  provisioned/current target state refuses with no writes.
+- Provisioning: one atomic `db.batch([...])` over the portable async SQL
+  layer: repurpose `manager01@` row into DigiPark (email
+  `digipark@digipark.com.au`, first `DigiPark`, last `""`, preferred
+  `DigiPark`, role manager, active, new password hash, employment fields
+  preserved, sessions revoked); keep `ryan@` row as RYAN (email/profile
+  preserved, role employee, active, new password hash, sessions revoked);
+  create the remaining 22 users/profiles with lowercase first-name emails,
+  split names (single-word blank last), preferred names, exact placeholders
+  above, and a distinct per-account salted scrypt hash verifying exact
+  `Demo1234` (not `demo1234`); revoke all active sessions for the reused
+  users. Final state is exactly 24 users / 24 profiles, 5 managers / 19
+  employees, all active, no other/demo/Archived users, no
+  `manager01@digipark.com.au`, no unrevoked sessions. A second run (including
+  after a later email/password change is simulated) refuses and changes zero
+  rows (never resets later changes); a mid-batch constraint failure rolls
+  back all users/profiles/sessions writes.
+- `scripts/provision-staff.ts` CLI accepts exactly one of `--local` or
+  `--remote` (no args, both, or unknown args exit non-zero with usage
+  mentioning `--local`/`--remote`); `--local` uses `withLocalD1Database`
+  against `HARBOURLINE_WORKER_STATE_DIR`; `--remote` uses
+  `withRemoteD1Database` and fails closed (non-zero, no writes) when either
+  `CLOUDFLARE_API_TOKEN` or `CLOUDFLARE_ACCOUNT_ID` is missing, naming both
+  variables. CLI output/summary includes `24` and manager/employee labels but
+  never prints `Demo1234`, `demo1234`, `scrypt$`/hashes, `password_hash`/
+  `token_hash`, Cloudflare tokens/account IDs or credentials; it never
+  imports/runs the demo seed. `src/lib/provision-staff.ts` and the CLI remain
+  out of `src/app/**` and `src/lib/db-worker.ts` runtime imports; the module
+  contains no `node:sqlite`/`node:fs`/`./db`/`./seed`/`SEED_PASSWORD`/
+  `demo1234` references.
+
+### AC-50 contract — documentation, regression and release
+
+- `README.md` must include: `@digipark.com.au`, `Demo1234`, lowercase
+  `demo1234` (seeded demo accounts), `provision:staff` and
+  `npm run provision:staff -- --remote`; documentation of
+  `Change sign-in email` and `Change password` on `/profile` requiring
+  current password + an explicit in-app confirmation dialog, fixed
+  `@digipark.com.au` domain, all active sessions/all-device sign-out with
+  redirect to `/login`, blank last names for single-word names, new Staff
+  accounts defaulting to `Demo1234`, and seeded demo accounts keeping
+  lowercase `demo1234`. No committed secrets or scrypt hashes.
+- `docs/CLOUDFLARE_DEPLOYMENT.md` must document both
+  `npm run provision:staff -- --remote` and
+  `npm run provision:staff -- --local`, `CLOUDFLARE_API_TOKEN` +
+  `CLOUDFLARE_ACCOUNT_ID`, one-time provisioning, atomic batch/rollback,
+  second-run/conflict refusal, never printing/logging/committing passwords,
+  hashes, tokens or credentials, the Board-approved `Demo1234` exception for
+  the 24 named accounts, and preservation of the rules that production never
+  runs the demo seed/demo accounts and never contains lowercase `demo1234`
+  demo accounts. Existing docs-policy assertions in
+  `tests/acceptance/ac-38-bootstrap-health.test.mjs` and
+  `tests/acceptance/ac-39-cicd.test.mjs` are updated to require the
+  Board-approved exception while keeping both no-demo-seed and
+  no-lowercase-`demo1234` production assertions; coverage is not weakened.
+- `SPEC.md` contains AC-47–AC-50; `ROADMAP.md` Phase 11; `ANSWERS.md` Q-014;
+  `MAP.md` RYA-78/Phase 11; `TASKS.md` Phase 11 plan/contract. No tokens,
+  account IDs, credentials or password hashes are committed.
+
+### Superseded assertion changes (no `.skip`/`.only`, coverage preserved)
+
+- `e2e/03-staff.spec.ts`: replaced the superseded `lastName: ""` → 400
+  expectation with blank/omitted-last-name create assertions plus
+  missing/whitespace `firstName` → 400 cases; API password change now expects
+  200 `{ ok: true }`, cleared `harbourline_session` cookie, old session 401,
+  old password 401/new password 200; UI password test now goes through the
+  `Change password` confirmation dialog, asserts wrong-current alert, valid
+  confirm redirects to `/login` with cookie cleared and old/new credential
+  behavior, and keeps profile-edit and cleanup coverage.
+- `e2e/33-phase10-manager-mobile-admin.spec.ts`: AC-45 profile password case
+  now expects the `Change password` confirmation dialog (fits 390px), wrong
+  current → 400 alert, valid confirm → 200, redirect `/login`, cleared cookie,
+  old password 401/new password 200; status-message assertion replaced by the
+  redirect/cookie/session assertions; overflow check remains on `/profile`
+  before the password change.
+- `e2e/25-team-messaging.spec.ts`: newly created temp staff login uses
+  `STAFF_DEFAULT_PASSWORD` (`Demo1234`) instead of seed `SEED_PASSWORD`
+  (`demo1234`); seed-account logins stay on `SEED_PASSWORD`.
+- `e2e/support/env.ts`: added test constant `STAFF_DEFAULT_PASSWORD =
+  "Demo1234"` alongside unchanged `SEED_PASSWORD = "demo1234"`.
+- `tests/acceptance/ac-38-bootstrap-health.test.mjs` and
+  `tests/acceptance/ac-39-cicd.test.mjs`: docs-policy production assertions
+  split to require both no demo seed/demo accounts and no lowercase
+  `demo1234`, plus the Board-approved `Demo1234` exception; all other
+  bootstrap/health/CICD assertions remain unchanged.
+
+### Test inventory mapped to AC-47–AC-50
+
+**New `tests/acceptance/ac-47-profile-security.test.mjs` (AC-47):**
+
+1. `AC-47: profile routes pin own-account endpoints, field allow-lists, cookie clearing and non-auth profile edits` — route/module existence, exact `rejectUnknownKeys` allow-lists/fields, cookie clearing with `clearedSessionCookieOptions()`, no hash handling in email route, profile PATCH non-auth guard, portable module/no logging/seed.
+2. `AC-47: profile email/password helpers validate, update atomically, revoke all sessions and keep other users intact` — `normalizeProfileEmail` valid/invalid/domain/local rules; password current/short/missing/404; hashes/verify old→new; all own sessions revoked, other users untouched; email invalid/unchanged/case-insensitive duplicate 409/success lowercase; old email gone/new works; manager own email; batch trigger failures roll back credential + revocation.
+
+**New `tests/acceptance/ac-48-staff-defaults.test.mjs` (AC-48):**
+
+1. `AC-48: shared person-name helper and display components trim single-word names cleanly` — `formatPersonName` cases, ProfileClient `profile-display-name`/helper, StaffClient `staff-name`/helper/deactivate prompt trim, ManagerTimesheetsClient helper, raw concatenation absent.
+2. `AC-48: store default password is exact Demo1234, seed stays demo1234, blank lastName persists and profile edits keep sessions` — `DEFAULT_STAFF_PASSWORD`/`SEED_PASSWORD`, 9 seed hashes verify lowercase only, new staff hashes verify `Demo1234` only with distinct salts/no leak, blank lastName create/update/search, profile edit keeps session active.
+3. `AC-48: staff POST/PATCH routes accept blank or omitted lastName while keeping non-empty firstName validation` — route parsing guards for blank/optional lastName and required firstName.
+
+**New `tests/acceptance/ac-49-provision-staff.test.mjs` (AC-49):**
+
+1. `AC-49: provision-staff package script, module manifest, Worker-path isolation and CLI source rules` — npm script pin, exact 24-row manifest equality, Worker/runtime import isolation, portable module/CLI source rules.
+2. `AC-49: simulated production baseline provisions exactly 24 active accounts, distinct Demo1234 hashes, revokes sessions and refuses second runs` — result summary, exact 24 users/24 profiles/roles/names/profiles/placeholders, old email gone, 24 distinct scrypt hashes verifying `Demo1234` not `demo1234`, all baseline sessions revoked, safe result, second-run and post-change re-run refusal with zero row changes.
+3. `AC-49: preflight rejects drifted baselines and conflicting target emails without any writes` — conflicting target emails, drifted manager start, drifted business, missing area, drifted ryan profile; zero writes each.
+4. `AC-49: provisioning uses one atomic batch and rolls back completely on a mid-batch constraint failure` — trigger-induced failure leaves users/profiles/sessions unchanged including manager01 and active sessions.
+5. `AC-49: provisioning CLI validates target args, fails closed on remote credentials, is secret-free and provisions isolated local D1` — no/both/unknown args, missing/partial Cloudflare env fail closed, local CLI migrates/baselines, exits 0 with secret-free 24-account summary, verifies 24/24 state and session revocation, second local run refuses.
+
+**New `tests/acceptance/ac-50-docs-release.test.mjs` (AC-50):**
+
+1. `AC-50: README documents profile security changes, fixed domain, blank last names, Demo1234 default and provisioning command` — required tokens/phrases, no hashes/secrets.
+2. `AC-50: Cloudflare runbook documents one-time atomic remote provisioning, refusal/secret rules and Board-approved Demo1234 exception` — required commands/env/secret/refusal/exception/no-seed/no-lowercase-`demo1234` assertions.
+3. `AC-50: planning documents are consistent and changed docs/tooling contain no committed secrets or hashes` — SPEC/ROADMAP/ANSWERS/MAP/TASKS consistency and no secret/hash literals across docs/provisioning files.
+
+**New `e2e/34-phase11-account-security.spec.ts` (AC-47/AC-48, desktop 1280×800 + mobile 390×844):**
+
+1. `AC-47 API: profile email/password endpoints validate, clear cookies and revoke all sessions atomically` — 401 unauth, allow-lists, wrong/short/missing current/password, non-auth PATCH keeps sessions, password change 200/cookie clear/all sessions revoked/old fails/new succeeds, email invalid/external/unchanged/duplicate 409/unknown/wrong current, lowercase storage, email change all sessions revoked/cookie clear/old fails/new succeeds, manager own email change.
+2. `AC-47 UI desktop 1280x800: confirmed password/email change, cancel, alerts and all-session sign-out` — email section/local-part/fixed suffix/labels/dialogs/cancel-no-request/wrong-current alert/password confirm redirect+cookie+relogin/second browser context + API session invalidated/invalid local alert/duplicate alert/valid email confirm redirect+lowercase DB/old fail/new succeed/second context redirect.
+3. `AC-47 UI mobile 390x844: confirmed password/email change, dialogs, touch targets and no overflow` — same behavior plus >=40px controls, dialog fit within 390px and no overflow checks.
+4. `AC-48 API: blank/omitted last names, Demo1234 new-staff default vs seed demo1234 and retained validation/RBAC` — seed lowercase login works, blank/omitted/whitespace lastName create/patch, new staff `Demo1234` login, response secret-free, firstName/negative/duplicate 409/employee 403 retained, PATCH omit unchanged/blank clears.
+5. `AC-48 UI desktop 1280x800: blank last-name create/edit/search/display, trimmed profile name and Demo1234 login` — UI create `Elle` blank last name, `DigiPark` omitted/`RYAN` whitespace API accounts, exact trimmed `staff-name`/`profile-display-name`, search, edit without last name, trimmed deactivate prompt dismiss, new staff login `Demo1234`, no overflow.
+6. `AC-48 UI mobile 390x844: blank last-name Deputy cards, touch targets, no overflow and Demo1234 login` — same behavior at 390px with Deputy card fit, >=40px labelled controls and no horizontal overflow.
+
+**Updated coverage (6 files):** `e2e/03-staff.spec.ts`,
+`e2e/33-phase10-manager-mobile-admin.spec.ts`,
+`e2e/25-team-messaging.spec.ts`, `e2e/support/env.ts`,
+`tests/acceptance/ac-38-bootstrap-health.test.mjs`,
+`tests/acceptance/ac-39-cicd.test.mjs` as documented above.
+
+**Unchanged regression (must stay green):** all other
+`e2e/*.spec.ts`, `tests/acceptance/*.test.mjs`, and `npm run gate`.
+
+### Manual validation (Phase 11 acceptance)
+
+These checks depend on live production/visual judgment and are not encoded as
+brittle automated tests; the Independent Verifier/Factory Lead records them
+with evidence:
+
+1. **Live remote provisioning after Independent Verifier PASS and approved
+   deploy:** with `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` supplied
+   only via environment, run `npm run provision:staff -- --remote` once;
+   record exit status and secret-free output. Read-only D1 verification
+   confirms exactly 24 users/24 profiles (5 managers/19 employees, all
+   active), exact emails/names/split names/preferred names/placeholders,
+   `manager01@digipark.com.au` gone, `digipark@digipark.com.au` DigiPark and
+   `ryan@digipark.com.au` preserved, no extra/demo/Archived accounts, all
+   pre-provisioning sessions revoked, and second `--remote` run refused with
+   zero row changes. Live sign-in with `Demo1234` succeeds for manager
+   `digipark@digipark.com.au` and employee `elle@digipark.com.au` (new
+   password required on `/profile` change); live `/api/health`, `/login`,
+   PWA manifest/sw/icons and representative `/profile` confirmation/cancel/
+   confirm email/password flow checks pass against
+   `https://digipark.digipark.workers.dev`.
+2. **Production seed exclusion:** confirm production still never runs
+   `db:reset`/the demo seed and contains no lowercase `demo1234` demo
+   accounts; only the Board-approved 24 named accounts use `Demo1234`.
+3. **Handset/visual review at 390x844 and desktop 1280x800:** subjective
+   Deputy visual review of `/profile` change-password/change-email sections,
+   fixed `@digipark.com.au` suffix, confirmation dialogs, alerts, touch
+   targets/no overflow; staff single-word names (`Elle`, `DigiPark`, `RYAN`)
+   in Staff directory/cards/search/deactivate prompt and profile Your
+   details; keyboard tab order/focus visibility and screen-reader accessible
+   names; dark/festive themes unaffected.
+4. **Release gate evidence on the exact Phase 11 HEAD:** `npm run db:reset`,
+   `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`,
+   `npm run gate`, `npm run test:e2e`, `npm run build:worker`,
+   `git diff --check`, GitHub Actions deploy run green (gate → remote D1
+   migrations → Worker build/deploy `digipark` → `smoke:live`); acceptance
+   phase itself never touches production D1 or commits `.pipeline/`/secrets.

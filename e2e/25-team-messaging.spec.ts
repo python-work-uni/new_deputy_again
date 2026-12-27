@@ -27,7 +27,7 @@ import {
   snapshotPhase5,
 } from "./support/phase5";
 import { expectJsonContent, expectJsonError } from "./support/assertions";
-import { SEED_PASSWORD } from "./support/env";
+import { SEED_PASSWORD, STAFF_DEFAULT_PASSWORD } from "./support/env";
 import { expectNoHorizontalOverflow, signIn, signOutViaUi } from "./support/ui";
 import { queryAll } from "./support/db";
 
@@ -304,7 +304,7 @@ test("AC-30 / AC-3 / AC-33 API: DM creation/reuse/active-user rules, strict part
 
     // Active temp creates a DM with Owen, sends, then is deactivated: session invalid 401;
     // Owen can no longer send to the inactive other participant (400).
-    const tempClient = await loginClient(String(activeTemp.email), SEED_PASSWORD);
+    const tempClient = await loginClient(String(activeTemp.email), STAFF_DEFAULT_PASSWORD);
     const tempCreateRes = await createConversationRaw(tempClient, { userId: owenId });
     expect(tempCreateRes.status, tempCreateRes.text).toBe(201);
     const tempDmId = Number(expectJsonContent(tempCreateRes, 201).conversation.id);

@@ -311,10 +311,21 @@ test("AC-38: deployment docs explain clean production bootstrap, env names and n
   ]) {
     assert.ok(runbook.includes(token), `docs/CLOUDFLARE_DEPLOYMENT.md must document ${token}`);
   }
+  const runbookFlat = runbook.replace(/\s+/g, " ");
   assert.match(
-    runbook,
-    /production[^\n]*(?:never|no|not|forbidden|must not)[^\n]*(?:demo seed|demo1234|demo accounts?)/i,
-    "runbook must state production never uses the demo seed/demo1234 accounts",
+    runbookFlat,
+    /production[^.]*(?:never|no|not|forbidden|must not)[^.]*(?:demo seed|demo accounts?)/i,
+    "runbook must state production never uses the demo seed/demo accounts",
+  );
+  assert.match(
+    runbookFlat,
+    /production[^.]*(?:never|no|not|forbidden|must not)[^.]*(?:lowercase\s+)?`?demo1234`?/i,
+    "runbook must state production never contains lowercase demo1234 accounts",
+  );
+  assert.match(
+    runbookFlat,
+    /board[- ]approved.{0,300}Demo1234|Demo1234.{0,300}board[- ]approved/i,
+    "runbook must document the Board-approved Demo1234 provisioning exception",
   );
   assert.match(runbook, /bootstrap[^\n]*(?:second|existing|already)[^\n]*(?:manager|refus)/i, "runbook must document bootstrap refusal on existing manager/second run");
 });

@@ -1470,16 +1470,31 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await expect(root).toBeVisible();
       await expect(page.getByLabel(/^preferred name$/i)).toHaveValue("Maya Mobile");
       await expect(page.getByLabel(/^phone$/i)).toHaveValue("0411 555 777");
+      await expectNoHorizontalOverflow(page, "manager mobile profile after profile changes");
 
       const currentPassword = page.getByLabel(/^current password$/i);
       const newPassword = page.getByLabel(/^new password$/i);
       await currentPassword.fill("wrong-password");
       await newPassword.fill("newpass1234");
       await page.getByRole("button", { name: /^change password$/i }).click();
+      const passwordConfirm = page.getByRole("dialog", { name: /^change password$/i });
+      await expect(passwordConfirm).toBeVisible();
+      await expectDialogFits(passwordConfirm, "change password confirmation dialog");
+      await Promise.all([
+        page.waitForResponse(
+          (res) =>
+            res.url().includes("/api/profile/password") &&
+            res.request().method() === "POST" &&
+            res.status() === 400,
+        ),
+        passwordConfirm.getByRole("button", { name: /^confirm$/i }).click(),
+      ]);
       await expectAlertMessage(page, /incorrect/i);
       expect((await newClient().login("maya@kestrel.test", "newpass1234")).status).toBe(401);
       await currentPassword.fill(SEED_PASSWORD);
       await newPassword.fill("newpass1234");
+      await page.getByRole("button", { name: /^change password$/i }).click();
+      await expect(passwordConfirm).toBeVisible();
       await Promise.all([
         page.waitForResponse(
           (res) =>
@@ -1487,13 +1502,19 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
             res.request().method() === "POST" &&
             res.status() === 200,
         ),
-        page.getByRole("button", { name: /^change password$/i }).click(),
+        passwordConfirm.getByRole("button", { name: /^confirm$/i }).click(),
       ]);
       passwordChanged = true;
-      await expectStatusMessage(page, /password changed/i);
+      await expect(page).toHaveURL(/\/login(?:\?.*)?$/);
+      const cookiesAfterChange = await page.context().cookies();
+      expect(
+        cookiesAfterChange.some(
+          (cookie) => cookie.name === "harbourline_session" && cookie.value !== "",
+        ),
+      ).toBe(false);
+      expect((await newClient().login("maya@kestrel.test", SEED_PASSWORD)).status).toBe(401);
       const newLogin = await loginClient("maya@kestrel.test", "newpass1234");
       expect(newLogin.cookie("harbourline_session")).toBeTruthy();
-      await expectNoHorizontalOverflow(page, "manager mobile profile after changes");
     } finally {
       if (passwordChanged) {
         try {
