@@ -779,9 +779,19 @@ evidence at `0341502`. Board approved the Zone 1 plan via interaction
 `ANSWERS.md` Q-014, interaction `91643816-76db-4226-b3b3-a5ead65b1c0d`).
 Acceptance contract + red tests `1652466`, implementation `f541211` (29
 tracked files, +4047/-108), approved test-only assertion-order correction
-`0341502`; execution chain RYA-79 → RYA-80 → RYA-81 PASS. Merge/push to
-`main`, Cloudflare production deploy and one-time production D1 provisioning
-pending Board release gate.
+`0341502`; execution chain RYA-79 → RYA-80 → RYA-81 PASS. Docs PASS record
+`20b2e12` merged/pushed to `main`; GitHub Actions run `52113420458` green
+(gate → remote D1 migrations → build/deploy `digipark` → `smoke check
+digipark`); one-time production D1 provisioning completed (`npm run
+provision:staff -- --remote`, exit 0: 24 accounts — 5 managers / 19
+employees, 22 created, 2 reused; second run refused with zero changes);
+read-only D1 verification confirmed exact 24 active accounts/profiles,
+`manager01@` replaced by `digipark@digipark.com.au`, RYAN preserved, all
+pre-provisioning sessions revoked; live `https://digipark.digipark.workers.dev`
+health/login/PWA, manager `digipark@` + employee `elle@` `Demo1234` sign-in
+and `/profile` confirmation/cancel/confirm email/password round-trip checks
+passed. Remaining human follow-up: subjective handset/desktop visual,
+keyboard and screen-reader review.
 
 **Branch:** `factory/phase-11-account-onboarding-profile-changes` (from
 `main` `f7748c4` + the RYA-78 planning commit)

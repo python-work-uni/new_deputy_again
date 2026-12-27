@@ -3,9 +3,7 @@
 ## Current phase
 
 **Phase 11 — Production staff onboarding and confirmed self-service account
-changes (RYA-78)** — implementation independently verified PASS at `0341502`;
-awaiting Board release gate for merge/push, deploy and one-time production
-D1 provisioning. Branch
+changes (RYA-78)** — COMPLETE. Branch
 `factory/phase-11-account-onboarding-profile-changes` from `main` `6aabf52`
 (Zone 1 plan approved via interaction `316fe96e-0f2c-45c7-968a-53652c00f723`;
 all nine Board answers recorded in `ANSWERS.md` Q-014, interaction
@@ -13,14 +11,19 @@ all nine Board answers recorded in `ANSWERS.md` Q-014, interaction
 `1652466`, implementation `f541211`, approved test-only assertion-order
 correction `0341502`; RYA-81 Independent Verifier PASS + PR-readiness
 merge-ready (`.pipeline/verify-0341502.md`, 0 open findings, 4 non-blocking
-advisories A1–A4, 0 verify ⇄ fix rounds used of 3). Board release gate pending
-before push `main`, GitHub Actions deploy and `npm run provision:staff --
---remote`. Outcome: provision the exact 24 named `@digipark.com.au` accounts
-in production D1 (reuse manager01→digipark@, keep ryan@ as RYAN; 5 managers /
-19 employees; initial password `Demo1234`; safe placeholder profiles; blank
-last names for single-word names); change normal Staff default to `Demo1234`;
-add confirmed self-service sign-in-email prefix and password changes on
-`/profile` with current-password verification and all-session sign-out.
+advisories A1–A4, 0 verify ⇄ fix rounds used of 3). Docs PASS record
+`20b2e12` merged/pushed to `main`; GitHub Actions deploy run `52113420458`
+green (gate → remote D1 migrations → build/deploy `digipark` → `smoke check
+digipark`); one-time production D1 provisioning completed via `npm run
+provision:staff -- --remote` (24 accounts: 5 managers / 19 employees, 22
+created, 2 reused; second run refused with zero changes); read-only D1
+verification confirmed exact 24 active accounts/profiles, `manager01@` gone,
+DigiPark/RYAN reused, 0 active pre-provisioning sessions; live
+`https://digipark.digipark.workers.dev` health/login/PWA, manager
+`digipark@digipark.com.au` + employee `elle@digipark.com.au` `Demo1234`
+sign-in and `/profile` confirmation/cancel/confirm email+password round-trip
+checks passed. Remaining human follow-up: subjective handset/desktop visual,
+keyboard and screen-reader review.
 
 **Phase 10 — Manager mobile management routes and regression (RYA-66)** —
 COMPLETE (final phase of the approved RYA-66 plan; RYA-66 closes here). Branch
@@ -5848,12 +5851,47 @@ with evidence:
   runbook wording says "existing managers' sessions" rather than "existing
   reused accounts' sessions". Manual handset/desktop visual and
   screen-reader review remain human follow-ups.
-- **Release (pending Board release gate):** verified HEAD plus docs PASS
-  record to be merged/pushed to `main`; GitHub Actions gate → migrate →
-  build/deploy `digipark` → `smoke:live` run to be watched; then one-time
-  `CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... npm run provision:staff
-  -- --remote` (credentials via env only, never logged/committed), read-only
-  D1 verification of exact 24 accounts/roles/names/profiles/active state and
-  revoked old sessions, live health/PWA and representative
-  `digipark@digipark.com.au` + `elle@digipark.com.au` `Demo1234` sign-in
-  checks; live evidence to be recorded after execution.
+- **Release completed 2026-12-28:** verified HEAD `0341502` plus docs PASS
+  record `20b2e12` merged fast-forward into `main` and pushed; GitHub Actions
+  run `52113420458` green — gate PASS, remote D1 migrations PASS (no schema
+  changes), Worker build/deploy `digipark` PASS, deploy `smoke check digipark`
+  PASS. One-time production D1 provisioning executed post-deploy:
+  `CLOUDFLARE_API_TOKEN` supplied via env only and `CLOUDFLARE_ACCOUNT_ID`
+  resolved in-process via the Cloudflare API (neither logged nor committed);
+  `npm run provision:staff -- --remote` exit 0 with secret-free summary —
+  `Provisioned 24 staff accounts: 5 manager(s), 19 employee(s), 22 created,
+  2 reused` (digipark@ id 1 manager, ryan@ id 2 employee, 22 new ids 3–24).
+  Baseline read-only probe: 2 users (`manager01@digipark.com.au` manager,
+  `ryan@digipark.com.au` employee), 8 active sessions of 10 total, Kestrel
+  Pavilion business / 2 locations / 4 areas. Post-provisioning and final
+  read-only probes: exactly 24 users / 24 profiles (5 managers / 19
+  employees, all active), exact manifest emails/names/split names/preferred
+  names/placeholders, `manager01@digipark.com.au` absent, `digipark@` id 1
+  manager start 2026-12-25 preserved, `ryan@` id 2 Ryan Liang 3305 c/hr start
+  2026-12-21 preserved, no extra/demo/Archived/temp accounts, 0 active
+  sessions (all 10 pre-provisioning sessions revoked). Second remote run
+  refused exit 1 with zero row changes: `Provisioning failed: Provision
+  refused: baseline must contain exactly the two expected accounts
+  (manager01@digipark.com.au and ryan@digipark.com.au); found 24 existing
+  user(s) or conflicting target emails`. Live HTTP/PWA checks (15): `/api/health`
+  200 exact `{"status":"ok","database":"ok"}`; `/login` 200 with no demo
+  password hint; unauth `/home` 307 → `/login`; unauth `/api/staff` 401;
+  `manifest.webmanifest`, `sw.js`, icons 192/512/maskable 200; manager
+  `digipark@digipark.com.au` and employee `elle@digipark.com.au` sign-in
+  with `Demo1234` (session cookie HttpOnly+Secure), authenticated `/api/staff`
+  returns exact 24 accounts, `/profile` renders Change sign-in email (fixed
+  `@digipark.com.au`) + Change password, logout invalidates sessions;
+  `manager01@digipark.com.au` login 401; lowercase `demo1234` rejected 401.
+  Live `/profile` round-trip on representative employee
+  `zyra@digipark.com.au` (desktop 1280×800 + mobile 390×844, fully restored):
+  Cancel on email and password dialogs sent no mutation; Confirm on email
+  change cleared cookie, redirected `/login`, revoked all sessions (second
+  session 401), old email 401 / new email 200, then restored to `zyra@`;
+  Confirm on password change cleared cookie, redirected `/login`, revoked all
+  sessions, old password 401 / new password 200, then restored to `Demo1234`;
+  mobile 390×844 had no horizontal overflow, dialog fit 390px and buttons
+  ≥40px. Final D1 state confirmed `zyra@digipark.com.au` original email,
+  `Demo1234` restored, 0 active sessions. Logs/probes under gitignored
+  `.pipeline/live-phase11-*.{log,json,mjs,err}`. Remaining human follow-up:
+  subjective handset/desktop visual review, keyboard/focus and screen-reader
+  review, dark/festive theme spot-check.
