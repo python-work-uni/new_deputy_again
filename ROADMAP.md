@@ -1,6 +1,6 @@
 # Project roadmap
 
-Canonical acceptance criteria live in [SPEC.md](SPEC.md) (`AC-1`–`AC-50`).
+Canonical acceptance criteria live in [SPEC.md](SPEC.md) (`AC-1`–`AC-55`).
 Phases are ordered so each has a demonstrable outcome and its own single phase
 branch (`factory/phase-N-<slug>`). Each phase is executed only after the
 previous phase reaches a verified `PASS`, with the per-phase Acceptance →
@@ -15,7 +15,11 @@ employee UI/UX enhancement on `factory/phase-6-deputy-uiux` and merged as PR
 preserving manager functionality and the desktop manager design. Phase 11
 (RYA-78, Board-clarified 2026-12-27) provisions the 24 named
 `@digipark.com.au` production staff accounts and adds confirmed self-service
-email/password changes with all-session sign-out.
+email/password changes with all-session sign-out. Phase 12 (RYA-84,
+Board-clarified 2026-12-28) replaces the default areas with six fixed shift
+areas, adds inline manager area management with reassignment, manager-only
+daily/weekly base-rate cost on the schedule, and a left employee list with
+desktop drag-and-drop assignment plus accessible fallback.
 
 ## Phase 1: Foundation, authentication, staff/HR and design shell
 
@@ -945,3 +949,134 @@ and manager mobile Deputy behavior preserved).
   build/deploy `digipark` → `smoke:live`) green; `npm run provision:staff --
   --remote` with Cloudflare env credentials; read-only remote D1 query and
   live smoke/login checks against `https://digipark.digipark.workers.dev`.
+
+## Phase 12: Manager schedule cost, configurable shift areas and drag-and-drop assignment (RYA-84)
+
+**Status:** PLANNED (Zone 1) — awaiting Board approval of SPEC AC-51–AC-55
+and this Phase 12 plan (clarification answers recorded in `ANSWERS.md`
+Q-015, interaction `5a93b57d-e798-4779-9a19-c3f9ab9dce2d`).
+
+**Branch:** `factory/phase-12-schedule-areas-cost-dragdrop` (from `main`
+`1185135` + the RYA-84 planning commit)
+
+### Outcome
+
+Managers get a schedule page that reflects the real Kestrel Pavilion floor
+areas and cost picture: the six fixed default shift areas
+(`Manager/Supervisor`, `Retail`, `Birthday Party`, `Reception and 7D Cinema`,
+`Guest Experience`, `7D`) replace the four legacy defaults everywhere with a
+safe in-place migration; managers can add new areas and delete existing ones
+directly on the Schedule page (synced with Settings → Areas), with in-use
+deletion moving staff, shifts, clock sessions and timesheet entries to a
+chosen replacement atomically before deleting; the schedule shows
+manager-only daily cost per day and weekly cost using base paid hours × each
+employee's current hourly rate; and desktop managers get a left-hand list of
+all active staff to drag onto existing unassigned shifts (assign
+immediately), filled shifts (explicit overwrite confirmation before any
+request) or empty day/area cells (prefilled Add shift dialog), with an
+accessible non-drag Assign fallback on desktop and manager mobile.
+
+### Included work
+
+- **Default areas + migration (AC-51):** update `SEED_AREAS`/`SEED_STAFF`
+  (`src/lib/seed.ts`) and fresh production `src/lib/bootstrap.ts` to the six
+  fixed areas/colours and remapped staff profile areas; add
+  `migrations/006_phase12_schedule_areas.sql` renaming legacy baseline areas
+  in place and adding `Birthday Party` and `7D` when missing on non-empty
+  databases (no inserts on empty schema; custom areas preserved); align
+  `src/lib/provision-staff.ts` baseline checks/manifest to new area names
+  while keeping RYA-78 semantics; update seed/bootstrap/provisioning
+  acceptance tests and all E2E fixtures/specs that use legacy area names.
+- **Area management (AC-52):** extend `src/lib/store.ts` area functions
+  (usage counts, duplicate-name guard, atomic replace-then-delete across
+  `employee_profiles`, `shifts`, `clock_sessions`, `timesheet_entries`,
+  last-area guard), `src/app/api/areas/route.ts` and
+  `src/app/api/areas/[id]/route.ts` (`GET` usage counts for managers,
+  `DELETE ?replacementAreaId=`), and add manager inline Manage shift areas
+  on `ScheduleClient.tsx` (desktop + mobile) plus replacement-aware delete
+  dialogs shared/aligned with `SettingsClient.tsx`.
+- **Schedule cost (AC-53):** compute manager-only `costs` in
+  `listSchedule` (`src/lib/schedule-store.ts`, `/api/schedule` response) with
+  pure rounded per-shift/daily/weekly helpers; render `day-cost` per desktop
+  day column, `weekly-cost` in toolbar (desktop + manager mobile) and
+  `mobile-daily-cost` for selected day in manager mobile day/week views;
+  omit costs for employees; refresh on shift/location/week changes.
+- **Drag-and-drop + fallback (AC-54):** desktop two-column layout with left
+  employee list (`ScheduleClient.tsx`, CSS in `globals.css`/Deputy mobile
+  styles) containing all active staff; drag-and-drop onto unassigned shift
+  (assign semantics), filled shift (overwrite confirmation dialog, cancel
+  no-op, same-employee no-op, PATCH confirm), empty cell (prefilled
+  ShiftDialog with employee/date/area/location, no write until Save); add
+  accessible Assign control + employee picker dialog on every shift for
+  desktop and manager mobile day/week views; preserve existing Edit/Add
+  shift/open shift assign flows and mobile styling/overflow constraints.
+- **Tests, docs and release (AC-55):** new Node acceptance tests (seed,
+  migration legacy/fresh/custom, area CRUD/delete-reassignment rollback/RBAC,
+  cost formula/rounding/privacy), new Playwright
+  `e2e/35-phase12-schedule.spec.ts` covering desktop 1280px and mobile 390px
+  for AC-51–AC-54 plus reload persistence/overflow; update superseded
+  legacy-area assertions without weakening; update README, AGENTS,
+  `docs/CLOUDFLARE_DEPLOYMENT.md`, TASKS/ROADMAP/MAP after verifier PASS;
+  release via Board-approved merge/push + CI migration/deploy and live
+  read-only verification.
+
+### Acceptance criteria covered
+
+AC-51, AC-52, AC-53, AC-54, AC-55; cumulative regression of AC-1–AC-50.
+
+### Dependencies and risks
+
+- Phase 11 is complete/released (`main` `1185135`); production D1 currently
+  has the 24 provisioned accounts, 2 locations and legacy areas ids 1–4.
+  Migration 006 must preserve FK references across `employee_profiles`,
+  `shifts`, `clock_sessions` and `timesheet_entries`; renaming legacy rows in
+  place keeps ids stable, and new areas are auto-incremented by SQLite/D1.
+- Legacy area names appear in many tests/fixtures (`ac-01`, `ac-38`, `ac-49`,
+  `e2e/support/env.ts`, schedule/settings/staff/clock/manager-mobile specs).
+  They must be updated to the six new names rather than bypassed; acceptance
+  must inventory every superseded assertion.
+- `provision:staff` is a shipped one-time CLI whose tests build a simulated
+  production baseline; updating its required areas/profile names must keep
+  second-run/conflict refusal, atomicity and secret-free tests green.
+- Schedule cost must stay manager-only and must not leak rates/costs into
+  employee schedule/shift payloads; rounding must be deterministic
+  (`Math.round` per shift) so day totals equal the sum of shift costs and week
+  equals the sum of day totals.
+- Drag-and-drop must be an enhancement, never the only path: keyboard/touch
+  fallback on desktop and manager mobile, focus management, dialogs closing
+  on Escape, ≥40px mobile targets, and no horizontal overflow at 1280px or
+  390px; existing schedule E2E and manager mobile tests must stay green.
+- `migrations/006` must apply cleanly via both `createFreshMigratedDatabaseFile`
+  (`db.exec`) and `migrateDatabase`/remote D1 statement splitting; avoid
+  SQLite-only syntax not supported by D1.
+
+### Exit criteria
+
+- AC-51–AC-55 satisfied: six default areas seeded/migrated everywhere with
+  safe legacy upgrade; inline manager add/delete with atomic reassignment
+  across all four referencing tables and last-area/duplicate/RBAC guards;
+  manager-only daily/weekly cost with required desktop/mobile displays and
+  employee privacy; desktop drag-and-drop with overwrite confirmation,
+  empty-cell prefilled Add shift dialog, and accessible Assign fallback
+  everywhere.
+- `npm run db:reset`, `npm run lint`, `npm run typecheck`, `npm test`,
+  `npm run build`, `npm run gate`, `npm run test:e2e`, `npm run build:worker`
+  and `git diff --check` pass at the exact Phase 12 HEAD; Independent
+  Verifier PASS + assessment-only PR-readiness PASS; no verify ⇄ fix round
+  exceeds max 3.
+- After explicit Board release approval: verified HEAD merged/pushed to
+  `main`, GitHub Actions deploy run green (gate → remote D1 migrations →
+  Worker build/deploy `digipark` → smoke), and read-only production D1/live
+  verification confirms six areas, intact staff/shift/timesheet references
+  and live manager schedule/cost/area flows.
+
+### Validation
+
+- Automated: `npm run db:reset`; `npm run lint`; `npm run typecheck`;
+  `npm test`; `npm run build`; `npm run gate`; `npm run test:e2e`;
+  `npm run build:worker`; targeted Phase 12 Node/Playwright specs;
+  `git diff --check`; `git status --short`.
+- Release: GitHub Actions run on `main` (gate → remote D1 migrations → Worker
+  build/deploy `digipark` → `smoke:live`) green; read-only D1 verification of
+  areas and references; live `https://digipark.digipark.workers.dev`
+  health/login/manager schedule checks.

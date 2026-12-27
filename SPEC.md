@@ -34,8 +34,13 @@ provisions the 24 named `@digipark.com.au` staff accounts in production D1
 with the Board-selected roles/defaults, sets the normal Staff-creation default
 password to `Demo1234`, supports blank last names for single-word names, and
 adds self-service sign-in-email and password changes with in-app confirmation,
-current-password verification and all-session sign-out. This file is canonical
-for `ROADMAP.md` and `TASKS.md`.
+current-password verification and all-session sign-out. A manager schedule
+enhancement (AC-51–AC-55, RYA-84, Board-clarified 2026-12-28) replaces the
+default areas with six fixed shift areas, adds inline manager shift-area
+add/delete with reassignment, shows manager-only daily and weekly base-rate
+cost on the schedule, and adds a left-hand employee list with desktop
+drag-and-drop assignment (overwrite confirmation plus an accessible non-drag
+fallback everywhere). This file is canonical for `ROADMAP.md` and `TASKS.md`.
 
 ## Acceptance criteria
 
@@ -703,6 +708,192 @@ for `ROADMAP.md` and `TASKS.md`.
       build/deploy `digipark` → `smoke:live`), remote provisioning is executed
       and verified, and live production health/login/PWA plus representative
       new-account sign-in checks pass.
+51. **AC-51:** Fixed default shift areas and area migration (Board answers
+    2026-12-28, `ANSWERS.md` Q-015):
+    - Fresh local seed/reset (`npm run db:reset`) seeds exactly six default
+      shift areas, in this order and with these colours:
+      1. `Manager/Supervisor` (`#40406d`)
+      2. `Retail` (`#ba4993`)
+      3. `Birthday Party` (`#d97706`)
+      4. `Reception and 7D Cinema` (`#108f6e`)
+      5. `Guest Experience` (`#1f77bc`)
+      6. `7D` (`#7c3aed`)
+      The duplicate `Retail` in the request is dropped; the legacy defaults
+      `Floor Lead`, `Guest Desk`, `Reception` and `Kitchen` no longer exist as
+      seeded areas.
+    - Seeded staff profile areas are remapped deterministically:
+      `Floor Lead` → `Manager/Supervisor` (Maya Lin, Owen Patel, Elizabeth
+      Petrova), `Guest Desk` → `Guest Experience` (Tessa Brooks, Liam Novak,
+      Sora Chen), `Reception` → `Reception and 7D Cinema` (Nadia Reyes),
+      `Kitchen` → `Retail` (Rianna Pereira, Vincent Chen). Emails, roles,
+      pay rates and leave balances are unchanged.
+    - D1-compatible migration `migrations/006_phase12_schedule_areas.sql`
+      upgrades an existing database that contains the four legacy baseline
+      areas by renaming them in place (preserving ids, colours mapped as
+      above, and all staff/shift/clock/timesheet references) and inserting
+      `Birthday Party` and `7D` when missing; custom areas are preserved and
+      the migration is safe when legacy rows are already absent. On a fresh
+      empty database the migration inserts no area rows (the seed or
+      production bootstrap creates the six); fresh production bootstrap
+      (`src/lib/bootstrap.ts`) creates the business, two locations, six
+      areas and private manager whose profile area is `Manager/Supervisor`.
+      The one-time `provision:staff` manifest/preflight/tests are aligned to
+      the new baseline names (managers `Manager/Supervisor`, employees
+      `Reception and 7D Cinema`) while keeping the exact 24 emails/roles,
+      refusal/second-run safety and secret-free output.
+    - Manager Schedule bands (desktop and mobile), ShiftDialog area select,
+      Staff form/filter, clock area select and Settings → Areas list the six
+      defaults in seed order with custom areas appended by id. Existing
+      tests and docs that assert the four legacy names are updated to the six
+      names without weakening coverage.
+52. **AC-52:** Manager shift-area management (add and delete with
+    reassignment; Board answers 2026-12-28, `ANSWERS.md` Q-015):
+    - The manager Schedule page (desktop and mobile) exposes a clear
+      "Manage shift areas" control listing all current areas with usage
+      information and allowing a manager to add a new area (trimmed non-empty
+      name up to 120 characters and valid `#RRGGBB` colour) and delete an
+      area. Adding saves through `POST /api/areas`, appears immediately as a
+      schedule band and ShiftDialog option, and persists in Settings → Areas;
+      duplicate names (case-insensitive) are rejected with a 409 and no
+      write; invalid input returns 400 in the consistent `{ error }` shape.
+      Area mutation/listing follow existing RBAC (unauthenticated 401,
+      employee 403 for mutations).
+    - `GET /api/areas` for managers includes usage counts for each area
+      (`staffCount`, `shiftCount`, `clockSessionCount`, `timesheetEntryCount`
+      — the four tables that reference `areas`); employee responses remain
+      the existing `{ id, name, colour }` shape.
+    - Deleting an unused area asks for confirmation in the UI, then
+      `DELETE /api/areas/{id}` succeeds, removes the area and refreshes
+      Schedule/Settings.
+    - Deleting an in-use area (`employee_profiles`, `shifts`, `clock_sessions`
+      or `timesheet_entries` references): without a replacement,
+      `DELETE /api/areas/{id}` returns 409 and changes no rows. With
+      `?replacementAreaId=<id>` naming a different existing area, all
+      references in those four tables move to the replacement and the area is
+      deleted in one atomic database batch (no partial move, no orphan);
+      success returns JSON and moved counts. Missing, non-integer, same,
+      nonexistent replacements or deleting the sole remaining area are
+      rejected (400/404/409) with zero data changes. The Schedule and
+      Settings delete dialogs show usage counts, require choosing one of the
+      remaining areas when in use, confirm the move+delete, expose
+      `role="alert"` errors, and make no request on Cancel/Escape. Existing
+      area colour/name editing remains available. After a move the Schedule
+      reloads so moved shifts render under the replacement area band.
+53. **AC-53:** Manager-only daily and weekly schedule cost (Board answers
+    2026-12-28, `ANSWERS.md` Q-015):
+    - Formula: for each assigned shift, paid duration is the existing
+      `durationMinutes` (`end − start − unpaidBreak`, cross-midnight
+      supported) and `costCents = Math.round(durationMinutes *
+      employeeHourlyRateCents / 60)` using the employee's current hourly rate
+      from `employee_profiles`; per-shift cents are rounded half-up to an
+      integer. Daily cost for each date is the sum of `costCents` of that
+      date's assigned shifts; weekly cost is the sum of the seven daily
+      totals (so daily totals sum to the weekly total). Draft and published
+      assigned shifts count; open/unassigned shifts (`employeeId === null`)
+      count as zero/excluded. The active location filter scopes both totals
+      (All locations = all locations); the employee search text does not
+      change totals. Amounts are integer AUD cents formatted as `$1,234.50`
+      (two decimals, thousands separators, `$0.00` when zero).
+    - `GET /api/schedule` for managers includes
+      `costs: { currency: "AUD", dailyCents: { [YYYY-MM-DD]: integer },
+      weeklyCents: integer }` for all seven dates of the requested week
+      (0 for dates without cost); employee responses omit `costs` and expose
+      no cost or hourly-rate fields; unauthenticated requests remain 401.
+      Reassignment/edit/delete/publish/add/location/week changes update the
+      totals (including when an employee's current rate differs).
+    - Manager desktop Schedule shows each day column's daily cost in its
+      header (`data-testid="day-cost"`, `data-date`, `data-cents`, visible
+      formatted AUD) and a visible weekly total in the toolbar/summary
+      (`data-testid="weekly-cost"`, `data-cents`). Manager mobile (both day
+      and week views) shows the selected day's daily cost
+      (`data-testid="mobile-daily-cost"`, `data-date`, `data-cents`) and the
+      weekly total (`weekly-cost`), with no horizontal overflow at 390px.
+      Employees never see cost UI or cost attributes, and no cost is shown on
+      non-manager routes. Existing schedule toolbar/legend/navigation
+      behaviour and test IDs remain intact.
+54. **AC-54:** Manager employee list, drag-and-drop assignment with overwrite
+    confirmation, and accessible non-drag fallback (Board answers 2026-12-28,
+    `ANSWERS.md` Q-015):
+    - Desktop manager Schedule (≥768px) shows a left-hand employee list
+      adjacent to the week grid containing all active staff (employee and
+      manager accounts; inactive staff excluded). Each item exposes the
+      employee's trimmed name, `draggable="true"`, `data-testid=
+      "employee-list-item"` and `data-employee-id`; existing toolbar (location,
+      search, Add shift, Publish all drafts), legend, week navigation, day
+      columns, area bands and shift blocks remain present and functional
+      with no horizontal overflow at 1280px.
+    - Dropping a dragged employee onto an existing **unassigned** shift
+      (draft or published with `employeeId === null`) assigns that employee
+      immediately without a confirmation dialog; published open shifts use
+      the existing open-shift assignment semantics (pending requests resolved,
+      notifications sent, shift stays published) and draft shifts stay draft.
+      The shift block updates to the employee's name and the cost total
+      refreshes; assignment failures (inactive, conflict, 409/400) show a
+      visible `role="alert"` error and leave the shift unchanged.
+    - Dropping a dragged employee onto an already **filled** shift with a
+      different employee opens a confirmation dialog before any API call,
+      naming the current employee, incoming employee, and shift date/time/
+      area. Cancel or Escape closes it with zero mutation. Confirm replaces
+      the employee via `PATCH /api/shifts/{id}` preserving the shift's other
+      fields and status, updates notifications using existing shift-update
+      semantics, refreshes the block and cost, and respects conflict/inactive
+      validation (error in `role="alert"`, original employee retained).
+      Dropping the employee already assigned to the shift is a no-op (no
+      dialog, no request).
+    - Dropping a dragged employee onto an **empty day/area grid cell** (no
+      shift exists) opens the Add shift dialog prefilled with that employee,
+      date and area (location = currently selected location, or the default
+      first location when All locations is selected); no shift is created
+      until Save shift. Cancel/Escape makes no mutation. Empty grid cells and
+      shift blocks are valid desktop drop targets with visible drag-over
+      indication; dropping elsewhere does nothing.
+    - Accessible non-drag fallback exists on desktop and manager mobile
+      (day and week views): every shift (unassigned or filled) exposes a
+      keyboard/touch-reachable Assign control (≥40px touch target on mobile,
+      visible focus, accessible name) that opens an employee chooser with the
+      same semantics — unassigned assigns immediately, filled requires the
+      same overwrite confirmation, same-employee is a no-op, Escape closes,
+      errors use `role="alert"`, and focus is managed. Existing Edit/ShiftDialog
+      flows remain; empty cells can still be assigned via the Add shift
+      dialog employee select. Existing manager mobile schedule visuals/tests
+      remain green after updating area names, with no horizontal overflow at
+      390px.
+55. **AC-55:** Regression, documentation and release for RYA-84:
+    - Documentation is updated consistently: `SPEC.md` (AC-51–AC-55),
+      `ROADMAP.md` Phase 12, `TASKS.md` plan/evidence, `ANSWERS.md` Q-015,
+      `MAP.md`; `README.md` covers the six shift areas, inline add/delete
+      with reassignment, the cost formula and display, employee drag-and-drop
+      plus accessible fallback, and the migration note; `docs/CLOUDFLARE_DEPLOYMENT.md`
+      covers migration 006 (in-place rename of legacy baseline areas plus
+      addition of Birthday Party and 7D, preserving ids/references/custom
+      areas, safe on fresh DB) and updated bootstrap/provisioning baseline
+      names with no new credentials; `AGENTS.md`/layout notes updated as
+      needed. No secrets/credentials committed.
+    - Existing tests/support fixtures are updated for the six new default
+      area names without weakening coverage (`tests/acceptance/ac-01-seed.test.mjs`,
+      `ac-38-bootstrap-health.test.mjs`, `ac-49-provision-staff.test.mjs`,
+      `e2e/support/env.ts`, and all E2E specs/fixtures referencing legacy
+      names). New Node acceptance tests cover seed exactness, migration 006
+      on legacy and fresh databases (all four referencing tables, custom
+      areas, idempotent starts), area CRUD/usage/delete-with-reassignment
+      atomic rollback and RBAC, cost formula/rounding/draft/open/location/
+      employee privacy; a new Playwright spec (for example
+      `e2e/35-phase12-schedule.spec.ts`) covers AC-51–AC-54 on desktop
+      (1280px) and manager mobile (390px): six bands, inline area add/delete
+      + move, daily/weekly cost values and updates, left employee list,
+      drag-and-drop onto open/filled/empty targets with confirm/cancel/same,
+      accessible assign fallback, error paths, reload persistence and no
+      horizontal overflow. No `.skip`/`.only`; no assertions weakened.
+    - At the exact phase HEAD: `npm run db:reset`, `npm run lint`,
+      `npm run typecheck`, `npm test`, `npm run build`, `npm run gate`,
+      `npm run test:e2e`, `npm run build:worker`, `git diff --check` and
+      `git status --short` pass; Independent Verifier PASS and
+      assessment-only PR-readiness PASS; at most 3 verify ⇄ fix rounds.
+      Release (merge/push verified HEAD to `main`, approved CI deploy applying
+      migration 006 to D1, live smoke/login/schedule check and read-only D1
+      verification that the six areas exist with intact staff/shift/timesheet
+      references) occurs only after Independent Verifier PASS and explicit
+      Board release approval per the current policy.
 
 ## In scope
 
@@ -753,6 +944,18 @@ for `ROADMAP.md` and `TASKS.md`.
   self-service sign-in-email prefix change (fixed `@digipark.com.au` domain)
   and password change with current-password verification, explicit in-app
   confirmation dialogs and all-session sign-out.
+- Manager schedule enhancement (Board-clarified 2026-12-28, RYA-84): six fixed
+  default shift areas (`Manager/Supervisor`, `Retail`, `Birthday Party`,
+  `Reception and 7D Cinema`, `Guest Experience`, `7D`) replacing the legacy
+  four with a D1-compatible migration; inline manager add/delete of shift
+  areas on the Schedule page synced with Settings → Areas, including atomic
+  reassignment of existing staff/shift/clock/timesheet references before
+  deletion; manager-only daily and weekly base hourly-rate cost totals on
+  desktop columns and manager mobile (selected day + week); and a desktop
+  left-hand active-employee list with drag-and-drop onto open, filled
+  (confirmation before overwrite) and empty (prefilled Add shift dialog)
+  targets plus an accessible non-drag Assign fallback on desktop and manager
+  mobile.
 
 ## Out of scope
 
@@ -784,6 +987,13 @@ for `ROADMAP.md` and `TASKS.md`.
   external-domain sign-in emails; self-service signup; automatic ongoing
   provisioning beyond the Board-approved one-time 24-account RYA-78 manifest
   (no external HR/CSV import).
+- Payroll penalty/overtime/loading-aware schedule cost estimates (schedule
+  cost is the simple base hourly-rate estimate only), showing cost or hourly
+  rates to employee accounts, touch drag-and-drop on mobile as the primary
+  assignment gesture, mutating shifts by dropping on an empty cell without
+  the Add shift dialog, deleting the last remaining shift area, or permanently
+  immutable/locked shift areas (managers may delete/rename areas with the
+  documented reassignment flow).
 
 ## Requirements
 
@@ -791,20 +1001,27 @@ for `ROADMAP.md` and `TASKS.md`.
 
 - App brand: **harbourline**. Seeded business: **Kestrel Pavilion**
   (`Australia/Sydney`, AUD, week starts Monday) with locations **Kestrel
-  Pavilion** and **North Quay**, areas `Floor Lead` (`#40406d`), `Guest Desk`
-  (`#1f77bc`), `Reception` (`#108f6e`), `Kitchen` (`#ba4993`).
+  Pavilion** and **North Quay**, and the six fixed default shift areas (RYA-84,
+  `ANSWERS.md` Q-015): `Manager/Supervisor` (`#40406d`), `Retail` (`#ba4993`),
+  `Birthday Party` (`#d97706`), `Reception and 7D Cinema` (`#108f6e`),
+  `Guest Experience` (`#1f77bc`), `7D` (`#7c3aed`). Existing databases are
+  upgraded by `migrations/006_phase12_schedule_areas.sql`, which renames the
+  four legacy baseline areas in place (`Floor Lead` → `Manager/Supervisor`,
+  `Guest Desk` → `Guest Experience`, `Reception` → `Reception and 7D Cinema`,
+  `Kitchen` → `Retail`) and adds `Birthday Party` and `7D`.
 - Seeded accounts (all passwords `demo1234`, hashed in SQLite; documented in
   `README.md`):
-  - manager: `maya@kestrel.test` (Maya Lin, manager, $45.00/hr, Floor Lead)
-  - employees: `owen@kestrel.test` (Owen Patel, full-time, Floor Lead,
-    $32.50), `tessa@kestrel.test` (Tessa Brooks, part-time, Guest Desk,
-    $30.00), `liam@kestrel.test` (Liam Novak, casual, Guest Desk, $29.50),
-    `sora@kestrel.test` (Sora Chen, casual, Guest Desk, $29.00),
-    `nadia@kestrel.test` (Nadia Reyes, part-time, Reception, $28.50),
-    `rianna@kestrel.test` (Rianna Pereira, casual, Kitchen, $27.00),
-    `vincent@kestrel.test` (Vincent Chen, full-time, Kitchen, $28.00),
-    `elizabeth@kestrel.test` (Elizabeth Petrova, full-time, Floor Lead,
-    $33.00).
+  - manager: `maya@kestrel.test` (Maya Lin, manager, $45.00/hr,
+    Manager/Supervisor)
+  - employees: `owen@kestrel.test` (Owen Patel, full-time, Manager/Supervisor,
+    $32.50), `tessa@kestrel.test` (Tessa Brooks, part-time, Guest Experience,
+    $30.00), `liam@kestrel.test` (Liam Novak, casual, Guest Experience,
+    $29.50), `sora@kestrel.test` (Sora Chen, casual, Guest Experience,
+    $29.00), `nadia@kestrel.test` (Nadia Reyes, part-time, Reception and 7D
+    Cinema, $28.50), `rianna@kestrel.test` (Rianna Pereira, casual, Retail,
+    $27.00), `vincent@kestrel.test` (Vincent Chen, full-time, Retail,
+    $28.00), `elizabeth@kestrel.test` (Elizabeth Petrova, full-time,
+    Manager/Supervisor, $33.00).
 - Seed contains sample shifts for the current week/next week relative to seed
   date, a few past timesheets (pending + approved), leave requests, seeded
   news post, seeded Team channel messages and a seeded DM conversation, seeded
@@ -883,6 +1100,58 @@ Timesheets plus access to profile/leave/availability/payroll as role allows.
   run marker (`pay_run_id`); approved entries in finalised pay run immutable.
 - Clock session server time only; one active session per employee; active
   break auto-closed on clock out.
+
+### Manager schedule: shift areas, cost and drag-and-drop (RYA-84)
+
+- **Default shift areas and migration (AC-51):** the six fixed defaults above
+  are seeded in order on fresh local reset and created by fresh production
+  bootstrap; `migrations/006_phase12_schedule_areas.sql` upgrades existing
+  databases by renaming the four legacy baseline areas in place (same ids,
+  mapped colours) and inserting the two missing areas only when missing
+  (skipping inserts on a completely empty schema), preserving any custom
+  areas and all references. `provision:staff` baseline checks/manifest use the
+  new baseline area names while retaining the exact 24-account RYA-78
+  behaviour. All area selectors/bands read the live `areas` table ordered by
+  id.
+- **Area management (AC-52):** manager-only `POST /api/areas` adds
+  (trim/lowercase-collision duplicate check returning 409, valid `#RRGGBB`,
+  name ≤120); manager `GET /api/areas` adds the four usage counts;
+  `DELETE /api/areas/{id}` deletes unused areas, returns 409 when referenced
+  and no `replacementAreaId` is supplied, and with
+  `?replacementAreaId=<existing-other-id>` atomically updates
+  `employee_profiles.area_id`, `shifts.area_id`, `clock_sessions.area_id` and
+  `timesheet_entries.area_id` to the replacement before deleting the area;
+  invalid/same/missing replacement or deleting the last area fails atomically
+  with no write. The manager Schedule page exposes inline Manage shift areas
+  (add + delete/replacement dialogs with usage counts) and Settings → Areas
+  uses the same replacement behavior and stays in sync.
+- **Schedule cost (AC-53):** `GET /api/schedule` returns manager-only
+  `costs` (`currency`, `dailyCents` for the seven dates, `weeklyCents`)
+  computed as `Math.round(durationMinutes × hourlyRateCents / 60)` per
+  assigned shift, summed per work date and across the week; draft + published
+  assigned shifts included, open/unassigned excluded, location filter applied,
+  employee search ignored, employee responses omit costs. Desktop shows each
+  day's formatted cost in the day header (`day-cost`) and weekly total in the
+  toolbar (`weekly-cost`); manager mobile shows selected-day
+  `mobile-daily-cost` + `weekly-cost` in both day and week views; employees
+  see no cost UI/data.
+- **Drag-and-drop and fallback (AC-54):** desktop manager Schedule shows a
+  left employee list of all active staff (`employee-list-item`, draggable,
+  `data-employee-id`). HTML5 drag-and-drop targets existing open/unassigned
+  shifts (assign immediately via existing open-shift assign/PATCH semantics),
+  filled shifts (confirmation dialog naming current + incoming employee,
+  shift date/time/area; no request until Confirm; Cancel/Escape no-op; same
+  employee no-op; PATCH on confirm preserving other fields/status), and empty
+  day/area cells (open Add shift dialog prefilled employee/date/area/location;
+  no write until Save). Every shift on desktop and manager mobile day/week
+  views also has a keyboard/touch-reachable Assign control opening an
+  employee chooser with identical semantics (≥40px mobile target, visible
+  focus, Escape closes, `role="alert"` errors, focus restored). Dropping
+  elsewhere does nothing and drag-over is visually indicated.
+- **Privacy/RBAC and regression:** all area mutations and schedule cost
+  remain manager-only server-side; employee/unauthenticated responses stay
+  401/403 as before; existing schedule CRUD/open-shift/offer/swap/mobile
+  flows and test IDs remain intact.
 
 ### Messaging and news
 

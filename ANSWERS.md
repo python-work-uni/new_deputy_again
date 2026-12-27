@@ -375,3 +375,69 @@ superseded E2E/acceptance assertions without weakening coverage; after
 Independent Verifier PASS, merge/push to `main`, deploy via the approved
 GitHub Actions pipeline, run remote provisioning, and verify the live 24
 accounts and login/profile UX.
+
+## Q-015: Manager schedule cost, shift areas and drag-and-drop assignment (RYA-84)
+
+**Answer (Board, 2026-12-28, RYA-84 interaction
+`5a93b57d-e798-4779-9a19-c3f9ab9dce2d`):**
+
+- **Shift-area list and replacement (`areas_list` → `six_unique_replace`):**
+  use the **six unique areas**, dropping the duplicate `Retail`:
+  `Manager/Supervisor`, `Retail`, `Birthday Party`, `Reception and 7D Cinema`,
+  `Guest Experience`, `7D`. They **replace** the current four seeded defaults
+  (`Floor Lead`, `Guest Desk`, `Reception`, `Kitchen`) everywhere on the
+  schedule. Existing seed/D1 staff and shifts are remapped deterministically:
+  `Floor Lead` → `Manager/Supervisor`, `Guest Desk` → `Guest Experience`,
+  `Reception` → `Reception and 7D Cinema`, `Kitchen` → `Retail`.
+- **Deleting an in-use area (`area_delete` → `reassign_then_delete`):**
+  deleting an area used by staff profiles and/or existing shifts opens a
+  confirmation showing usage counts and asks the manager to choose another
+  remaining area to move affected staff/shifts to; the move and delete happen
+  atomically. Deleting an unused area asks for confirmation only. The
+  implementation also moves `clock_sessions.area_id` and
+  `timesheet_entries.area_id` references so no FK orphan or deletion failure
+  occurs; deleting the last remaining area is rejected.
+- **Area management location (`area_management_ui` →
+  `schedule_inline_and_settings`):** managers can add and delete shift areas
+  **directly on the manager Schedule page** (desktop and mobile), synced with
+  the existing Settings → Areas screen (which adopts the same
+  replacement-aware delete behavior).
+- **Cost definition (`cost_definition` → `base_all_assigned`):** base
+  hourly-rate estimate for all assigned shifts. Shift cost = paid hours
+  `((end − start − unpaid break) / 60) × employee's current hourly rate from
+  their Staff profile`. Daily cost = sum of that day's assigned shifts in the
+  viewed location scope; weekly cost = sum of Monday–Sunday. Includes draft
+  and published assigned shifts; excludes open/unassigned shifts; amounts in
+  AUD cents rounded to cents (`Math.round` per shift, daily = sum of shift
+  costs, weekly = sum of daily totals). Employee search text does not change
+  totals.
+- **Cost display (`cost_display` → `desktop_columns_mobile_selected`):**
+  desktop manager Schedule shows each of the seven day column headers' daily
+  total plus the weekly total in the toolbar/summary; manager mobile (both
+  day and week views) shows the selected day's daily total and the weekly
+  total. Employees never see cost.
+- **Drag-and-drop devices and fallback (`drag_devices` →
+  `desktop_drag_plus_fallback`):** pointer drag-and-drop on desktop manager
+  Schedule (≥768px) with the left-hand active-employee list; drag onto an
+  unassigned/open shift assigns immediately, drag onto a filled shift opens
+  an overwrite confirmation dialog before replacing the current employee;
+  plus an accessible keyboard/touch Assign fallback on desktop and manager
+  mobile/touch screens with the same semantics.
+- **Drop on empty grid cell (`drag_empty_cell` →
+  `open_prefilled_add_shift`):** opens the existing Add shift dialog
+  pre-filled with that employee, date and area (location = viewed location
+  when selected); no shift is created until the manager saves the dialog.
+
+**Rationale:** Direct Board answers to the seven RYA-84 clarification
+questions after inspecting the current schedule implementation, seeded areas
+and payroll/rate data model.
+
+**Consequences:** Implement AC-51–AC-55 on the Phase 12 branch
+`factory/phase-12-schedule-areas-cost-dragdrop` from `main` `1185135`:
+migration `006_phase12_schedule_areas.sql` renames legacy areas in place and
+adds the two missing ones; inline area management with atomic reassignment;
+manager-only schedule cost summary/UI; desktop employee sidebar drag-and-drop
+with overwrite confirmation/prefilled Add dialog; accessible fallback on
+desktop and mobile; update existing legacy-area tests/fixtures and docs
+without weakening coverage; release/deploy/migrate production D1 only after
+Independent Verifier PASS and explicit Board release approval.

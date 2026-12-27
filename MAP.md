@@ -9,22 +9,23 @@ available as a desktop website and installable mobile PWA.
 
 ## Frontier
 
-Phase 11 production staff onboarding and confirmed self-service account
-changes (RYA-78): Board approved the Zone 1 plan (`316fe96e-0f2c-45c7-968a-
-53652c00f723`); Independent Verifier PASS at `0341502`
-(`.pipeline/verify-0341502.md`, AC-47–AC-50 + cumulative regression, 0 open
-findings, advisories A1–A4 non-blocking). Awaiting Board release gate for
-merge/push to `main`, Cloudflare deploy and one-time production D1
-provisioning of the 24 accounts.
+Phase 12 manager schedule cost, configurable shift areas and drag-and-drop
+assignment (RYA-84): Board answered the seven clarification questions
+(`ANSWERS.md` Q-015, interaction
+`5a93b57d-e798-4779-9a19-c3f9ab9dce2d`); Zone 1 `SPEC.md` AC-51–AC-55,
+`ROADMAP.md` Phase 12 and `TASKS.md` P12-T1..P12-T5 are drafted and awaiting
+Board approval of the Zone 1 plan before any Phase 12 execution sub-issues
+are created. Phase 11 (RYA-78) is released and the 24 production accounts
+are provisioned (main `1185135`).
 
 ## Blocked
 
-None. (Board release gate confirmation is a waiting gate, not a blocker.)
+None. (Board Zone 1 plan approval is a waiting gate, not a blocker.)
 
 ## Fog
 
-None. Planning details are pinned in `SPEC.md` (AC-1–AC-50),
-`ANSWERS.md` (Q-001–Q-014), `ROADMAP.md` (phases 1–11) and `TASKS.md`.
+None for Phase 12; planning details are pinned in `SPEC.md` (AC-1–AC-55),
+`ANSWERS.md` (Q-001–Q-015), `ROADMAP.md` (phases 1–12) and `TASKS.md`.
 
 ## Completed
 
@@ -42,3 +43,4 @@ None. Planning details are pinned in `SPEC.md` (AC-1–AC-50),
 - [x] [Employee Home clock card refinement](ANSWERS.md#q-012-employee-home-clock-card-refinement-rya-62) (`Q-012`) — role+time only, earliest shift auto clock-in, unscheduled reveal, remove clock-notes UI, employee Home mobile+desktop.
 - [x] [Manager mobile UI/UX parity](ANSWERS.md#q-013-manager-mobile-uiux-parity-rya-66) (`Q-013`) — manager mobile only; same simplified clock card; 4-tab pill + drawer + Home links; all manager routes; same theme/festive preferences.
 - [x] [Production staff onboarding and self-service account changes](ANSWERS.md#q-014-production-staff-onboarding-and-self-service-account-changes-rya-78) (`Q-014`) — 24 listed accounts only; reuse manager01→digipark@ and keep ryan@ as RYAN; first-name lowercase emails; exact `Demo1234` for them and new Staff; in-app confirm + current password; all-session sign-out; blank last names for single-word names; safe placeholder profiles.
+- [x] [Manager schedule cost, shift areas and drag-and-drop assignment](ANSWERS.md#q-015-manager-schedule-cost-shift-areas-and-drag-and-drop-assignment-rya-84) (`Q-015`) — six unique fixed areas replacing legacy defaults; reassignment-aware delete; inline Schedule + Settings area management; base-rate all-assigned daily/weekly cost; desktop columns + mobile selected day/week; desktop drag-and-drop with accessible fallback; empty cell opens prefilled Add shift dialog.
