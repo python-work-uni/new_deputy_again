@@ -9,19 +9,19 @@ available as a desktop website and installable mobile PWA.
 
 ## Frontier
 
-Phase 9/10 manager mobile Deputy UI/UX parity (RYA-66): Board clarification
-answers received 2026-12-26 (`ANSWERS.md` Q-013); the finalized SPEC/roadmap/
-phase plan awaits Zone 1 Board approval before Zone 2 execution starts.
+Phase 11 production staff onboarding and confirmed self-service account
+changes (RYA-78): Board answers received 2026-12-27 (`ANSWERS.md` Q-014); the
+finalized SPEC/roadmap/phase plan awaits Zone 1 Board approval before Zone 2
+execution starts.
 
 ## Blocked
 
-None. (Zone 1 approval confirmation is a waiting gate, not a blocker.)
+None. (Zone 1 plan approval confirmation is a waiting gate, not a blocker.)
 
 ## Fog
 
-None. Planning details are pinned in `SPEC.md` (rules, seed credentials,
-routes, AC-1–AC-46), `ANSWERS.md` (Q-001–Q-013), `ROADMAP.md` (phases 1–10)
-and `TASKS.md`.
+None. Planning details are pinned in `SPEC.md` (AC-1–AC-50),
+`ANSWERS.md` (Q-001–Q-014), `ROADMAP.md` (phases 1–11) and `TASKS.md`.
 
 ## Completed
 
@@ -38,3 +38,4 @@ and `TASKS.md`.
 - [x] [Cloudflare hosting and deployment decisions](ANSWERS.md#q-011-cloudflare-hosting-and-deployment-decisions) (`Q-011`) — Workers + D1, Workers Free, `digipark.workers.dev`, private manager bootstrap, auto-deploy after Independent Verifier PASS.
 - [x] [Employee Home clock card refinement](ANSWERS.md#q-012-employee-home-clock-card-refinement-rya-62) (`Q-012`) — role+time only, earliest shift auto clock-in, unscheduled reveal, remove clock-notes UI, employee Home mobile+desktop.
 - [x] [Manager mobile UI/UX parity](ANSWERS.md#q-013-manager-mobile-uiux-parity-rya-66) (`Q-013`) — manager mobile only; same simplified clock card; 4-tab pill + drawer + Home links; all manager routes; same theme/festive preferences.
+- [x] [Production staff onboarding and self-service account changes](ANSWERS.md#q-014-production-staff-onboarding-and-self-service-account-changes-rya-78) (`Q-014`) — 24 listed accounts only; reuse manager01→digipark@ and keep ryan@ as RYAN; first-name lowercase emails; exact `Demo1234` for them and new Staff; in-app confirm + current password; all-session sign-out; blank last names for single-word names; safe placeholder profiles.

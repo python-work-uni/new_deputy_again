@@ -1,6 +1,6 @@
 # Project roadmap
 
-Canonical acceptance criteria live in [SPEC.md](SPEC.md) (`AC-1`–`AC-46`).
+Canonical acceptance criteria live in [SPEC.md](SPEC.md) (`AC-1`–`AC-50`).
 Phases are ordered so each has a demonstrable outcome and its own single phase
 branch (`factory/phase-N-<slug>`). Each phase is executed only after the
 previous phase reaches a verified `PASS`, with the per-phase Acceptance →
@@ -12,7 +12,10 @@ actions still require explicit Board approval). RYA-51 added the Deputy
 employee UI/UX enhancement on `factory/phase-6-deputy-uiux` and merged as PR
 #2 (`ba9c801`) before Phase 7 started. Phases 9–10 (RYA-66, Board-clarified
 2026-12-26) extend the Deputy mobile UI/UX to manager mobile accounts while
-preserving manager functionality and the desktop manager design.
+preserving manager functionality and the desktop manager design. Phase 11
+(RYA-78, Board-clarified 2026-12-27) provisions the 24 named
+`@digipark.com.au` production staff accounts and adds confirmed self-service
+email/password changes with all-session sign-out.
 
 ## Phase 1: Foundation, authentication, staff/HR and design shell
 
@@ -763,3 +766,164 @@ AC-45, AC-46; cumulative regression of AC-1..AC-44.
 - Release: GitHub Actions run on `main` (gate → remote D1 migrations → Worker
   build/deploy `digipark` → `smoke:live`) green, plus live smoke check against
   `https://digipark.digipark.workers.dev`.
+
+## Phase 11: Production staff onboarding and confirmed self-service account changes (RYA-78)
+
+**Status:** PLANNED — awaiting Zone 1 Board approval of `SPEC.md`
+(AC-47–AC-50) and this one-phase plan. Board clarification answers received
+2026-12-27 via interaction `91643816-76db-4226-b3b3-a5ead65b1c0d`
+(`ANSWERS.md` Q-014). No Zone 2 sub-issues are created until the Board
+accepts.
+
+**Branch:** `factory/phase-11-account-onboarding-profile-changes` (from
+`main` `f7748c4` + the RYA-78 planning commit)
+
+### Outcome
+
+The 24 Board-confirmed named `@digipark.com.au` staff accounts exist in the
+live Cloudflare D1 `harbourline` database with the exact Manager/Employee
+roles, first-name lowercase emails, name splits, safe placeholder profiles
+and Board-chosen initial password `Demo1234` — reusing the existing
+`manager01@` row as DigiPark (`digipark@digipark.com.au`) and the existing
+`ryan@` row as RYAN, for 24 production users total. Normal Staff creation now
+defaults new accounts to `Demo1234`, and single-word staff (blank last name)
+render and edit cleanly everywhere. Employees and managers can change their
+own password and the local part of their sign-in email (`@digipark.com.au`
+fixed) from `/profile`; both require current password + an explicit in-app
+confirmation dialog, and a successful change revokes every session on all
+devices, clears the cookie and redirects to `/login` to sign in again with the
+new details.
+
+### Included work
+
+- **`/profile` UI (`src/components/ProfileClient.tsx`)**: clearly labelled
+  Change password and Change sign-in email sections on mobile and desktop;
+  email local-part input with fixed visible `@digipark.com.au` suffix; explicit
+  confirmation dialogs for password and email changes (Cancel makes no
+  request/mutation); after success redirect to `/login`; accessible labels,
+  ≥40px mobile targets, no horizontal overflow; preserve preferred name/phone
+  edit and existing AC-45 Deputy mobile styling.
+- **Profile APIs/store**: new `POST /api/profile/email` (own account only;
+  current-password verification; strict `@digipark.com.au` suffix, valid
+  local part, trim/lowercase, case-insensitive uniqueness 409; unknown fields
+  400; no secret leakage). Update `POST /api/profile/password` (current
+  password, ≥8-char new password, validation/error hygiene). Both update the
+  credential and revoke all sessions for the user in one atomic DB batch and
+  clear the `harbourline_session` cookie; keep preferred name/phone profile
+  edits non-signing-out. Ensure `updatePasswordHash`/email update and session
+  revocation use the portable async SQL layer and work on D1.
+- **Staff defaults and names**: change `DEFAULT_STAFF_PASSWORD` to exact
+  `Demo1234` (capital D; keep local seed `demo1234` unchanged). Allow blank or
+  omitted `lastName` as `""` on staff create/update APIs while retaining
+  non-empty `firstName` and all other validation/RBAC; make all name displays
+  trim cleanly (`ProfileClient`, `StaffClient`, shared schedule/timesheet/team/
+  notification views where needed) and allow editing/saving single-word staff
+  without a surname.
+- **Production provisioning tooling**: add deterministic manifest/module + CLI
+  (`src/lib/provision-staff.ts`, `scripts/provision-staff.ts`, npm script
+  `provision:staff -- --local|--remote`) encoding the 24 RYA-78 accounts and
+  exact roles/defaults; preflight validates Kestrel Pavilion baseline
+  business/locations/areas and expected existing `manager01@`/`ryan@` rows;
+  applies all updates/inserts/session revocations in one atomic batch; reuses
+  manager01 as DigiPark (`digipark@`, profile name DigiPark, existing
+  employment fields preserved) and ryan@ as RYAN (existing profile preserved);
+  creates the other 22 with firstname lowercase emails, split names (blank
+  last for single-word), manager placeholders (full-time, Kestrel Pavilion,
+  Floor Lead, 0 rate, 20/10 leave, start 2026-12-27) and employee placeholders
+  (casual, Kestrel Pavilion, Reception, 0 rate, 0/0 leave, start 2026-12-27),
+  password `Demo1234` as distinct salted scrypt hashes; refuses re-runs or
+  conflicting pre-existing target emails without changing rows; never imports
+  the seed, never prints plaintext/hashes/tokens/credentials; remote mode
+  requires `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID` and fails closed.
+- **Docs**: update `SPEC.md` (AC-47–AC-50), `ROADMAP.md`, `TASKS.md`,
+  `ANSWERS.md` Q-014, `MAP.md`; update `README.md` (profile email/password
+  change + confirmation + all-session sign-out, fixed domain, blank last names,
+  `Demo1234` Staff default and seed `demo1234`, provisioning command) and
+  `docs/CLOUDFLARE_DEPLOYMENT.md` (one-time remote staff provisioning runbook,
+  atomic/refusal and secret-handling rules, Board-approved `Demo1234`
+  onboarding exception while production still never runs demo seed/lowercase
+  `demo1234` demo accounts); document commands in `AGENTS.md` as appropriate.
+  Never commit tokens, account IDs or password hashes.
+- **Tests and superseded assertions**: add new Node acceptance tests for the
+  provisioning manifest/module (simulated production baseline, atomic rollback,
+  second-run refusal, secret-free output, remote env requirement), profile
+  email/password validation and session revocation helpers; add new Playwright
+  coverage for `/profile` confirmation/cancel/confirm + sign-out/relogin with
+  new email/password on desktop and mobile, email domain/validation/uniqueness
+  feedback, blank-last-name display/edit, new Staff default `Demo1234` login
+  and E2E regression. Update superseded assertions without weakening coverage:
+  password-change tests (`e2e/03-staff.spec.ts`,
+  `e2e/33-phase10-manager-mobile-admin.spec.ts` AC-45 profile case) for
+  confirmation + all-session sign-out/redirect; newly created staff logins
+  (`e2e/25-team-messaging.spec.ts` and any helpers/tests) from lowercase
+  `demo1234` to `Demo1234`; blank-last-name validation
+  (`e2e/03-staff.spec.ts`); docs-policy tests
+  (`tests/acceptance/ac-38-bootstrap-health.test.mjs`,
+  `tests/acceptance/ac-39-cicd.test.mjs`) for the Board exception while
+  preserving no-seed/no-lowercase-`demo1234` production assertions.
+
+### Acceptance criteria covered
+
+AC-47, AC-48, AC-49, AC-50; cumulative regression of AC-1–AC-46 (existing
+profile/name/phone, RBAC, auth/session, PWA, desktop manager, employee mobile
+and manager mobile Deputy behavior preserved).
+
+### Dependencies and risks
+
+- Production D1 is live and currently has exactly 2 users
+  (`manager01@digipark.com.au`, `ryan@digipark.com.au`) plus 10 sessions;
+  remote provisioning must be run only after verifier PASS and deploy, and
+  must never print secrets or leave a partial batch. If remote production
+  state has drifted from that baseline, the script must fail closed and report
+  the conflict before any write.
+- Changing `DEFAULT_STAFF_PASSWORD` to `Demo1234` affects existing E2E tests
+  and helpers that create staff and immediately log in with `SEED_PASSWORD`
+  (`demo1234`); identify and update all of them while keeping seed-account
+  logins on lowercase `demo1234`.
+- Adding all-session sign-out changes existing profile/password E2E flows
+  that expected the browser to remain signed in; update those tests to the
+  new contract and restore mutated test data with fresh logins.
+- Blank last-name support touches shared display/search helpers; prefer a
+  single trimmed-name helper where practical and avoid breaking seeded
+  first+last displays, search, schedules, timesheets, team lists and payroll.
+- Email suffix/domain validation must be server-side (not only UI), case-
+  insensitive uniqueness must handle race/conflict with 409, and no response
+  may leak hashes/tokens/plaintext. In-app confirmation dialogs must not send
+  any mutation on Cancel.
+- Release is gated on Independent Verifier PASS through the approved
+  push-to-`main` → GitHub Actions gate/migrate/build/deploy/smoke pipeline;
+  remote account provisioning uses credentials supplied only via environment,
+  never committed or logged, and is verified read-only after execution.
+- Worker build must still pass: new scripts/library must stay out of the
+  Worker client/server bundle as appropriate and never import `node:sqlite`/
+  `node:fs` on the Worker runtime path.
+
+### Exit criteria
+
+- AC-47–AC-50 satisfied: `/profile` email/password changes require current
+  password + confirmation dialog, revoke all sessions/cookie and redirect to
+  `/login`; new Staff accounts get `Demo1234`; blank-last-name accounts render
+  and edit cleanly; provisioning module/CLI passes all local tests and refuses
+  re-runs/conflicts atomically.
+- `npm run db:reset`, `npm run lint`, `npm run typecheck`, `npm test`,
+  `npm run build`, `npm run gate`, `npm run test:e2e`, `npm run build:worker`
+  and `git diff --check` pass at the exact Phase 11 HEAD; Independent Verifier
+  PASS and PR-readiness PASS; no verify ⇄ fix round exceeds the max-3 cap.
+- Verified HEAD merged/pushed to `main`; GitHub Actions deploy run green (gate
+  → remote D1 migrations → Worker build/deploy `digipark` → `smoke:live`);
+  `npm run provision:staff -- --remote` executed against production D1 with
+  read-only verification of exact 24 accounts/roles/names/profiles/active
+  state, old sessions invalid, live health/login/PWA and representative new
+  manager/employee sign-in with `Demo1234`; manual subjective visual/handset
+  review remains a human follow-up if needed.
+
+### Validation
+
+- Automated: `npm run db:reset`; `npm run lint`; `npm run typecheck`;
+  `npm test`; `npm run build`; `npm run gate`; `npm run test:e2e`;
+  `npm run build:worker`; targeted Phase 11 spec and provisioning acceptance
+  tests; `git diff --check`; `git status --short`.
+- Release: GitHub Actions run on `main` (gate → remote D1 migrations → Worker
+  build/deploy `digipark` → `smoke:live`) green; `npm run provision:staff --
+  --remote` with Cloudflare env credentials; read-only remote D1 query and
+  live smoke/login checks against `https://digipark.digipark.workers.dev`.

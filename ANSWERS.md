@@ -298,3 +298,80 @@ unchanged; update the superseded manager-mobile legacy assertions
 (`e2e/06-mobile-shell.spec.ts`, mobile case of
 `e2e/31-phase8-home-clock-card.spec.ts`) without weakening coverage. No
 server/API/schema/RBAC changes are required.
+
+## Q-014: Production staff onboarding and self-service account changes (RYA-78)
+
+**Answer (Board, 2026-12-27, RYA-78 interaction
+`91643816-76db-4226-b3b3-a5ead65b1c0d`):**
+
+- **Account list (`account_list` → `table_complete`):** Provision the **24
+  names in the issue table only** — 5 Manager accounts (`Group admin`:
+  DigiPark, Elizabeth Petrova, Jing, Mark, Vincent) and 19 Employee accounts
+  (Aneeza Jhulia Sanchez Gutierrez, Ashley Nie, Charleigh Brennan, Ching Yan
+  Wong, Daniel Jessup, Elle, Gevin Chithiraanjan, Jessica Near, Kashan Ali,
+  Khushi Bhandari, Nina Ng, Nycie Gracia Dushime, Pau Matabang, Qingru Xu,
+  Raksha, Rianna Pereira, RYAN, Suhaina, Zyra). No rows are tagged `Archived`;
+  the table is the complete list and no other names are in scope.
+- **Existing production rows (`existing_accounts` →
+  `reuse_rename_manager`):** Live D1 already contained `manager01@digipark.com.au`
+  (manager, profile 'Manager Account') and `ryan@digipark.com.au` (employee,
+  Ryan Liang). **Reuse both rows:** repurpose the manager row as **DigiPark**
+  (profile name DigiPark, email `digipark@digipark.com.au`, role manager,
+  password reset and old sessions revoked) and keep `ryan@digipark.com.au`
+  as **RYAN** (existing profile preserved, password reset and old sessions
+  revoked); create the remaining **22** accounts — **24 users total**, existing
+  rows reused, nothing else added or removed.
+- **Initial emails (`initial_emails` → `firstname_lower`):** Lowercase first
+  name only under `@digipark.com.au` (all 24 first names are unique), e.g.
+  `aneeza@digipark.com.au`, `ashley@digipark.com.au`, `digipark@digipark.com.au`,
+  `ryan@digipark.com.au`.
+- **Initial password (`initial_password` → `exact_Demo1234`):** Exact
+  **`Demo1234`** (capital D) for all 24 listed accounts, hashed securely in
+  D1, no forced change on first sign-in. This Board instruction supersedes
+  the earlier "no demo1234 in production" rule for these named accounts; the
+  demo seed is still never run in production and lowercase `demo1234` seed
+  accounts are still never created there.
+- **Future Staff-creation default (`future_staff_default` →
+  `same_as_chosen`):** Normal manager Staff creation (Add staff) also gives
+  new accounts the same exact initial password **`Demo1234`**, replacing the
+  current lowercase `demo1234` default in code and docs. Local seeded demo
+  accounts keep lowercase `demo1234` unchanged.
+- **Change confirmation (`change_confirmation` →
+  `inapp_dialog_current_password`):** Both password and sign-in email changes
+  require the user's **current password** and an **explicit in-app
+  confirmation dialog** before applying. No email-verification link or email
+  delivery is added. Sign-in email is editable only before the fixed
+  `@digipark.com.au` suffix (valid, case-insensitively unique, stored
+  lowercase).
+- **Session invalidation (`session_invalidation` → `all_sessions`):** On a
+  successful password or email change, revoke **every active session on all
+  devices**, clear the current cookie, redirect to `/login`, and require
+  signing back in with the new details; old credentials fail and new
+  credentials succeed.
+- **Name fields (`name_fields` → `first_remaining_last_blank`):** First word
+  = First name, remaining words = Last name, Preferred name = first word (or
+  the single name); single-word names (`DigiPark`, `Elle`, `Jing`, `Mark`,
+  `Raksha`, `RYAN`, `Suhaina`, `Vincent`, `Zyra`) get a **blank Last name**.
+  The profile/Staff UI must render blank last names cleanly (no stray space)
+  and allow saving such accounts. Existing `ryan@digipark.com.au` keeps its
+  existing profile (Ryan Liang, preferred Ryan).
+- **Profile defaults (`profile_defaults` → `safe_placeholders`):** Managers
+  (new): Full-time, Kestrel Pavilion, Floor Lead, $0.00/hr, 20 annual / 10
+  sick leave. Employees (new): Casual, Kestrel Pavilion, Reception, $0.00/hr,
+  0 / 0 leave. Start date `2026-12-27` for all new accounts. Reused existing
+  rows keep their existing employment fields (`manager01` retains start
+  `2026-12-25`; `ryan@` retains its profile).
+
+**Rationale:** Direct Board answers to the nine RYA-78 clarification
+questions, based on the live read-only inspection of D1 `harbourline`
+(2 existing users, 10 sessions) before any documentation or code was written.
+
+**Consequences:** Implement AC-47 (self-service email/password changes with
+confirmation and all-session sign-out), AC-48 (`Demo1234` Staff default and
+blank last-name support), AC-49 (atomic idempotent/refusing remote D1
+provisioning script for the 24 accounts with exact roles/profiles, verified
+live after release), and AC-50 (regression, docs and release). Update
+superseded E2E/acceptance assertions without weakening coverage; after
+Independent Verifier PASS, merge/push to `main`, deploy via the approved
+GitHub Actions pipeline, run remote provisioning, and verify the live 24
+accounts and login/profile UX.

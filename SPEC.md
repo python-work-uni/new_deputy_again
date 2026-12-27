@@ -28,8 +28,14 @@ simplifies the employee Home clock card on mobile and desktop while leaving
 manager Home unchanged. A further UI parity phase (AC-42–AC-46, RYA-66,
 Board-clarified 2026-12-26) applies the employee Deputy mobile design to
 manager accounts on mobile across every manager route, retaining all manager
-functionality and leaving desktop manager pages unchanged. This file is
-canonical for `ROADMAP.md` and `TASKS.md`.
+functionality and leaving desktop manager pages unchanged. A further onboarding
+and account-security phase (AC-47–AC-50, RYA-78, Board-clarified 2026-12-27)
+provisions the 24 named `@digipark.com.au` staff accounts in production D1
+with the Board-selected roles/defaults, sets the normal Staff-creation default
+password to `Demo1234`, supports blank last names for single-word names, and
+adds self-service sign-in-email and password changes with in-app confirmation,
+current-password verification and all-session sign-out. This file is canonical
+for `ROADMAP.md` and `TASKS.md`.
 
 ## Acceptance criteria
 
@@ -530,6 +536,174 @@ canonical for `ROADMAP.md` and `TASKS.md`.
       phase HEAD is merged/pushed to `main` and deployed through the approved
       GitHub Actions pipeline (`digipark` Worker + D1).
 
+47. **AC-47:** Self-service sign-in email and password changes with confirmation
+    and global sign-out (Board answers 2026-12-27, `ANSWERS.md` Q-014):
+    - **UI:** `/profile` for both employee and manager accounts on desktop and
+      mobile exposes easy-to-find, labelled **Change password** and **Change
+      sign-in email** sections. The email form edits only the local part before
+      a fixed visible `@digipark.com.au` suffix (the domain cannot be changed in
+      the UI). Controls meet existing accessibility/touch-target/no-overflow
+      conventions (≥40px mobile controls, visible labels, keyboard usable at
+      390×844 and desktop 1280×800).
+    - **Confirmation:** Both password and email changes require the user's
+      current password and an explicit in-app confirmation dialog
+      (`role="dialog"`, accessible name identifying the change password or
+      change email action, Cancel and Confirm actions) before applying.
+      Cancelling leaves credentials and sessions unchanged and sends no
+      mutation; confirming sends the request. No email-verification link or
+      email delivery is added.
+    - **Password API (`POST /api/profile/password`):** authenticated
+      own-account only; verifies `currentPassword` against the stored scrypt
+      hash (wrong/missing rejected with 400/401/403 without change); requires
+      `newPassword` of at least 8 characters; accepts only known fields
+      (unknown fields rejected 400); stores only a new salted scrypt hash; no
+      response or error exposes hashes, tokens or plaintext passwords.
+    - **Email API (`POST /api/profile/email`):** authenticated own-account
+      only; accepts only `{ currentPassword, email }`; verifies current
+      password server-side; requires a valid email whose domain is exactly
+      `@digipark.com.au` (case-insensitive suffix; missing/malformed/other
+      domains rejected 400 with no write); trims and stores the address in
+      lowercase; enforces case-insensitive uniqueness across all users
+      (duplicate rejected 409 with no write); unchanged address or invalid
+      payload rejected 400 with no write; employees and managers can change
+      only their own email.
+    - **Sign-out:** On any successful email or password change, in one atomic
+      database batch update the credential and revoke every active session for
+      that user on all devices; clear the `harbourline_session` cookie in the
+      response (`Max-Age=0`/expired with existing attributes) and return
+      success. The browser redirects to `/login`; all previously issued
+      session cookies/tokens (current browser and other devices) return
+      401/redirect; the old password (password change) or old email (email
+      change) fails login while the new password/new email succeeds; the user
+      must sign in again. Preferred name/phone profile edits remain non-auth
+      changes and do not revoke sessions.
+    - **Regression:** unauthenticated requests return 401; role/active status
+      and RBAC are unchanged; existing profile name/phone flows and account
+      menu/navigation remain intact.
+48. **AC-48:** Staff password default and single-word/blank last-name handling
+    (Board answers 2026-12-27, `ANSWERS.md` Q-014):
+    - Normal Staff creation (`POST /api/staff` and the Add staff UI) sets every
+      newly created account's initial password to exactly `Demo1234`
+      (capital D), stored only as a per-user salted scrypt hash; the new
+      account can sign in with `Demo1234`, and no response or log exposes the
+      plaintext or hash. Local seeded demo accounts keep their documented
+      lowercase `demo1234` seed password unchanged; production bootstrap
+      password behavior remains env-driven and unchanged.
+    - Staff creation/update APIs accept a blank or omitted `lastName` as `""`
+      (single-word names) while still requiring a non-empty `firstName`; PATCH
+      without `lastName` leaves it unchanged; existing validation for invalid
+      or negative fields, duplicate emails and RBAC stays intact. Existing
+      assertions that a blank last name must return 400 are superseded and
+      updated to the new contract.
+    - All person-name displays trim whitespace so single-word accounts appear
+      cleanly with no trailing or leading space (e.g. `Elle`, `DigiPark`,
+      `RYAN`) in `/profile` "Your details", Staff directory (desktop table and
+      mobile cards/search/edit/deactivate prompt), and shared schedule,
+      timesheet, team and notification displays; APIs return `lastName` as
+      `""`; editing a single-word staff member in `/staff` and saving without
+      a last name succeeds.
+    - Existing seed/staff flows remain green after updating tests that relied
+      on the superseded lowercase default for newly created staff or required
+      non-blank last names.
+49. **AC-49:** Production Cloudflare D1 24-account provisioning (Board answers
+    2026-12-27, `ANSWERS.md` Q-014):
+    - Deterministic one-time provisioning module/CLI (for example
+      `src/lib/provision-staff.ts` + `scripts/provision-staff.ts`, npm script
+      `provision:staff -- --local|--remote`) encodes the Board-approved
+      24-account manifest from RYA-78 and applies it atomically through the
+      existing async SQL layer (local adapter for tests, remote D1 adapter for
+      production; requires explicit `--local` or `--remote`; remote fails
+      closed without `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`; never
+      runs the demo seed; never prints plaintext passwords, scrypt hashes,
+      tokens or Cloudflare credentials; never commits credentials or account
+      IDs).
+    - Exact target state after provisioning (24 users total: 5 managers, 19
+      employees, all active, no other/demo users):
+      - Existing `manager01@digipark.com.au` row is repurposed as **DigiPark**
+        (Group admin → Manager): email `digipark@digipark.com.au`, first name
+        `DigiPark`, blank last name, preferred name `DigiPark`, role
+        `manager`, active, password `Demo1234`, existing employment fields
+        preserved (full-time, Kestrel Pavilion, Floor Lead, 0 cents/hr, 20
+        annual / 10 sick leave, start `2026-12-25`), old sessions revoked.
+      - Existing `ryan@digipark.com.au` row is retained as **RYAN** (Employee →
+        Employee): email and profile preserved (first `Ryan`, last `Liang`,
+        preferred `Ryan`, casual, Reception, 3305 cents/hr, 0/0 leave, start
+        `2026-12-21`), active, password `Demo1234`, old sessions revoked.
+      - Remaining 22 accounts created with lowercase first-name emails under
+        `@digipark.com.au`, names split first word = first name / remaining
+        words = last name (blank last name for single-word names), preferred
+        name = first word (or the single name), all active, password
+        `Demo1234` as distinct salted scrypt hashes, and safe-placeholder
+        profiles. The four new managers **Elizabeth Petrova** (`elizabeth@`),
+        **Jing** (`jing@`), **Mark** (`mark@`) and **Vincent** (`vincent@`)
+        are `manager`, full-time, Kestrel Pavilion, Floor Lead, 0 cents/hr, 20
+        annual / 10 sick leave, start `2026-12-27`. The 18 new employees
+        **Aneeza Jhulia Sanchez Gutierrez** (`aneeza@`), **Ashley Nie**
+        (`ashley@`), **Charleigh Brennan** (`charleigh@`), **Ching Yan Wong**
+        (`ching@`), **Daniel Jessup** (`daniel@`), **Elle** (`elle@`),
+        **Gevin Chithiraanjan** (`gevin@`), **Jessica Near** (`jessica@`),
+        **Kashan Ali** (`kashan@`), **Khushi Bhandari** (`khushi@`),
+        **Nina Ng** (`nina@`), **Nycie Gracia Dushime** (`nycie@`),
+        **Pau Matabang** (`pau@`), **Qingru Xu** (`qingru@`), **Raksha**
+        (`raksha@`), **Rianna Pereira** (`rianna@`), **Suhaina** (`suhaina@`)
+        and **Zyra** (`zyra@`) are `employee`, casual, Kestrel Pavilion,
+        Reception, 0 cents/hr, 0 annual / 0 sick leave, start `2026-12-27`.
+      - The Board-confirmed list is complete: no `Archived` rows and no extra
+        accounts.
+    - Preflight validates the baseline business/locations/areas (`Kestrel
+      Pavilion`, `North Quay`; Floor Lead, Guest Desk, Reception, Kitchen) and
+      expected existing rows; performs all writes and session revocations in
+      one atomic batch that rolls back completely on any validation or
+      constraint failure; and refuses a second run or conflicting pre-existing
+      target email without modifying any row (never resets later changed
+      passwords or emails). Local acceptance tests cover manifest exactness, a
+      simulated production baseline, atomicity/rollback, second-run refusal,
+      secret-free output and remote credential requirements.
+    - After Independent Verifier PASS and approved deploy, the Factory Lead runs
+      remote provisioning against D1 `harbourline` and records read-only
+      verification: exactly 24 accounts with the roles, names, profiles and
+      active state above; old `manager01@digipark.com.au` email gone; old
+      sessions revoked/invalid; live sign-in with `Demo1234` succeeds for
+      manager `digipark@digipark.com.au` and an employee (for example
+      `elle@digipark.com.au`); live health, login and PWA smoke checks pass.
+50. **AC-50:** Regression, documentation and release for RYA-78:
+    - Documentation is updated consistently: `SPEC.md` (AC-47–AC-50),
+      `ROADMAP.md` Phase 11, `TASKS.md` plan/evidence, `ANSWERS.md` Q-014,
+      `MAP.md`; `README.md` covering self-service email/password changes with
+      confirmation and sign-out, the fixed `@digipark.com.au` domain, blank
+      last names, the new `Demo1234` Staff-creation default and unchanged
+      lowercase `demo1234` seed; `docs/CLOUDFLARE_DEPLOYMENT.md` covering the
+      one-time `provision:staff -- --remote` runbook, atomic/refusal/secret
+      handling, remote env requirements and the Board-approved exception
+      (production still never runs the demo seed or contains lowercase
+      `demo1234` demo accounts, while the 24 named staff accounts are
+      provisioned with Board-chosen `Demo1234` and new Staff accounts default
+      to `Demo1234`); `AGENTS.md`/commands as appropriate. No tokens, account
+      IDs or password hashes are committed.
+    - Existing tests are updated to the superseded contract without weakening:
+      password-change tests that expected the old session to remain signed in
+      or a status message without leaving `/profile` are updated to expect
+      confirmation, redirect to `/login`, cleared cookie and all sessions
+      revoked (`e2e/03-staff.spec.ts`,
+      `e2e/33-phase10-manager-mobile-admin.spec.ts` AC-45 profile case and
+      related helpers); tests that log in as newly created staff using
+      lowercase `demo1234` are updated to `Demo1234` (for example
+      `e2e/25-team-messaging.spec.ts`); blank-last-name assertions are updated
+      (`e2e/03-staff.spec.ts` etc.); docs-policy assertions in
+      `tests/acceptance/ac-38-bootstrap-health.test.mjs` and
+      `tests/acceptance/ac-39-cicd.test.mjs` are updated for the Board
+      exception while preserving no-seed / no-lowercase-`demo1234`-demo
+      production assertions; new acceptance/E2E coverage covers AC-47–AC-49.
+    - `npm run db:reset`, `npm run lint`, `npm run typecheck`, `npm test`,
+      `npm run build`, `npm run gate`, `npm run test:e2e`,
+      `npm run build:worker` and `git diff --check` pass at the exact phase
+      HEAD; no tests are skipped or weakened; Independent Verifier PASS and
+      PR-readiness PASS; after Board-approved merge/push to `main` the GitHub
+      Actions deploy run is green (gate → remote D1 migrations → Worker
+      build/deploy `digipark` → `smoke:live`), remote provisioning is executed
+      and verified, and live production health/login/PWA plus representative
+      new-account sign-in checks pass.
+
 ## In scope
 
 - Single-business workspace (one seeded Australian business, two locations,
@@ -571,6 +745,14 @@ canonical for `ROADMAP.md` and `TASKS.md`.
   Availability, Calendar, Notifications, Profile, Shift details and Payslip),
   preserving all manager capabilities; manager desktop pages are not
   redesigned.
+- Staff onboarding and self-service account security (Board-clarified
+  2026-12-27, RYA-78): one-time atomic provisioning of the 24 named
+  `@digipark.com.au` production staff accounts (5 managers, 19 employees,
+  initial password `Demo1234`, safe placeholder profiles, blank last names for
+  single-word names); normal Staff creation defaults to `Demo1234`; `/profile`
+  self-service sign-in-email prefix change (fixed `@digipark.com.au` domain)
+  and password change with current-password verification, explicit in-app
+  confirmation dialogs and all-session sign-out.
 
 ## Out of scope
 
@@ -596,6 +778,12 @@ canonical for `ROADMAP.md` and `TASKS.md`.
 - Redesigning manager desktop pages or changing employee mobile/desktop
   visuals beyond preserving existing behavior (RYA-66 is manager-mobile-only;
   desktop manager keeps the existing desktop harbourline design).
+- Email delivery, password-reset emails or email-verification links for
+  profile changes (confirmation is in-app with current-password verification);
+  changing the sign-in email domain away from `@digipark.com.au`; arbitrary
+  external-domain sign-in emails; self-service signup; automatic ongoing
+  provisioning beyond the Board-approved one-time 24-account RYA-78 manifest
+  (no external HR/CSV import).
 
 ## Requirements
 
@@ -624,6 +812,16 @@ canonical for `ROADMAP.md` and `TASKS.md`.
   casual unless edited), and seeded Australian NSW public holidays.
 - No public signup/multi-tenant routes. Authentication cookie name documented
   in README; sessions are revocable rows in SQLite.
+- Onboarding/account-security exception (Board-approved 2026-12-27, RYA-78,
+  `ANSWERS.md` Q-014): production still never runs the demo seed and never
+  contains seeded demo accounts or lowercase `demo1234`; however the 24 named
+  RYA-78 production staff accounts are provisioned with initial password
+  `Demo1234` (capital D) and safe placeholder profiles, and normal
+  manager-created Staff accounts default to `Demo1234`. `/profile` supports
+  changing the account's own sign-in email local part under the fixed
+  `@digipark.com.au` domain and own password; both require current password and
+  an explicit in-app confirmation dialog, and on success revoke every active
+  session for that account and redirect to `/login`.
 
 ### Routing and navigation contract
 
