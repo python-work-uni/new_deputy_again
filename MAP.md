@@ -10,13 +10,16 @@ available as a desktop website and installable mobile PWA.
 ## Frontier
 
 Phase 11 production staff onboarding and confirmed self-service account
-changes (RYA-78): Board answers received 2026-12-27 (`ANSWERS.md` Q-014); the
-finalized SPEC/roadmap/phase plan awaits Zone 1 Board approval before Zone 2
-execution starts.
+changes (RYA-78): Board approved the Zone 1 plan (`316fe96e-0f2c-45c7-968a-
+53652c00f723`); Independent Verifier PASS at `0341502`
+(`.pipeline/verify-0341502.md`, AC-47–AC-50 + cumulative regression, 0 open
+findings, advisories A1–A4 non-blocking). Awaiting Board release gate for
+merge/push to `main`, Cloudflare deploy and one-time production D1
+provisioning of the 24 accounts.
 
 ## Blocked
 
-None. (Zone 1 plan approval confirmation is a waiting gate, not a blocker.)
+None. (Board release gate confirmation is a waiting gate, not a blocker.)
 
 ## Fog
 

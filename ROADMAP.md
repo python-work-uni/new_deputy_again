@@ -769,11 +769,19 @@ AC-45, AC-46; cumulative regression of AC-1..AC-44.
 
 ## Phase 11: Production staff onboarding and confirmed self-service account changes (RYA-78)
 
-**Status:** PLANNED — awaiting Zone 1 Board approval of `SPEC.md`
-(AC-47–AC-50) and this one-phase plan. Board clarification answers received
-2026-12-27 via interaction `91643816-76db-4226-b3b3-a5ead65b1c0d`
-(`ANSWERS.md` Q-014). No Zone 2 sub-issues are created until the Board
-accepts.
+**Status:** COMPLETE (implementation independently verified) — Independent
+Verifier PASS at `0341502` (verify round 1; `.pipeline/verify-0341502.md`;
+AC-47, AC-48, AC-49 and AC-50 + cumulative regression AC-1..AC-46 met; 0 open
+blocking/material findings; 4 non-blocking advisories A1–A4; 0 verify ⇄ fix
+rounds used of 3). PR-readiness: merge-ready from independent verification
+evidence at `0341502`. Board approved the Zone 1 plan via interaction
+`316fe96e-0f2c-45c7-968a-53652c00f723` (clarification answers recorded in
+`ANSWERS.md` Q-014, interaction `91643816-76db-4226-b3b3-a5ead65b1c0d`).
+Acceptance contract + red tests `1652466`, implementation `f541211` (29
+tracked files, +4047/-108), approved test-only assertion-order correction
+`0341502`; execution chain RYA-79 → RYA-80 → RYA-81 PASS. Merge/push to
+`main`, Cloudflare production deploy and one-time production D1 provisioning
+pending Board release gate.
 
 **Branch:** `factory/phase-11-account-onboarding-profile-changes` (from
 `main` `f7748c4` + the RYA-78 planning commit)

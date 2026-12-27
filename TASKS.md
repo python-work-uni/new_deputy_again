@@ -3,19 +3,24 @@
 ## Current phase
 
 **Phase 11 — Production staff onboarding and confirmed self-service account
-changes (RYA-78)** — PLANNED, awaiting Zone 1 Board approval of `SPEC.md`
-(AC-47–AC-50) and the Phase 11 plan (confirmation card posted on RYA-78; all
-nine Board answers recorded in `ANSWERS.md` Q-014, interaction
-`91643816-76db-4226-b3b3-a5ead65b1c0d`). No Zone 2 sub-issues are created and
-no implementation work starts until the Board accepts. Branch planned:
-`factory/phase-11-account-onboarding-profile-changes` from `main` `f7748c4` +
-this planning commit. Outcome: provision the exact 24 named
-`@digipark.com.au` accounts in production D1 (reuse manager01→digipark@,
-keep ryan@ as RYAN; 5 managers / 19 employees; initial password `Demo1234`;
-safe placeholder profiles; blank last names for single-word names); change
-normal Staff default to `Demo1234`; add confirmed self-service sign-in-email
-prefix and password changes on `/profile` with current-password verification
-and all-session sign-out.
+changes (RYA-78)** — implementation independently verified PASS at `0341502`;
+awaiting Board release gate for merge/push, deploy and one-time production
+D1 provisioning. Branch
+`factory/phase-11-account-onboarding-profile-changes` from `main` `6aabf52`
+(Zone 1 plan approved via interaction `316fe96e-0f2c-45c7-968a-53652c00f723`;
+all nine Board answers recorded in `ANSWERS.md` Q-014, interaction
+`91643816-76db-4226-b3b3-a5ead65b1c0d`); acceptance contract + red tests
+`1652466`, implementation `f541211`, approved test-only assertion-order
+correction `0341502`; RYA-81 Independent Verifier PASS + PR-readiness
+merge-ready (`.pipeline/verify-0341502.md`, 0 open findings, 4 non-blocking
+advisories A1–A4, 0 verify ⇄ fix rounds used of 3). Board release gate pending
+before push `main`, GitHub Actions deploy and `npm run provision:staff --
+--remote`. Outcome: provision the exact 24 named `@digipark.com.au` accounts
+in production D1 (reuse manager01→digipark@, keep ryan@ as RYAN; 5 managers /
+19 employees; initial password `Demo1234`; safe placeholder profiles; blank
+last names for single-word names); change normal Staff default to `Demo1234`;
+add confirmed self-service sign-in-email prefix and password changes on
+`/profile` with current-password verification and all-session sign-out.
 
 **Phase 10 — Manager mobile management routes and regression (RYA-66)** —
 COMPLETE (final phase of the approved RYA-66 plan; RYA-66 closes here). Branch
@@ -5291,7 +5296,7 @@ the Factory Lead inspected live D1 `harbourline` read-only and found 2 users
    start date 2026-12-27 for new accounts. Reused manager01 keeps its existing
    employment fields (start 2026-12-25); existing ryan@ profile preserved.
 
-## Phase 11 tasks (planned — awaiting Zone 1 Board approval)
+## Phase 11 tasks (verified PASS at 0341502 — pending Board release gate)
 
 Phase 11 implements AC-47–AC-50 on branch
 `factory/phase-11-account-onboarding-profile-changes` from `main` `f7748c4` +
@@ -5798,3 +5803,57 @@ with evidence:
    `git diff --check`, GitHub Actions deploy run green (gate → remote D1
    migrations → Worker build/deploy `digipark` → `smoke:live`); acceptance
    phase itself never touches production D1 or commits `.pipeline/`/secrets.
+
+### Phase 11 — Production staff onboarding and confirmed self-service account changes (VERIFIED PASS)
+
+- **Verified commit:** `03415020b5c895d68855107f77e588655b938138` on
+  `factory/phase-11-account-onboarding-profile-changes` (base `main`
+  `6aabf52`; acceptance contract + red tests `1652466`, implementation
+  `f541211`, approved test-only assertion-order correction `0341502`).
+- **Independent Verifier evidence:** `.pipeline/verify-0341502.md` (verify
+  round 1) — Verdict `PASS`, 0 blocking/material findings, 0 open findings,
+  4 non-blocking advisories A1–A4. Commands passed at exact HEAD: `npm run
+  db:reset`, `npm run lint`, `npm run typecheck`, `npm test` (73/73), `npm
+  run build`, `npm run gate` (lint, typecheck, 73/73 Node tests, Next build),
+  `npm run build:worker`, targeted Phase 11 Node acceptance set (22/22), `npm
+  run test:e2e` (162/162 Chromium incl. Phase 1–10 regressions and 6 new
+  `e2e/34` tests), `git diff --check` (worktree and `6aabf52..HEAD`),
+  skip/only/hygiene/Worker-isolation scans, and independent manifest/DB/
+  provisioning/HTTP/UI/CLI probes.
+- **ACs verified:** AC-47 confirmed self-service `/profile` sign-in email and
+  password changes with current-password verification, in-app confirmation
+  dialogs (Cancel sends no request), fixed `@digipark.com.au` suffix, strict
+  validation/uniqueness, atomic credential update + all-session revocation,
+  cookie clear and redirect to `/login`; AC-48 `Demo1234` new-Staff default
+  (seed `demo1234` unchanged), blank/single-word last names accepted and
+  rendered cleanly; AC-49 exact 24-account production provisioning manifest/
+  module/CLI with read-only baseline preflight, manager01→digipark@/
+  ryan@→RYAN reuse, distinct salted `Demo1234` hashes, atomic batch rollback,
+  re-run/conflict refusal, secret-free output and fail-closed remote env
+  requirements; AC-50 docs/runbook plus cumulative AC-1..AC-46 regression.
+- **Tasks complete:** P11-T1, P11-T2, P11-T3, P11-T4 implementation and
+  acceptance/verification portions (verified through RYA-79 → RYA-80 →
+  RYA-81 PASS). Release/provisioning portion of P11-T4 remains pending Board
+  release gate.
+- **Verify ⇄ fix rounds used:** 0 of max 3 (round 1 passed). During
+  implementation the acceptance contract's `e2e/34` zero-active-session
+  assertion ordering was corrected in `0341502` (test-only; 3 lines moved,
+  no assertion removed/weakened), authorized by the Board via confirmation
+  card `6480f40b-8c2c-4e9c-b942-826ec835a634`.
+- **Non-blocking advisories carried forward:** A1 — duplicate same-target CLI
+  flags (`--local --local`) accepted by membership check (no safety bypass);
+  A2 — email change pre-validates before current-password check and relies
+  on a pre-batch uniqueness lookup (race could return 500 instead of 409);
+  A3 — Staff directory polls `/api/staff` every 1s while mounted; A4 —
+  runbook wording says "existing managers' sessions" rather than "existing
+  reused accounts' sessions". Manual handset/desktop visual and
+  screen-reader review remain human follow-ups.
+- **Release (pending Board release gate):** verified HEAD plus docs PASS
+  record to be merged/pushed to `main`; GitHub Actions gate → migrate →
+  build/deploy `digipark` → `smoke:live` run to be watched; then one-time
+  `CLOUDFLARE_API_TOKEN=... CLOUDFLARE_ACCOUNT_ID=... npm run provision:staff
+  -- --remote` (credentials via env only, never logged/committed), read-only
+  D1 verification of exact 24 accounts/roles/names/profiles/active state and
+  revoked old sessions, live health/PWA and representative
+  `digipark@digipark.com.au` + `elle@digipark.com.au` `Demo1234` sign-in
+  checks; live evidence to be recorded after execution.
