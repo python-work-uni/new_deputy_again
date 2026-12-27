@@ -229,10 +229,10 @@ test("AC-47 API: profile email/password endpoints validate, clear cookies and re
     expectJsonError(await soraOther.get("/api/profile"), 401);
     expect((await owen.get("/api/profile")).status).toBe(200);
     expectJsonError(await newClient().login(SORA, SEED_PASSWORD), 401);
-    expect((await newClient().login(SORA, "newpass1234")).status).toBe(200);
     expect(
       queryAll("SELECT id FROM sessions WHERE user_id = ? AND revoked_at IS NULL", Number(soraRow.id)),
     ).toHaveLength(0);
+    expect((await newClient().login(SORA, "newpass1234")).status).toBe(200);
 
     // Non-auth profile edits still do not revoke sessions.
     const soraNew1 = await loginClient(SORA, "newpass1234");
@@ -315,11 +315,11 @@ test("AC-47 API: profile email/password endpoints validate, clear cookies and re
     expectJsonError(await soraNew2.get("/api/profile"), 401);
     expect((await owen.get("/api/profile")).status).toBe(200);
     expectJsonError(await newClient().login(SORA, "newpass1234"), 401);
-    expect((await newClient().login(newEmail, "newpass1234")).status).toBe(200);
-    expect(queryOne("SELECT email FROM users WHERE id = ?", Number(soraRow.id))!.email).toBe(newEmail);
     expect(
       queryAll("SELECT id FROM sessions WHERE user_id = ? AND revoked_at IS NULL", Number(soraRow.id)),
     ).toHaveLength(0);
+    expect(queryOne("SELECT email FROM users WHERE id = ?", Number(soraRow.id))!.email).toBe(newEmail);
+    expect((await newClient().login(newEmail, "newpass1234")).status).toBe(200);
 
     // Manager accounts can change only their own sign-in email too.
     const maya = await loginClient(SEED_MANAGER_EMAIL, SEED_PASSWORD);
