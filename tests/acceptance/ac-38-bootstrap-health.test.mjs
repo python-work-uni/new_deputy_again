@@ -101,6 +101,25 @@ test("AC-38: production bootstrap creates one scrypt-hashed manager with baselin
       assert.ok(profile, "bootstrap must create the manager employee profile");
       assert.equal(profile.first_name, "Avery");
       assert.equal(profile.last_name, "Quinn");
+      const profileArea = await valid
+        .prepare("SELECT a.name AS area_name FROM employee_profiles p JOIN areas a ON a.id = p.area_id WHERE p.user_id = ?")
+        .bind(Number(manager.id))
+        .first();
+      assert.equal(profileArea.area_name, "Manager/Supervisor", "bootstrap manager profile area must be Manager/Supervisor");
+
+      const areaRows = await valid.prepare("SELECT id, name, colour FROM areas ORDER BY id").all();
+      assert.deepEqual(
+        areaRows.map((row) => ({ name: String(row.name), colour: String(row.colour).toLowerCase() })),
+        [
+          { name: "Manager/Supervisor", colour: "#40406d" },
+          { name: "Retail", colour: "#ba4993" },
+          { name: "Birthday Party", colour: "#d97706" },
+          { name: "Reception and 7D Cinema", colour: "#108f6e" },
+          { name: "Guest Experience", colour: "#1f77bc" },
+          { name: "7D", colour: "#7c3aed" },
+        ],
+        "bootstrap must create the six Phase 12 default areas in seed order with exact colours",
+      );
 
       const counts = {};
       for (const table of [
@@ -128,7 +147,7 @@ test("AC-38: production bootstrap creates one scrypt-hashed manager with baselin
       assert.deepEqual(counts, {
         business: 1,
         locations: 2,
-        areas: 4,
+        areas: 6,
         users: 1,
         employee_profiles: 1,
         payroll_settings: 1,

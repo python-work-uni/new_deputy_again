@@ -43,7 +43,7 @@ async function publishAssignedShift(
     endTime: "13:00",
     breakMinutes: 0,
     locationId: dir.locationId("Kestrel Pavilion"),
-    areaId: dir.areaId("Floor Lead"),
+    areaId: dir.areaId("Manager/Supervisor"),
     notes: note,
     status: "draft",
   });

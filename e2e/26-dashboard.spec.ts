@@ -151,7 +151,7 @@ test("AC-31 / AC-35 UI desktop 1280px manager: dashboard counts/cost match DB + 
       breakMinutes: 0,
       status: "published",
       locationId: dir.locationId("Kestrel Pavilion"),
-      areaId: dir.areaId("Floor Lead"),
+      areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC31 open today",
     });
     createdShiftIds.push(openToday.id);
@@ -162,7 +162,7 @@ test("AC-31 / AC-35 UI desktop 1280px manager: dashboard counts/cost match DB + 
       breakMinutes: 0,
       status: "published",
       locationId: dir.locationId("Kestrel Pavilion"),
-      areaId: dir.areaId("Floor Lead"),
+      areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC31 open future",
     });
     createdShiftIds.push(openFuture.id);
@@ -427,7 +427,7 @@ test("AC-31 / AC-35 UI desktop + mobile employee: own weekly totals/pending acti
     // Clock in + backdate + clock out creates another own pending timesheet entry.
     const session = await clockIn(owen, {
       locationId: dir.locationId("Kestrel Pavilion"),
-      areaId: dir.areaId("Floor Lead"),
+      areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC31 clock for dashboard",
     });
     setClockSessionStartedMinutesAgo(Number(session.id), 90);

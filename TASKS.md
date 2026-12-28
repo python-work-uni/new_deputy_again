@@ -6147,3 +6147,425 @@ assertions) before implementation.
   verify live `https://digipark.digipark.workers.dev` health/login/manager
   schedule and read-only D1 that six areas exist with intact staff/shift/
   timesheet references; record evidence.
+
+## Phase 12 acceptance contract (adopted at /acceptance, 2026-12-28)
+
+Phase 12 implements `SPEC.md` AC-51–AC-55 on branch
+`factory/phase-12-schedule-areas-cost-dragdrop` (base `main` `1185135` +
+RYA-84 planning commits `1578498`/`2f0fa29`). The Acceptance Engineer authored
+the red tests before implementation; `src/**`, `migrations/**` and the docs
+below are owned by the Implementer (P12-T1..P12-T5). This contract pins exact
+observable behaviour, selectors, response shapes/statuses, error shape,
+migration semantics, test inventory and superseded legacy-area assertions.
+All API errors use the consistent `{ error: string }` JSON shape (`400`/`401`/
+`403`/`404`/`409`) with no hashes, tokens, secrets or stack traces.
+
+### AC-51 — fixed default areas, migration 006 and baseline alignment
+
+- **Defaults (fresh local seed/`npm run db:reset`, in this id/seed order):**
+  1. `Manager/Supervisor` `#40406d`
+  2. `Retail` `#ba4993`
+  3. `Birthday Party` `#d97706`
+  4. `Reception and 7D Cinema` `#108f6e`
+  5. `Guest Experience` `#1f77bc`
+  6. `7D` `#7c3aed`
+  Exactly six rows; legacy names `Floor Lead`, `Guest Desk`, `Reception` and
+  `Kitchen` must not exist as seeded areas. Repeated `db:reset` is
+  deterministic. Colours are stored/compared lowercase; `src/lib/seed.ts`
+  contains no legacy default names.
+- **Seeded staff areas (all emails/roles/rates/leave unchanged):**
+  Maya Lin, Owen Patel, Elizabeth Petrova → `Manager/Supervisor`; Tessa
+  Brooks, Liam Novak, Sora Chen → `Guest Experience`; Nadia Reyes →
+  `Reception and 7D Cinema`; Rianna Pereira, Vincent Chen → `Retail`.
+  Staff accounts remain exactly Maya + the original eight employees.
+- **Migration `migrations/006_phase12_schedule_areas.sql`:** D1-compatible
+  SQL (no `BEGIN`/`COMMIT`/`ROLLBACK`/`VACUUM`/`ATTACH`/`DETACH`/`PRAGMA`);
+  must apply cleanly via both raw `db.exec` and `splitSqlStatements` D1 batch.
+  On an existing DB with legacy rows:
+  - rename in place, preserving ids and updating names/colours:
+    `Floor Lead` (id 1) → `Manager/Supervisor` `#40406d`; `Guest Desk`
+    (id 2) → `Guest Experience` `#1f77bc`; `Reception` (id 3) →
+    `Reception and 7D Cinema` `#108f6e`; `Kitchen` (id 4) → `Retail`
+    `#ba4993`;
+  - preserve all custom areas (id, name, colour) untouched;
+  - insert `Birthday Party` `#d97706` and `7D` `#7c3aed` only when the
+    `areas` table is non-empty (`EXISTS (SELECT 1 FROM areas)`) and each name
+    is absent (`NOT EXISTS` by name), with new auto-increment ids after
+    existing ones; re-applying the migration is safe/idempotent;
+  - preserve every `area_id` reference in `employee_profiles`, `shifts`,
+    `clock_sessions` and `timesheet_entries` (no reference rewritten away
+    from the renamed row id);
+  - on a fresh empty schema after all migrations, `areas` has 0 rows (the
+    migration itself inserts nothing); a custom-only non-empty table keeps
+    the custom row and gains only the two missing defaults;
+  - fresh production bootstrap (`bootstrapProductionManager`,
+    `src/lib/bootstrap.ts`) creates business, two locations, the six areas in
+    seed order and the single manager profile with area
+    `Manager/Supervisor` (`area_id = 1`).
+- **`provision:staff` alignment:** `src/lib/provision-staff.ts` manifest
+  profile areas are `Manager/Supervisor` for all five managers (`digipark@`,
+  `elizabeth@`, `jing@`, `mark@`, `vincent@`) and `Reception and 7D Cinema`
+  for all 19 employees (`ryan@` included); preflight requires the six new
+  baseline area names and retains the exact 24 accounts, existing account
+  reuse/field preservation, atomic batch/rollback, second-run/conflict
+  refusal, remote credential fail-closed and secret-free output behaviour.
+- **Area list consumers:** Schedule bands (desktop/mobile), ShiftDialog area
+  select, Staff form/filter, clock area select, timesheet area select and
+  Settings → Areas read the live `areas` table. On fresh seed the six
+  defaults render in seed order (ids 1–6) and custom areas created afterwards
+  append by id. Manager mobile day view renders `mobile-schedule`
+  `section[aria-label="<area name>"]` bands for all current areas in order
+  (empty areas render an empty section), and manager mobile week view uses the
+  same area names; the Manage shift areas panel lists every current area.
+
+### AC-52 — manager shift-area management API, store and UI
+
+- **Store helpers (`src/lib/store.ts`):**
+  - `listAreas(): Promise<Array<{ id, name, colour }>>` keeps the existing
+    manager/employee/page shape (ordered by id).
+  - `listAreasWithUsage(): Promise<Array<{ id, name, colour, staffCount,
+    shiftCount, clockSessionCount, timesheetEntryCount }>>` returns counts
+    from `employee_profiles`, `shifts`, `clock_sessions` and
+    `timesheet_entries` per area (ordered by id).
+  - `createArea({ name, colour })` trims name, trims/lowercases colour,
+    rejects case-insensitive duplicate names with `ApiError(409)` and makes no
+    write.
+  - `updateAreaRecord(id, { name, colour })` trims/normalizes and rejects
+    case-insensitive duplicate names belonging to another area with
+    `ApiError(409)` and no write; a case-only rename of the same area is
+    allowed.
+  - `deleteAreaRecord(id, replacementAreaId?)`:
+    - returns `{ ok: true, deletedAreaId, replacementAreaId:
+      replacementAreaId ?? null, moved: { staffCount, shiftCount,
+      clockSessionCount, timesheetEntryCount } }` where `moved` equals rows
+      changed; unused area with no replacement deletes with all-zero `moved`;
+    - in-use area (any row in the four tables) with no replacement throws
+      `ApiError(409)` and changes no rows;
+    - deleting the sole remaining area (even if unused) throws
+      `ApiError(409)` and changes no rows;
+    - replacement equal to `id` throws `ApiError(400)`; nonexistent
+      replacement throws `ApiError(404)`; missing target throws `ApiError(404)`;
+    - valid replacement (different existing id) updates `area_id` in
+      `employee_profiles`, `shifts`, `clock_sessions` and `timesheet_entries`
+      to the replacement and deletes the area in **one atomic `db.batch`**;
+      any failure rolls back all updates and the delete with zero partial
+      changes.
+- **HTTP contract:**
+  - `GET /api/areas` — authenticated (`401 { error }` unauthenticated).
+    Manager response `200`:
+    `{ "areas": [{ "id": 1, "name": "...", "colour": "#...",
+    "staffCount": 0, "shiftCount": 0, "clockSessionCount": 0,
+    "timesheetEntryCount": 0 }] }` (integer counts);
+    employee response remains exactly `{ id, name, colour }` per area with no
+    usage/cost/rate keys.
+  - `POST /api/areas` — manager only (`401` unauth, `403` employee), body
+    exactly `{ name, colour }` (unknown keys 400). `name` trimmed non-empty,
+    max 120 characters; `colour` matches `#RRGGBB` (trimmed/lowercased);
+    invalid 400 `{ error }`; case-insensitive duplicate existing name 409
+    `{ error }` with no write; success `201 { "area": { "id", "name",
+    "colour" } }`.
+  - `PATCH /api/areas/{id}` — manager only; body any of `{ name, colour }`
+    (unknown keys 400); non-integer/invalid id 400; missing area 404; invalid
+    values 400; duplicate other name case-insensitive 409 no write; success
+    `200 { "area": { "id", "name", "colour" } }`. Existing colour/name edit
+    flows remain.
+  - `DELETE /api/areas/{id}[?replacementAreaId=<id>]` — manager only.
+    Non-integer/invalid id 400; missing area 404. Empty/absent replacement is
+    "no replacement". Non-empty replacement must be a positive integer
+    (`400` otherwise), different (`400` same id) and existing (`404`).
+    Unused area with no replacement → `200 { "ok": true, "deletedAreaId": id,
+    "replacementAreaId": null, "moved": { all 0 } }`. In-use no replacement →
+    `409 { error }` no row changes. Sole remaining area → `409 { error }` no
+    changes. Valid replacement → all four tables moved + area deleted
+    atomically; `200 { "ok": true, "deletedAreaId": id,
+    "replacementAreaId": replacementId, "moved": { staffCount, shiftCount,
+    clockSessionCount, timesheetEntryCount } }` with moved counts equal to
+    rows changed. Any rejection leaves area, references and count rows
+    unchanged.
+- **Schedule inline UI (`ScheduleClient.tsx`, manager desktop + mobile):**
+  - Toolbar control button accessible name `Manage shift areas`
+    (`data-testid="manage-areas-button"`). Toggles an inline panel
+    `[data-testid="manage-areas-panel"]` with `aria-label="Manage shift areas"`.
+  - Panel lists current areas as `[data-testid="manage-area-row"]`
+    `[data-area-id="<id>"]`, carrying `data-staff-count`, `data-shift-count`,
+    `data-clock-session-count`, `data-timesheet-entry-count` and visible
+    usage text `Staff: N · Shifts: N · Clock sessions: N · Timesheets: N`,
+    plus a `Delete` button scoped to the row.
+  - Panel exposes an `Add area` button that opens form
+    `[data-testid="manage-area-form"]` with `aria-label="Add area form"`,
+    labelled `Name` and `Colour` inputs, `Save area` and `Cancel` buttons and
+    `role="alert"` for validation/duplicate errors. Saving posts
+    `POST /api/areas`; success immediately adds the area row/band and
+    ShiftDialog option, persists across reload and appears in Settings →
+    Areas. Cancel makes no request.
+  - Deleting any area (Schedule panel or Settings → Areas) opens an in-app
+    `role="dialog"` accessible name **`Delete area`** (replaces
+    `window.confirm` for areas) showing area name and the four usage counts.
+    Unused area: dialog has `Cancel` and `Confirm delete`; confirming sends
+    `DELETE /api/areas/{id}` with no query. In-use area: dialog shows counts
+    and a labelled `Replacement area` select (placeholder option
+    `Select replacement area`, options = all other existing areas by id/name,
+    never the target), `Confirm delete` disabled until a replacement is
+    chosen; confirming sends
+    `DELETE /api/areas/{id}?replacementAreaId=<id>`. Cancel, Escape or
+    backdrop click closes with zero requests/mutations. API errors render in
+    `role="alert"` inside the dialog, keep the dialog/rows unchanged. Success
+    removes the area, moves/refreshes Schedule bands (moved shifts render
+    under the replacement band) and refreshes Settings rows.
+  - Settings → Areas rows `[data-area-row][data-area-id]` carry the same four
+    `data-*-count` attributes and visible usage text; its `Delete` action uses
+    the same `Delete area` dialog behaviour and stays in sync with the API.
+  - All controls are keyboard reachable with visible focus, ≥40px touch
+    targets at 390px, dialogs fit 390px and there is no horizontal overflow
+    at 1280px or 390px.
+
+### AC-53 — manager-only daily/weekly schedule cost
+
+- **Pure helper module `src/lib/schedule-cost.ts`** (required exports):
+  - `SCHEDULE_COST_CURRENCY = "AUD"`.
+  - `computeShiftCostCents(durationMinutes, hourlyRateCents)` returns
+    `Math.round(durationMinutes * hourlyRateCents / 60)` (integer cents,
+    positive half-up via `Math.round`; zero rate/duration → 0).
+  - `computeScheduleCosts({ weekStart, shifts, hourlyRatesByEmployeeId })`
+    where each shift is `{ date, durationMinutes, employeeId }` and
+    `hourlyRatesByEmployeeId` is a plain object keyed by employee id; returns
+    `{ currency: "AUD", dailyCents: { [YYYY-MM-DD]: integer }, weeklyCents:
+    integer }` for all seven dates from `weekStart` (Mon) through +6, default
+    0 for no shifts; includes every non-null `employeeId` shift (draft and
+    published alike; caller supplies shifts), excludes `employeeId === null`,
+    ignores dates outside the seven-day window, rounds per shift before
+    summing day totals, and `weeklyCents` is exactly the sum of the seven
+    `dailyCents` values. Pay per shift = paid `durationMinutes`
+    (`end − start − unpaidBreak`, cross-midnight supported) × employee's
+    current `employee_profiles.hourly_rate_cents`; the whole shift cost is
+    attributed to `shifts.work_date`.
+  - `formatAudCents(cents)` formats `$1,234.50` / `$0.00` / `$260.00` with
+    two decimals, thousands commas and `$` (AUD).
+- **`GET /api/schedule` (`src/lib/schedule-store.ts` + route):**
+  - unauthenticated remains `401 { error }`.
+  - manager response adds exactly
+    `"costs": { "currency": "AUD", "dailyCents": { "<7 dates>": <int>, ... },
+    "weeklyCents": <int> }` with all seven dates present (0 defaults);
+    computed over manager-visible week shifts (draft + published assigned
+    included; open/unassigned excluded) using each assigned employee's current
+    rate; `locationId` filter scopes totals; `q` search and `employeeId`/
+    `areaId` display filters do **not** change totals; weekStart changes use
+    that week. Create/edit/delete/reassign/publish/rate change reflect on the
+    next response.
+  - employee response omits `costs` entirely and every schedule/shift record
+    exposes no `costs`, `costCents`, `hourlyRateCents`, `hourly_rate_cents`
+    or rate/cost fields. No cost/rate leakage on employee/shift detail,
+    open-shift, offer, swap, calendar, profile or schedule endpoints.
+- **UI (`ScheduleClient.tsx`):**
+  - Manager desktop: each of the seven
+    `[data-testid="day-column"][data-date="<date>"]` headers contains
+    `[data-testid="day-cost"][data-date="<same>"][data-cents="<int>"]`
+    whose visible text is the formatted AUD amount; the toolbar/summary
+    contains `[data-testid="weekly-cost"][data-cents="<int>"]` with visible
+    formatted weekly AUD.
+  - Manager mobile (day and week views): selected day's cost renders as
+    `[data-testid="mobile-daily-cost"][data-date="<selectedDate>"]
+    [data-cents="<int>"]` with visible formatted AUD, and
+    `[data-testid="weekly-cost"][data-cents="<int>"]` is visible with visible
+    weekly formatted AUD; selecting another day updates `data-date`/`data-cents`.
+  - Employee schedule (desktop/mobile) renders no `day-cost`, `weekly-cost`
+    or `mobile-daily-cost` elements, no `data-cents`, no cost text/attributes
+    and no cost UI; existing toolbar/legend/navigation/day-column testids and
+    behaviours remain intact.
+
+### AC-54 — employee list, drag-and-drop and accessible Assign fallback
+
+- **Desktop manager layout (≥768px, tested 1280×800):**
+  - Left-hand `<aside data-testid="employee-list">` adjacent to the week grid
+    contains one `[data-testid="employee-list-item"]` per **active** staff
+    account (all active managers + employees by ascending user id; inactive
+    staff excluded). Each item has `draggable="true"`,
+    `data-employee-id="<id>"`, and visible trimmed full name
+    (`firstName lastName` trimmed; no trailing space for single-word names).
+  - Existing toolbar (Location, Search employees, Add shift, Publish all
+    drafts), legend, week nav, `day-column`, `area-band`, `shift-block`,
+    Open shifts and Offers/swaps sections/testids remain present and
+    functional; no horizontal overflow at 1280px.
+  - Every grid cell renders
+    `[data-testid="area-cell"][data-area-id="<id>"][data-date="<date>"]`
+    containing its shift blocks (one cell per area × 7 days). Shift blocks
+    keep `data-testid="shift-block"`, `data-shift-id`, `data-date`,
+    `data-status`, `data-open`, `data-employee-id` (when assigned) and
+    warnings.
+- **HTML5 drag-and-drop contract:** dragging an `employee-list-item` sets
+  `event.dataTransfer` with `text/plain` = employee id string
+  (`setData("text/plain", String(employeeId))`); valid targets are shift
+  blocks and empty `area-cell`s; they call `preventDefault` on dragover, set
+  `data-drag-over="true"` while hovered and clear it on dragleave/drop/end.
+  Dropping elsewhere does nothing. After successful assignment refresh
+  schedule/costs and reload persistence.
+  - **Unassigned published open shift (`employeeId === null`, status
+    `published`):** no confirmation dialog; calls
+    `POST /api/open-shifts/{id}/assign` with `{ employeeId }` (existing
+    open-shift semantics: pending requests resolved/approved/not_selected,
+    notifications sent, shift remains published); block updates to assignee
+    name and cost refreshes.
+  - **Unassigned draft shift (`employeeId === null`, status `draft`):** no
+    dialog; calls `PATCH /api/shifts/{id}` carrying the existing fields
+    (locationId, areaId, date, startTime, endTime, breakMinutes, notes,
+    status `draft`) plus new `employeeId`; stays draft; cost refreshes.
+  - **Filled shift, different employee:** opens `role="dialog"` accessible
+    name **`Reassign shift`** before any API request. Dialog visible text
+    names the current employee, incoming employee, shift date
+    (`formatShiftDate(date)`), time (`formatTime12h(startTime) – formatTime12h(endTime)`)
+    and area name. Buttons `Cancel` and
+    `Confirm reassign`. Cancel/Escape/backdrop closes with zero API mutation.
+    Confirm calls `PATCH /api/shifts/{id}` with `employeeId` plus all existing
+    shift fields/status preserved (notifications follow existing update
+    semantics); success closes dialog, updates block and cost. Error response
+    shows `role="alert"` in the dialog, keeps original employee/shift
+    unchanged and dialog open.
+  - **Filled shift, same employee:** complete no-op — no dialog and no API
+    request.
+  - **Empty cell (no shift in that area/date):** opens existing Add shift
+    dialog (`role="dialog"` accessible name `Add shift`, ShiftDialog)
+    prefilled: Employee = dragged employee id (`#shift-employee`), Date =
+    cell date (`#shift-date`), Area = cell area id (`#shift-area`), Location
+    (`#shift-location`) = currently selected location id when a location
+    filter is selected, otherwise the first/default location id. No API
+    request or shift row created before clicking `Save shift`; Cancel/Escape
+    makes no mutation. Save creates the shift via `POST /api/shifts` and
+    refreshes block/cost.
+  - Assignment validation failures (inactive/conflict/400/409) show a visible
+    `role="alert"` error on the schedule/dialog and leave the shift unchanged.
+- **Accessible non-drag fallback (desktop and manager mobile day & week
+  views):** every shift (unassigned or filled) exposes a keyboard/touch
+  reachable button `[data-testid="assign-shift"]` with accessible name
+  `Assign` (not nested inside a link; preserve existing `mobile-shift` /
+  `deputy-week-block` testids and row/detail navigation). On mobile the button
+  is ≥40px × ≥40px; visible `:focus-visible` styling on desktop/mobile.
+  Clicking opens `role="dialog"` accessible name **`Assign employee`**
+  containing labelled select `Employee` (placeholder `Select employee` +
+  active staff options), buttons `Cancel` and `Assign shift` (disabled until
+  a staff option is chosen). On `Assign shift`:
+  - unassigned shift → immediately performs the same published/open-shift
+    assign or draft PATCH as drag-and-drop (no extra confirmation);
+  - filled shift with a different employee → closes chooser and opens
+    `Reassign shift` confirmation with identical semantics/text/buttons;
+  - filled shift with the same employee → no-op, closes chooser, zero API
+    requests;
+  - Escape/Cancel/backdrop closes with zero request; focus moves into the
+    dialog on open and returns to the triggering `Assign` button on close;
+    errors render `role="alert"` and leave the shift unchanged; dialogs fit
+    390px; no horizontal overflow at 390px or 1280px.
+- Existing Edit/ShiftDialog flows, open-shift list Approve/Assign, and
+  existing manager mobile visual structure remain functional; manager mobile
+  shows no left employee sidebar/drag list.
+
+### AC-55 — documentation and regression contract
+
+- `README.md` documents: six areas with their exact colours; inline
+  `Manage shift areas` add/delete including atomic in-use reassignment and
+  Settings sync; cost formula (`Math.round` paid duration × current hourly
+  rate / 60, draft+published assigned, open excluded, location scope, AUD
+  cents) and daily/weekly desktop/mobile display; desktop drag-and-drop from
+  the active-employee list onto open/filled/empty targets with overwrite
+  confirmation and empty-cell prefilled Add shift, plus the accessible
+  `Assign` fallback; migration `006_phase12_schedule_areas` in-place upgrade
+  note.
+- `docs/CLOUDFLARE_DEPLOYMENT.md` documents migration
+  `006_phase12_schedule_areas.sql`: in-place rename of legacy baseline areas,
+  addition of `Birthday Party` and `7D`, preserved ids/references/custom
+  areas, safe/empty on a fresh DB, fresh bootstrap creating six areas with
+  manager profile `Manager/Supervisor`, and aligned `provision:staff`
+  baseline names (`Manager/Supervisor`, `Reception and 7D Cinema`) with no
+  new credentials/secrets.
+- `AGENTS.md` layout/notes reference migration `006_phase12_schedule_areas`
+  (or migrations `001`–`006`). Planning docs contain AC-51–AC-55, ROADMAP
+  Phase 12, ANSWERS Q-015, MAP RYA-84/Phase 12 and this contract heading. No
+  literal secrets, Cloudflare tokens/account ids or scrypt password hashes in
+  docs/tooling/tests.
+
+### Test inventory mapped to AC-51–AC-55
+
+- `tests/acceptance/ac-51-phase12-areas.test.mjs`: fresh `db:reset` exact
+  six ordered areas/colours, legacy names absent, deterministic staff remap
+  with unchanged rates/leave/emails/roles, repeated reset determinism, fresh
+  production bootstrap six areas + manager `Manager/Supervisor`, seed source
+  defaults.
+- `tests/acceptance/ac-51-migration-006.test.mjs`: migration file exists,
+  D1-compatible SQL, legacy 4-area + custom fixture renamed in place with ids
+  and all four reference tables preserved, idempotent re-apply, split-statement
+  D1 batch path, fresh empty schema 0 areas + custom-only adds only missing
+  defaults.
+- `tests/acceptance/ac-52-area-management.test.mjs`: route/RBAC/validation
+  wiring tokens (`listAreasWithUsage`, `replacementAreaId`, max 120, manager
+  guards), store usage counts, trimmed/normalized create/update + 409
+  case-insensitive duplicates no write, unused delete, in-use 409 no
+  replacement, same/nonexistent replacement rejections, valid replacement
+  moved counts across all four tables, atomic rollback on trigger failure,
+  sole remaining area 409.
+- `tests/acceptance/ac-53-schedule-cost.test.mjs`: helper exports/formula/
+  rounding (`Math.round` half-up)/30-min break/8h $32.50 = $260/overnight/
+  zero rate/draft+published/open-null/daily-sum-equals-week/AUD formatting;
+  `listSchedule` manager costs seven dates + weekly, location scoping,
+  search/employee/area filters ignored, employee omission/no rate-cost leak,
+  current rate change, reassignment, edit/delete/publish/week change; route
+  wiring.
+- `tests/acceptance/ac-55-phase12-docs.test.mjs`: README, Cloudflare runbook
+  and AGENTS documentation contract, planning-doc consistency and
+  no-secrets/no-hash scan.
+- `e2e/35-phase12-schedule.spec.ts`: AC-51/AC-52 API + desktop/mobile inline
+  area management and Settings sync; AC-53 desktop daily/weekly and mobile
+  day/week cost values plus location/search/reassignment/updates/employee
+  absence; AC-54 desktop drag-and-drop (published open, draft open, filled
+  confirm/cancel/Escape/same/error/cost, empty cell prefilled cancel/save,
+  drag-over/drop-elsewhere), desktop and mobile accessible `Assign` fallback
+  (chooser, same semantics, focus, ≥40px mobile targets, error), left
+  employee list active-only/draggable, reload persistence and no overflow at
+  1280×800/390×844.
+- Updated existing tests (superseded legacy-area/schema assertions, no
+  `.skip`/`.only`, no weakened coverage):
+  - `tests/acceptance/ac-01-seed.test.mjs` — four areas → six ordered
+    defaults/colours, legacy names absent, staff area expectations remapped,
+    snapshot area length 6.
+  - `tests/acceptance/ac-09-to-18-schema.test.mjs`,
+    `ac-19-to-23-schema.test.mjs`, `ac-24-to-28-schema.test.mjs`,
+    `ac-29-to-32-schema.test.mjs` — seeded area counts 4 → 6.
+  - `tests/acceptance/ac-36-data-layer.test.mjs` — migrations table includes
+    `006_phase12_schedule_areas`; pinned migration files now 001..006.
+  - `tests/acceptance/ac-36-remote-batch.test.mjs` — remote migration expects
+    six atomic batches including `006_phase12_schedule_areas`.
+  - `tests/acceptance/ac-38-bootstrap-health.test.mjs` — bootstrap area count
+    6, exact six names/colours/order, manager profile area
+    `Manager/Supervisor`.
+  - `tests/acceptance/ac-47-profile-security.test.mjs` — fixture area names
+    updated to the six new names.
+  - `tests/acceptance/ac-49-provision-staff.test.mjs` — manifest area
+    expectations managers `Manager/Supervisor` / employees
+    `Reception and 7D Cinema`; baseline fixture six areas; missing-area
+    preflight removes `7D`; local D1 baseline six areas with manager area 1
+    and ryan area 4 (`Reception and 7D Cinema`).
+  - `e2e/support/env.ts` — `SEED_AREAS` six ordered defaults/colours;
+    `SEED_EMPLOYEES` areas remapped.
+  - `e2e/01-seed-auth.spec.ts` — seeded `/api/areas` length 6.
+  - `e2e/04-settings.spec.ts` — baseline areas length 6 and renamed area
+    lookups (Retail/Guest Experience).
+  - All E2E specs/support referencing legacy names
+    (`Floor Lead`→`Manager/Supervisor`, `Guest Desk`→`Guest Experience`,
+    `Reception`→`Reception and 7D Cinema`, `Kitchen`→`Retail`) updated
+    (`02`, `03`, `04`, `09`, `10`, `11`, `12`, `13`, `15`, `16`, `17`, `18`,
+    `19`, `26`, `27`, `29`, `31`, `32`, `33`, `34`, `support/env.ts`,
+    `support/phase2.ts`, `support/phase3.ts`); non-area prose channel/news
+    fixtures (`Kitchen Crew`, `Kitchen prep`, `Kitchen closes`) intentionally
+    unchanged.
+
+### Manual validation (Phase 12)
+
+After Independent Verifier PASS and explicit Board release approval:
+production D1 migration `006_phase12_schedule_areas.sql` is applied by the
+approved CI pipeline and read-only verification confirms exactly six default
+areas (plus any custom areas), intact `employee_profiles`/`shifts`/
+`clock_sessions`/`timesheet_entries` references and the 24 provisioned
+accounts' baseline areas; live manager schedule/cost/area add-delete-move and
+drag/drop + fallback smoke on `https://digipark.digipark.workers.dev`;
+subjective handset/desktop visual review of the two-column schedule,
+drag-over/confirmation feedback, mobile cost strip and keyboard/screen-reader
+focus behavior; release-gate evidence (`db:reset`, lint, typecheck, test,
+build, gate, test:e2e, build:worker, `git diff --check`, clean status) on the
+exact Phase 12 HEAD.

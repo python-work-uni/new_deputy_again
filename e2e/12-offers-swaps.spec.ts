@@ -46,8 +46,8 @@ test("AC-16 API: shift offer named/location flows, accept/approve/withdraw/decli
   const sora = await employeeClient("sora@kestrel.test");
   const weekStart = "2027-08-02";
   const locationKp = dir.locationId("Kestrel Pavilion");
-  const floorLead = dir.areaId("Floor Lead");
-  const guestDesk = dir.areaId("Guest Desk");
+  const floorLead = dir.areaId("Manager/Supervisor");
+  const guestDesk = dir.areaId("Guest Experience");
   const createdShifts: Array<number | string> = [];
   let liamDeactivated = false;
   try {
@@ -278,8 +278,8 @@ test("AC-17 API: swap request/accept/atomic approval, conflict rollback, decline
   const tessa = await employeeClient("tessa@kestrel.test");
   const sora = await employeeClient("sora@kestrel.test");
   const locationKp = dir.locationId("Kestrel Pavilion");
-  const floorLead = dir.areaId("Floor Lead");
-  const guestDesk = dir.areaId("Guest Desk");
+  const floorLead = dir.areaId("Manager/Supervisor");
+  const guestDesk = dir.areaId("Guest Experience");
   const createdShifts: Array<number | string> = [];
   try {
     // Main swap.
@@ -511,7 +511,7 @@ test("AC-16 UI: employee sends offer, coworker accepts, manager approves in revi
       endTime: "17:00",
       breakMinutes: 30,
       locationId: locationKp,
-      areaId: dir.areaId("Floor Lead"),
+      areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC16 UI offer shift",
       status: "published",
     });
@@ -590,8 +590,8 @@ test("AC-17 UI: swap request/accept, manager review compares slots, conflict ale
   const dir = await loadDirectory(manager);
   const weekStart = "2027-08-30";
   const locationKp = dir.locationId("Kestrel Pavilion");
-  const floorLead = dir.areaId("Floor Lead");
-  const guestDesk = dir.areaId("Guest Desk");
+  const floorLead = dir.areaId("Manager/Supervisor");
+  const guestDesk = dir.areaId("Guest Experience");
   const createdShifts: Array<number | string> = [];
   try {
     const owenShift = await createShift(manager, dir, "owen@kestrel.test", {
@@ -671,10 +671,10 @@ test("AC-17 UI: swap request/accept, manager review compares slots, conflict ale
     const reviewDialog = page.getByRole("dialog", { name: /^review shift swap$/i });
     await expect(reviewDialog).toBeVisible();
     await expect(reviewDialog.locator('[data-testid="requester-slot"]')).toContainText(/Owen/i);
-    await expect(reviewDialog.locator('[data-testid="requester-slot"]')).toContainText(/Floor Lead/i);
+    await expect(reviewDialog.locator('[data-testid="requester-slot"]')).toContainText(/Manager\/Supervisor/i);
     await expect(reviewDialog.locator('[data-testid="requester-slot"]')).toContainText(/Kestrel Pavilion/i);
     await expect(reviewDialog.locator('[data-testid="target-slot"]')).toContainText(/Tessa/i);
-    await expect(reviewDialog.locator('[data-testid="target-slot"]')).toContainText(/Guest Desk/i);
+    await expect(reviewDialog.locator('[data-testid="target-slot"]')).toContainText(/Guest Experience/i);
     await expect(reviewDialog.locator('[data-testid="target-slot"]')).toContainText(/Kestrel Pavilion/i);
     await reviewDialog.getByRole("button", { name: /^approve$/i }).click();
     const alert = reviewDialog.getByRole("alert");
@@ -737,8 +737,8 @@ test("AC-16/AC-17 regression: unpublishing shifts masks draft details from emplo
   const tessa = await employeeClient("tessa@kestrel.test");
   const weekStart = "2027-10-04";
   const locationKp = dir.locationId("Kestrel Pavilion");
-  const floorLead = dir.areaId("Floor Lead");
-  const guestDesk = dir.areaId("Guest Desk");
+  const floorLead = dir.areaId("Manager/Supervisor");
+  const guestDesk = dir.areaId("Guest Experience");
   const offerSecret = "AC-SECRET-OFFER-DRAFT-NOTE";
   const swapSecretA = "AC-SECRET-SWAP-DRAFT-NOTE-A";
   const swapSecretB = "AC-SECRET-SWAP-DRAFT-NOTE-B";

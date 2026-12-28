@@ -401,7 +401,7 @@ export function manualEntryPayload(
       ?.name ?? "Kestrel Pavilion";
   const defaultArea =
     directory.areas.find((area) => Number(area.id) === Number(employee.areaId))?.name ??
-    "Floor Lead";
+    "Manager/Supervisor";
   return {
     employeeId: Number(employee.id),
     locationId: directory.locationId(opts.locationName ?? defaultLocation),

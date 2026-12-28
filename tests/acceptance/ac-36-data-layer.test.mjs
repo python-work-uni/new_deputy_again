@@ -213,6 +213,7 @@ test("AC-36: local Node adapter preserves DATABASE_PATH, db:reset, deterministic
       "003_phase3_timesheets",
       "004_phase4_payroll",
       "005_phase5_team",
+      "006_phase12_schedule_areas",
     ]) {
       assert.ok(migrations.includes(name), `local migrations table must include ${name}`);
     }
@@ -258,9 +259,16 @@ test("AC-36: local Node adapter preserves DATABASE_PATH, db:reset, deterministic
 test("AC-36: D1-compatible migration SQL files exist, are D1-safe and create the full schema on fresh SQLite", () => {
   const files = migrationFiles();
   assert.deepEqual(
-    files.slice(0, 5),
-    ["001_phase1_foundation.sql", "002_phase2_rostering.sql", "003_phase3_timesheets.sql", "004_phase4_payroll.sql", "005_phase5_team.sql"],
-    "migrations/ must contain the pinned 001..005 SQL migration files in order",
+    files.slice(0, 6),
+    [
+      "001_phase1_foundation.sql",
+      "002_phase2_rostering.sql",
+      "003_phase3_timesheets.sql",
+      "004_phase4_payroll.sql",
+      "005_phase5_team.sql",
+      "006_phase12_schedule_areas.sql",
+    ],
+    "migrations/ must contain the pinned 001..006 SQL migration files in order",
   );
 
   for (const file of files) {

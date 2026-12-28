@@ -147,7 +147,7 @@ test.describe("Deputy employee mobile UI/UX", () => {
         breakMinutes: 0,
         status: "published",
         locationId: dir.locationId("Kestrel Pavilion"),
-        areaId: dir.areaId("Floor Lead"),
+        areaId: dir.areaId("Manager/Supervisor"),
       });
       created.push(open.id);
 

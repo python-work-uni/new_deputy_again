@@ -23,26 +23,29 @@ import {
 const SEED_PASSWORD = "demo1234";
 const SEED_LOCATIONS = ["Kestrel Pavilion", "North Quay"];
 const SEED_AREAS = [
-  { name: "Floor Lead", colour: "#40406d" },
-  { name: "Guest Desk", colour: "#1f77bc" },
-  { name: "Reception", colour: "#108f6e" },
-  { name: "Kitchen", colour: "#ba4993" },
+  { name: "Manager/Supervisor", colour: "#40406d" },
+  { name: "Retail", colour: "#ba4993" },
+  { name: "Birthday Party", colour: "#d97706" },
+  { name: "Reception and 7D Cinema", colour: "#108f6e" },
+  { name: "Guest Experience", colour: "#1f77bc" },
+  { name: "7D", colour: "#7c3aed" },
 ];
+const LEGACY_AREA_NAMES = ["Floor Lead", "Guest Desk", "Reception", "Kitchen"];
 const SEED_EMPLOYEES = [
-  { email: "owen@kestrel.test", firstName: "Owen", lastName: "Patel", employmentType: "full-time", area: "Floor Lead", rate: 3250, annual: 20, sick: 10 },
-  { email: "tessa@kestrel.test", firstName: "Tessa", lastName: "Brooks", employmentType: "part-time", area: "Guest Desk", rate: 3000, annual: 20, sick: 10 },
-  { email: "liam@kestrel.test", firstName: "Liam", lastName: "Novak", employmentType: "casual", area: "Guest Desk", rate: 2950, annual: 0, sick: 0 },
-  { email: "sora@kestrel.test", firstName: "Sora", lastName: "Chen", employmentType: "casual", area: "Guest Desk", rate: 2900, annual: 0, sick: 0 },
-  { email: "nadia@kestrel.test", firstName: "Nadia", lastName: "Reyes", employmentType: "part-time", area: "Reception", rate: 2850, annual: 20, sick: 10 },
-  { email: "rianna@kestrel.test", firstName: "Rianna", lastName: "Pereira", employmentType: "casual", area: "Kitchen", rate: 2700, annual: 0, sick: 0 },
-  { email: "vincent@kestrel.test", firstName: "Vincent", lastName: "Chen", employmentType: "full-time", area: "Kitchen", rate: 2800, annual: 20, sick: 10 },
-  { email: "elizabeth@kestrel.test", firstName: "Elizabeth", lastName: "Petrova", employmentType: "full-time", area: "Floor Lead", rate: 3300, annual: 20, sick: 10 },
+  { email: "owen@kestrel.test", firstName: "Owen", lastName: "Patel", employmentType: "full-time", area: "Manager/Supervisor", rate: 3250, annual: 20, sick: 10 },
+  { email: "tessa@kestrel.test", firstName: "Tessa", lastName: "Brooks", employmentType: "part-time", area: "Guest Experience", rate: 3000, annual: 20, sick: 10 },
+  { email: "liam@kestrel.test", firstName: "Liam", lastName: "Novak", employmentType: "casual", area: "Guest Experience", rate: 2950, annual: 0, sick: 0 },
+  { email: "sora@kestrel.test", firstName: "Sora", lastName: "Chen", employmentType: "casual", area: "Guest Experience", rate: 2900, annual: 0, sick: 0 },
+  { email: "nadia@kestrel.test", firstName: "Nadia", lastName: "Reyes", employmentType: "part-time", area: "Reception and 7D Cinema", rate: 2850, annual: 20, sick: 10 },
+  { email: "rianna@kestrel.test", firstName: "Rianna", lastName: "Pereira", employmentType: "casual", area: "Retail", rate: 2700, annual: 0, sick: 0 },
+  { email: "vincent@kestrel.test", firstName: "Vincent", lastName: "Chen", employmentType: "full-time", area: "Retail", rate: 2800, annual: 20, sick: 10 },
+  { email: "elizabeth@kestrel.test", firstName: "Elizabeth", lastName: "Petrova", employmentType: "full-time", area: "Manager/Supervisor", rate: 3300, annual: 20, sick: 10 },
 ];
 const SEED_MANAGER = {
   email: "maya@kestrel.test",
   firstName: "Maya",
   lastName: "Lin",
-  area: "Floor Lead",
+  area: "Manager/Supervisor",
   rate: 4500,
 };
 
@@ -66,7 +69,7 @@ test("AC-1: package defines db:reset and it creates an isolated seeded SQLite da
   }
 });
 
-test("AC-1: seed contains one business, two locations and the four specified areas/colours", () => {
+test("AC-1: seed contains one business, two locations and the six Phase 12 areas/colours in order", () => {
   const { dir, dbPath } = createSeededDatabase();
   try {
     const db = openDb(dbPath);
@@ -101,15 +104,16 @@ test("AC-1: seed contains one business, two locations and the four specified are
         "seeded locations must be exactly Kestrel Pavilion and North Quay",
       );
 
-      const areas = tableRows(db, "areas");
-      assert.equal(areas.length, 4, "exactly four areas must be seeded");
-      const byName = new Map(areas.map((a) => [a.name, String(a.colour ?? "").toLowerCase()]));
-      for (const area of SEED_AREAS) {
-        assert.equal(
-          byName.get(area.name),
-          area.colour,
-          `seeded area ${area.name} must have colour ${area.colour}`,
-        );
+      const areas = tableRows(db, "areas").sort((a, b) => Number(a.id) - Number(b.id));
+      assert.equal(areas.length, 6, "exactly six areas must be seeded");
+      assert.deepEqual(
+        areas.map((a) => ({ name: a.name, colour: String(a.colour ?? "").toLowerCase() })),
+        SEED_AREAS,
+        "seeded areas must be the six Phase 12 defaults in seed order with exact colours",
+      );
+      const areaNames = new Set(areas.map((a) => String(a.name)));
+      for (const legacy of LEGACY_AREA_NAMES) {
+        assert.ok(!areaNames.has(legacy), `legacy area ${legacy} must not be seeded`);
       }
     } finally {
       db.close();
@@ -258,7 +262,7 @@ test("AC-1: db:reset is reproducible/deterministic and data persists across reco
     assert.deepEqual(snapshot2, snapshot1, "repeated db:reset must yield the same deterministic baseline");
     assert.equal(snapshot2.business.length, 1);
     assert.equal(snapshot2.locations.length, 2);
-    assert.equal(snapshot2.areas.length, 4);
+    assert.equal(snapshot2.areas.length, 6);
     assert.equal(snapshot2.users.length, 9);
     assert.equal(snapshot2.employee_profiles.length, 9);
 

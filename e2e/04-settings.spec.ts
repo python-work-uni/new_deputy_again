@@ -146,8 +146,8 @@ test("AC-5: locations CRUD validates input and rejects deleting a location in us
 test("AC-5: areas CRUD validates colour hex and rejects deleting an area in use without orphans", async () => {
   const manager = await loginClient(SEED_MANAGER_EMAIL, SEED_PASSWORD);
   const baseline = await getAreas(manager);
-  expect(baseline).toHaveLength(4);
-  const seeded = baseline.find((a) => a.name === "Kitchen")!;
+  expect(baseline).toHaveLength(6);
+  const seeded = baseline.find((a) => a.name === "Retail")!;
   const seededId = Number(seeded.id);
   const referencesBefore = queryOne(
     "SELECT COUNT(*) AS count FROM employee_profiles WHERE area_id = ?",
@@ -204,7 +204,7 @@ test("AC-5: manager settings UI shows tabs, edits business name, area colour and
   const manager = await loginClient(SEED_MANAGER_EMAIL, SEED_PASSWORD);
   const baselineSettings = await getSettings(manager);
   const baselineAreas = await getAreas(manager);
-  const guestDesk = baselineAreas.find((a) => a.name === "Guest Desk")!;
+  const guestDesk = baselineAreas.find((a) => a.name === "Guest Experience")!;
   const originalGuestDeskColour = String(guestDesk.colour).toLowerCase();
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   const tempLocationName = `E2E UI Location ${suffix}`;
@@ -235,7 +235,7 @@ test("AC-5: manager settings UI shows tabs, edits business name, area colour and
     await settingsTab(page, "Areas").click();
     const areaRow = page
       .locator("tr, li, article, [role='row'], [data-area-row]")
-      .filter({ hasText: "Guest Desk" })
+      .filter({ hasText: "Guest Experience" })
       .first();
     await areaRow.getByRole("button", { name: /edit/i }).click();
     await page.getByLabel(/colou?r/i).fill("#1f77bd");
@@ -243,14 +243,14 @@ test("AC-5: manager settings UI shows tabs, edits business name, area colour and
     await expect
       .poll(async () => {
         const areas = await getAreas(manager);
-        return String(areas.find((a) => a.name === "Guest Desk")?.colour ?? "").toLowerCase();
+        return String(areas.find((a) => a.name === "Guest Experience")?.colour ?? "").toLowerCase();
       })
       .toBe("#1f77bd");
     await page.reload();
     await settingsTab(page, "Areas").click();
     const reloadedAreaRow = page
       .locator("tr, li, article, [role='row'], [data-area-row]")
-      .filter({ hasText: "Guest Desk" })
+      .filter({ hasText: "Guest Experience" })
       .first();
     await reloadedAreaRow.getByRole("button", { name: /edit/i }).click();
     await expect(page.getByLabel(/colou?r/i)).toHaveValue("#1f77bd");
@@ -282,7 +282,7 @@ test("AC-5: manager settings UI shows tabs, edits business name, area colour and
     const restoreArea = await manager.patch(`/api/areas/${guestDesk.id}`, {
       data: { colour: originalGuestDeskColour },
     });
-    expect(restoreArea.status, "cleanup must restore Guest Desk colour").toBe(200);
+    expect(restoreArea.status, "cleanup must restore Guest Experience colour").toBe(200);
     if (createdLocationId === null) {
       const stale = (await getLocations(manager)).find((l) => l.name === tempLocationName);
       if (stale) createdLocationId = Number(stale.id);

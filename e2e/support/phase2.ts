@@ -113,7 +113,7 @@ export function buildShiftPayload(
   const payload: Record<string, unknown> = {
     employeeId: employee ? Number(employee.id) : null,
     locationId: employee ? Number(employee.primaryLocationId) : directory.locationId("Kestrel Pavilion"),
-    areaId: employee ? Number(employee.areaId) : directory.areaId("Floor Lead"),
+    areaId: employee ? Number(employee.areaId) : directory.areaId("Manager/Supervisor"),
     date: "2027-03-01",
     startTime: "09:00",
     endTime: "17:00",

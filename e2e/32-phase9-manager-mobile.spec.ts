@@ -584,7 +584,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         endTime: "19:00",
         breakMinutes: 0,
         locationId: dir.locationId("Kestrel Pavilion"),
-        areaId: dir.areaId("Guest Desk"),
+        areaId: dir.areaId("Guest Experience"),
         notes: "Phase 9 manager later shift",
         status: "published",
       });
@@ -595,7 +595,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         endTime: "15:00",
         breakMinutes: 0,
         locationId: dir.locationId("Kestrel Pavilion"),
-        areaId: dir.areaId("Floor Lead"),
+        areaId: dir.areaId("Manager/Supervisor"),
         notes: "Phase 9 manager earliest shift",
         status: "published",
       });
@@ -690,12 +690,12 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       const card = page.locator('[data-testid="clock-card"]');
       await expect(card).toBeVisible();
       await expect(card.locator('[data-testid="clock-now"]')).toBeVisible();
-      const expectedLine = `Floor Lead, 11:00 am ${EN_DASH} 3:00 pm`;
+      const expectedLine = `Manager/Supervisor, 11:00 am ${EN_DASH} 3:00 pm`;
       const scheduledLine = card.locator('[data-testid="clock-scheduled-shift"]');
       await expect(scheduledLine).toBeVisible();
       await expect(scheduledLine).toHaveText(expectedLine);
       await expect(card.locator('[data-testid="clock-scheduled-shift"]')).toHaveCount(1);
-      await expect(card.getByText("Guest Desk", { exact: true })).toHaveCount(0);
+      await expect(card.getByText("Guest Experience", { exact: true })).toHaveCount(0);
       await expectNoModeToggleOrPicker(card, "manager mobile scheduled");
       await expectNoClockNotesUi(card, "manager mobile scheduled");
       await expect(card.getByRole("heading", { name: /clock in \/ out/i })).toBeAttached();
@@ -869,7 +869,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       }
 
       await locationSelect.selectOption({ label: "Kestrel Pavilion" });
-      await areaSelect.selectOption({ label: "Floor Lead" });
+      await areaSelect.selectOption({ label: "Manager/Supervisor" });
       await expectTouchTarget(clockIn, "Manager unscheduled Clock in");
       const [clockInRequest] = await Promise.all([
         page.waitForRequest(
@@ -879,7 +879,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       ]);
       const clockInBody = clockInRequest.postDataJSON() as Record<string, unknown>;
       expect(Number(clockInBody.locationId)).toBe(dir.locationId("Kestrel Pavilion"));
-      expect(Number(clockInBody.areaId)).toBe(dir.areaId("Floor Lead"));
+      expect(Number(clockInBody.areaId)).toBe(dir.areaId("Manager/Supervisor"));
       expect(clockInBody, "unscheduled clock-in omits shiftId").not.toHaveProperty("shiftId");
       expect(clockInBody, "unscheduled clock-in omits notes").not.toHaveProperty("notes");
 
@@ -899,7 +899,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       expect(activeClock.activeSession.shiftId).toBeNull();
       expect(activeClock.activeSession.notes).toBe("");
       expect(Number(activeClock.activeSession.locationId)).toBe(dir.locationId("Kestrel Pavilion"));
-      expect(Number(activeClock.activeSession.areaId)).toBe(dir.areaId("Floor Lead"));
+      expect(Number(activeClock.activeSession.areaId)).toBe(dir.areaId("Manager/Supervisor"));
 
       const sessionId = Number(activeClock.activeSession.id);
       setClockSessionStartedMinutesAgo(sessionId, 25);
@@ -969,7 +969,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         endTime: "17:00",
         breakMinutes: 30,
         locationId: locationKp,
-        areaId: dir.areaId("Floor Lead"),
+        areaId: dir.areaId("Manager/Supervisor"),
         notes: "Phase 9 schedule owen day1",
         status: "published",
       });
@@ -980,7 +980,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         endTime: "14:00",
         breakMinutes: 0,
         locationId: locationKp,
-        areaId: dir.areaId("Guest Desk"),
+        areaId: dir.areaId("Guest Experience"),
         notes: "Phase 9 schedule tessa day1",
         status: "published",
       });
@@ -991,7 +991,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         endTime: "15:00",
         breakMinutes: 0,
         locationId: locationKp,
-        areaId: dir.areaId("Floor Lead"),
+        areaId: dir.areaId("Manager/Supervisor"),
         notes: "Phase 9 schedule availability warning",
         status: "published",
       });
@@ -1011,7 +1011,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         endTime: "13:00",
         breakMinutes: 0,
         locationId: locationKp,
-        areaId: dir.areaId("Guest Desk"),
+        areaId: dir.areaId("Guest Experience"),
         notes: "Phase 9 schedule open request",
         status: "published",
       });
@@ -1022,7 +1022,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         endTime: "12:00",
         breakMinutes: 0,
         locationId: locationKp,
-        areaId: dir.areaId("Reception"),
+        areaId: dir.areaId("Reception and 7D Cinema"),
         notes: "Phase 9 schedule open direct",
         status: "published",
       });
@@ -1050,7 +1050,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       await expect(schedule.getByRole("button", { name: /^previous day$/i })).toBeVisible();
       await expect(schedule.getByRole("button", { name: /^next day$/i })).toBeVisible();
 
-      const floorBand = schedule.locator('section[aria-label="Floor Lead"]');
+      const floorBand = schedule.locator('section[aria-label="Manager/Supervisor"]');
       await expect(floorBand).toBeVisible();
       await expect(floorBand.locator(".hl-dep-area-band")).toContainText(/floor lead/i);
       const owenRow = schedule.locator(`[data-testid="mobile-shift"][data-shift-id="${owenDay1.id}"]`);
@@ -1059,7 +1059,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       await expect(owenRow).toContainText(/9:00 am - 5:00 pm/i);
       await expect(owenRow).toHaveAttribute("data-status", "published");
       await expectTouchTarget(owenRow, "Schedule shift row");
-      const guestBand = schedule.locator('section[aria-label="Guest Desk"]');
+      const guestBand = schedule.locator('section[aria-label="Guest Experience"]');
       await expect(guestBand).toBeVisible();
       const tessaRow = schedule.locator(`[data-testid="mobile-shift"][data-shift-id="${tessaDay1.id}"]`);
       await expect(tessaRow).toContainText(/Tessa Brooks/i);
@@ -1126,7 +1126,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       await expectDialogFits(page, addDialog, "mobile schedule Add shift dialog");
       await addDialog.getByLabel(/^employee$/i).selectOption({ label: "Owen Patel" });
       await addDialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
-      await addDialog.getByLabel(/^area$/i).selectOption({ label: "Floor Lead" });
+      await addDialog.getByLabel(/^area$/i).selectOption({ label: "Manager/Supervisor" });
       await addDialog.getByLabel(/^date$/i).fill(day1);
       await addDialog.getByLabel(/^start time$/i).fill("12:00");
       await addDialog.getByLabel(/^end time$/i).fill("15:00");
@@ -1217,7 +1217,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       await expectDialogFits(page, addDialog, "mobile schedule Add shift dialog");
       await addDialog.getByLabel(/^employee$/i).selectOption({ label: "Owen Patel" });
       await addDialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
-      await addDialog.getByLabel(/^area$/i).selectOption({ label: "Floor Lead" });
+      await addDialog.getByLabel(/^area$/i).selectOption({ label: "Manager/Supervisor" });
       await addDialog.getByLabel(/^date$/i).fill(day1);
       await addDialog.getByLabel(/^start time$/i).fill("09:00");
       await addDialog.getByLabel(/^end time$/i).fill("13:00");
@@ -1277,7 +1277,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         endTime: "14:00",
         breakMinutes: 0,
         locationId: locationKp,
-        areaId: dir.areaId("Guest Desk"),
+        areaId: dir.areaId("Guest Experience"),
         notes: "Phase 9 publish-all sibling",
         status: "draft",
       });
@@ -1288,7 +1288,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         endTime: "12:00",
         breakMinutes: 0,
         locationId: locationKp,
-        areaId: dir.areaId("Reception"),
+        areaId: dir.areaId("Reception and 7D Cinema"),
         notes: "Phase 9 duplicate source open",
         status: "published",
       });
@@ -1556,7 +1556,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       await expectDialogFits(page, manualDialog, "mobile manager add manual dialog from topbar");
       await manualDialog.getByLabel(/^employee$/i).selectOption({ label: "Tessa Brooks" });
       await manualDialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
-      await manualDialog.getByLabel(/^area$/i).selectOption({ label: "Guest Desk" });
+      await manualDialog.getByLabel(/^area$/i).selectOption({ label: "Guest Experience" });
       const manualDate = addDays(weekStart, 5);
       await manualDialog.getByLabel(/^date$/i).fill(manualDate);
       await manualDialog.getByLabel(/^start time$/i).fill("09:00");
@@ -1756,7 +1756,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         endTime: "17:00",
         breakMinutes: 30,
         locationId: dir.locationId("Kestrel Pavilion"),
-        areaId: dir.areaId("Guest Desk"),
+        areaId: dir.areaId("Guest Experience"),
         notes: "Phase 9 shift details note",
         status: "published",
       });
@@ -1767,7 +1767,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         endTime: "14:00",
         breakMinutes: 0,
         locationId: dir.locationId("Kestrel Pavilion"),
-        areaId: dir.areaId("Guest Desk"),
+        areaId: dir.areaId("Guest Experience"),
         notes: "Phase 9 manager draft detail",
         status: "draft",
       });
@@ -1789,7 +1789,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       await expect(pageRoot).toContainText(`9:00 am ${EN_DASH} 5:00 pm`);
       await expect(pageRoot).toContainText(/7h 30m/i);
       await expect(pageRoot).toContainText(/Kestrel Pavilion/);
-      await expect(pageRoot).toContainText(/Guest Desk/);
+      await expect(pageRoot).toContainText(/Guest Experience/);
       await expect(pageRoot).toContainText(/Meal Break \(unpaid\)/i);
       await expect(pageRoot).toContainText(/30 min/);
       await expect(pageRoot).toContainText("Phase 9 shift details note");
@@ -1854,7 +1854,7 @@ test.describe("Phase 9 desktop manager regression", () => {
         endTime: "17:00",
         breakMinutes: 30,
         locationId: dir.locationId("Kestrel Pavilion"),
-        areaId: dir.areaId("Floor Lead"),
+        areaId: dir.areaId("Manager/Supervisor"),
         notes: "Phase 9 desktop regression",
         status: "published",
       });

@@ -369,7 +369,7 @@ test("AC-4: manager UI lists/search staff, creates and edits an employee with AU
   await page.getByLabel(/employment type/i).selectOption("casual");
   await page.getByLabel(/start date/i).fill("2026-01-15");
   await page.getByLabel(/primary location/i).selectOption({ label: "North Quay" });
-  await page.getByLabel(/^area$/i).selectOption({ label: "Guest Desk" });
+  await page.getByLabel(/^area$/i).selectOption({ label: "Guest Experience" });
   await page.getByLabel(/hourly rate/i).fill("31.25");
   await page.getByLabel(/annual leave/i).fill("0");
   await page.getByLabel(/sick leave/i).fill("0");

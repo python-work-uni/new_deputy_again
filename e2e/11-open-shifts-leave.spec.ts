@@ -42,7 +42,7 @@ test("AC-13 API: open shift visibility, requests, approve requester, direct assi
   const sora = await employeeClient("sora@kestrel.test");
   const weekStart = "2027-05-17";
   const locationKp = dir.locationId("Kestrel Pavilion");
-  const guestDesk = dir.areaId("Guest Desk");
+  const guestDesk = dir.areaId("Guest Experience");
   const createdShifts: Array<number | string> = [];
   const deactivateEmails: string[] = [];
   try {
@@ -170,7 +170,7 @@ test("AC-13 API: open shift visibility, requests, approve requester, direct assi
       endTime: "17:00",
       breakMinutes: 0,
       locationId: locationKp,
-      areaId: dir.areaId("Floor Lead"),
+      areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC13 existing owen",
       status: "published",
     });
@@ -239,7 +239,7 @@ test("AC-13 UI: employee requests an open shift from calendar and manager approv
       endTime: "17:00",
       breakMinutes: 30,
       locationId: locationKp,
-      areaId: dir.areaId("Guest Desk"),
+      areaId: dir.areaId("Guest Experience"),
       notes: "AC13 UI open",
       status: "published",
     });
@@ -282,7 +282,7 @@ test("AC-13 UI: employee requests an open shift from calendar and manager approv
       endTime: "13:00",
       breakMinutes: 0,
       locationId: locationKp,
-      areaId: dir.areaId("Guest Desk"),
+      areaId: dir.areaId("Guest Experience"),
       notes: "AC13 UI direct assign",
       status: "published",
     });
@@ -399,7 +399,7 @@ test("AC-15 API: leave request/approval/decline/cancel lifecycle, balances, over
       endTime: "17:00",
       breakMinutes: 0,
       locationId: locationKp,
-      areaId: dir.areaId("Guest Desk"),
+      areaId: dir.areaId("Guest Experience"),
       notes: "AC15 blocked by leave",
       status: "published",
     });
@@ -418,7 +418,7 @@ test("AC-15 API: leave request/approval/decline/cancel lifecycle, balances, over
       endTime: "17:00",
       breakMinutes: 0,
       locationId: locationKp,
-      areaId: dir.areaId("Guest Desk"),
+      areaId: dir.areaId("Guest Experience"),
       notes: "AC15 allowed after cancel",
       status: "published",
     });

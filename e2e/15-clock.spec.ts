@@ -96,7 +96,7 @@ test("AC-19 / AC-20 API: scheduled & unscheduled clock lifecycles, single active
     expectJsonError(
       await clockInRaw(owen, {
         locationId: dir.locationId("Kestrel Pavilion"),
-        areaId: dir.areaId("Floor Lead"),
+        areaId: dir.areaId("Manager/Supervisor"),
         notes: "AC19 duplicate active",
       }),
       409,
@@ -244,7 +244,7 @@ test("AC-19 / AC-20 API: scheduled & unscheduled clock lifecycles, single active
     expectJsonError(
       await clockInRaw(tessa, {
         locationId: dir.locationId("Kestrel Pavilion"),
-        areaId: dir.areaId("Guest Desk"),
+        areaId: dir.areaId("Guest Experience"),
         startedAt: new Date().toISOString(),
       }),
       400,
@@ -252,7 +252,7 @@ test("AC-19 / AC-20 API: scheduled & unscheduled clock lifecycles, single active
     expectJsonError(
       await clockInRaw(tessa, {
         locationId: 999_999,
-        areaId: dir.areaId("Guest Desk"),
+        areaId: dir.areaId("Guest Experience"),
       }),
       400,
     );
@@ -260,7 +260,7 @@ test("AC-19 / AC-20 API: scheduled & unscheduled clock lifecycles, single active
       await clockInRaw(tessa, {
         shiftId: shift.id,
         locationId: dir.locationId("Kestrel Pavilion"),
-        areaId: dir.areaId("Guest Desk"),
+        areaId: dir.areaId("Guest Experience"),
       }),
       400,
     );
@@ -269,13 +269,13 @@ test("AC-19 / AC-20 API: scheduled & unscheduled clock lifecycles, single active
     const beforeUnscheduled = new Date();
     const unscheduled = await clockIn(tessa, {
       locationId: dir.locationId("Kestrel Pavilion"),
-      areaId: dir.areaId("Guest Desk"),
+      areaId: dir.areaId("Guest Experience"),
       notes: "AC19 unscheduled",
     });
     const afterUnscheduled = new Date();
     expect(unscheduled.shiftId).toBeNull();
     expect(Number(unscheduled.locationId)).toBe(dir.locationId("Kestrel Pavilion"));
-    expect(Number(unscheduled.areaId)).toBe(dir.areaId("Guest Desk"));
+    expect(Number(unscheduled.areaId)).toBe(dir.areaId("Guest Experience"));
     expectIsoWithin(unscheduled.startedAt, beforeUnscheduled, afterUnscheduled, "unscheduled clock-in");
     setClockSessionStartedMinutesAgo(unscheduled.id, 95);
     const unscheduledOut = await clockOut(tessa, {});
@@ -332,7 +332,7 @@ test("AC-19 / AC-20 / AC-35 / AC-40 UI mobile: Home clock card scheduled auto cl
     // Today's shift select or clock-notes UI.
     const scheduledLine = card.locator('[data-testid="clock-scheduled-shift"]');
     await expect(scheduledLine).toBeVisible();
-    await expect(scheduledLine).toHaveText("Floor Lead, 9:00 am \u2013 5:00 pm");
+    await expect(scheduledLine).toHaveText("Manager/Supervisor, 9:00 am \u2013 5:00 pm");
     await expect(card.getByRole("radio")).toHaveCount(0);
     await expect(card.getByLabel(/^today's shift$/i)).toHaveCount(0);
     await expect(card.getByRole("button", { name: /^start unscheduled shift$/i })).toHaveCount(0);
@@ -463,7 +463,7 @@ test("AC-19 / AC-20 / AC-40 UI desktop: Home clock card unscheduled reveal, note
     await expect(card.getByLabel(/^clock area$/i)).toBeVisible();
     await expect(card.getByRole("button", { name: /^clock in$/i })).toBeVisible();
     await card.getByLabel(/^clock location$/i).selectOption({ label: "Kestrel Pavilion" });
-    await card.getByLabel(/^clock area$/i).selectOption({ label: "Guest Desk" });
+    await card.getByLabel(/^clock area$/i).selectOption({ label: "Guest Experience" });
     await card.getByRole("button", { name: /^clock in$/i }).click();
 
     const active = card.locator('[data-testid="active-clock"]');
@@ -580,7 +580,7 @@ test("AC-19 / AC-33 API: clock-in shift validation, own-session isolation and ma
     // Manager Maya has a staff profile and may clock her own unscheduled session.
     const managerSession = await clockIn(manager, {
       locationId: dir.locationId("Kestrel Pavilion"),
-      areaId: dir.areaId("Floor Lead"),
+      areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC19 manager clock",
     });
     expect(Number(managerSession.employeeId)).toBe(dir.staffId("maya@kestrel.test"));

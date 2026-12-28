@@ -587,7 +587,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await expect(owenCard).toContainText("Owen Patel");
       await expect(owenCard).toContainText("owen@kestrel.test");
       await expect(owenCard).toContainText(/Employee/);
-      await expect(owenCard).toContainText(/Floor Lead/);
+      await expect(owenCard).toContainText(/Manager\/Supervisor/);
       await expect(owenCard).toContainText(/Kestrel Pavilion/);
       await expect(owenCard).toContainText("A$32.50");
       await expectDeputyPill(owenCard.locator(".dep-status-pill"), "staff active pill", /^active$/i);
@@ -612,7 +612,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await expect(owenCard).toBeVisible();
 
       const areaFilter = page.getByLabel(/^filter by area$/i);
-      await areaFilter.selectOption({ label: "Kitchen" });
+      await areaFilter.selectOption({ label: "Retail" });
       await expect(
         root.locator(`[data-testid="staff-card"][data-staff-id="${dir.staffId("vincent@kestrel.test")}"]`),
       ).toBeVisible();
@@ -635,7 +635,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await page.getByLabel(/employment type/i).selectOption("part-time");
       await page.getByLabel(/start date/i).fill("2030-01-15");
       await page.getByLabel(/primary location/i).selectOption({ label: "North Quay" });
-      await page.getByLabel(/^area$/i).selectOption({ label: "Guest Desk" });
+      await page.getByLabel(/^area$/i).selectOption({ label: "Guest Experience" });
       await page.getByLabel(/hourly rate/i).fill("31.25");
       await page.getByLabel(/annual leave/i).fill("10");
       await page.getByLabel(/sick leave/i).fill("5");
@@ -660,7 +660,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await expectDeputyCard(card, "created staff card");
       await expect(card).toContainText("A$31.25");
       await expect(card).toContainText("North Quay");
-      await expect(card).toContainText("Guest Desk");
+      await expect(card).toContainText("Guest Experience");
       await expect(card).toHaveAttribute("data-active", "true");
 
       // Edit staff: preferred name, phone and rate conversion update persist.
@@ -739,7 +739,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
     const baselineAreas = expectJsonContent(await manager.get("/api/areas"), 200).areas as Array<
       Record<string, any>
     >;
-    const guestDesk = baselineAreas.find((area) => area.name === "Guest Desk")!;
+    const guestDesk = baselineAreas.find((area) => area.name === "Guest Experience")!;
     const originalColour = String(guestDesk.colour).toLowerCase();
     const tempLocationName = `AC45 Mobile Location ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     let createdLocationId: number | null = null;
@@ -861,7 +861,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
 
       // Areas: card rows and colour edit persists across reload.
       await tablist.getByRole("tab", { name: /^areas$/i }).click();
-      const areaRow = page.locator("[data-area-row]").filter({ hasText: "Guest Desk" }).first();
+      const areaRow = page.locator("[data-area-row]").filter({ hasText: "Guest Experience" }).first();
       await expect(areaRow).toBeVisible();
       await expectDeputyCard(areaRow, "area row");
       await expectTouchTarget(areaRow.getByRole("button", { name: /^edit$/i }), "Edit area");
@@ -886,7 +886,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await expect(root).toBeVisible();
       await tablist.getByRole("tab", { name: /^areas$/i }).click();
       await expect(
-        page.locator("[data-area-row]").filter({ hasText: "Guest Desk" }).first(),
+        page.locator("[data-area-row]").filter({ hasText: "Guest Experience" }).first(),
       ).toContainText(/#1f77bd/i);
       await expectNoHorizontalOverflow(page, "manager mobile settings after actions");
     } finally {
@@ -1241,7 +1241,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
         endTime: "17:00",
         breakMinutes: 30,
         locationId: dir.locationId("Kestrel Pavilion"),
-        areaId: dir.areaId("Floor Lead"),
+        areaId: dir.areaId("Manager/Supervisor"),
         notes: "AC45 manager calendar Monday",
         status: "published",
       });
@@ -1252,7 +1252,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
         endTime: "14:00",
         breakMinutes: 0,
         locationId: dir.locationId("Kestrel Pavilion"),
-        areaId: dir.areaId("Guest Desk"),
+        areaId: dir.areaId("Guest Experience"),
         notes: "AC45 manager calendar Tuesday",
         status: "published",
       });
@@ -1293,7 +1293,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await expect(mondayCard).toBeVisible();
       await expectDeputyCard(mondayCard, "manager calendar shift card");
       await expect(mondayCard).toContainText(/9:00 am\s*–\s*5:00 pm/i);
-      await expect(mondayCard).toContainText(/Floor Lead/);
+      await expect(mondayCard).toContainText(/Manager\/Supervisor/);
       await expect(mondayCard).toContainText(/Kestrel Pavilion/);
 
       const tuesdayChip = strip.locator(
@@ -1552,7 +1552,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
         endTime: "17:00",
         breakMinutes: 30,
         locationId: dir.locationId("Kestrel Pavilion"),
-        areaId: dir.areaId("Floor Lead"),
+        areaId: dir.areaId("Manager/Supervisor"),
         notes: "AC45 upcoming shift",
         status: "published",
       });
@@ -1563,7 +1563,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
         endTime: "16:00",
         breakMinutes: 0,
         locationId: dir.locationId("Kestrel Pavilion"),
-        areaId: dir.areaId("Guest Desk"),
+        areaId: dir.areaId("Guest Experience"),
         notes: "AC45 available shift",
         status: "published",
       });
@@ -1583,7 +1583,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await expect(upcomingRow).toBeVisible();
       await expect(upcomingRow).toHaveAttribute("href", `/shifts/${ownShift.id}`);
       await expect(upcomingRow).toContainText(/9:00 am\s*–\s*5:00 pm/i);
-      await expect(upcomingRow).toContainText(/Floor Lead/);
+      await expect(upcomingRow).toContainText(/Manager\/Supervisor/);
       await expect(upcomingRow).toContainText(/Kestrel Pavilion/);
       await expectTouchTarget(upcomingRow, "upcoming shift row");
 
@@ -1598,7 +1598,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await expect(openCard).toBeVisible();
       await expect(openCard).toHaveAttribute("href", `/shifts/${openShift.id}`);
       await expect(openCard).toContainText(/12:00 pm\s*–\s*4:00 pm/i);
-      await expect(openCard).toContainText(/Guest Desk/);
+      await expect(openCard).toContainText(/Guest Experience/);
       await expect(openCard).toContainText(/Kestrel Pavilion/);
       await expectDeputyPill(openCard.locator(".dep-status-pill"), "available shift pill", /available/i);
       await expectTouchTarget(openCard, "available shift card");

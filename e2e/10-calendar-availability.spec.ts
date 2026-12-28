@@ -38,7 +38,7 @@ test("AC-12: employee calendar week grid, totals, Home upcoming and read-only te
       endTime: "17:00",
       breakMinutes: 30,
       locationId: locationKp,
-      areaId: dir.areaId("Floor Lead"),
+      areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC12 Owen Monday",
       status: "published",
     });
@@ -49,7 +49,7 @@ test("AC-12: employee calendar week grid, totals, Home upcoming and read-only te
       endTime: "14:00",
       breakMinutes: 0,
       locationId: locationKp,
-      areaId: dir.areaId("Floor Lead"),
+      areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC12 Owen Tuesday",
       status: "published",
     });
@@ -60,7 +60,7 @@ test("AC-12: employee calendar week grid, totals, Home upcoming and read-only te
       endTime: "13:00",
       breakMinutes: 0,
       locationId: locationKp,
-      areaId: dir.areaId("Floor Lead"),
+      areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC12 Owen draft",
       status: "draft",
     });
@@ -71,7 +71,7 @@ test("AC-12: employee calendar week grid, totals, Home upcoming and read-only te
       endTime: "13:00",
       breakMinutes: 0,
       locationId: locationKp,
-      areaId: dir.areaId("Guest Desk"),
+      areaId: dir.areaId("Guest Experience"),
       notes: "AC12 Tessa Tuesday",
       status: "published",
     });
@@ -107,7 +107,7 @@ test("AC-12: employee calendar week grid, totals, Home upcoming and read-only te
     const mondayCard = page.locator(`[data-testid="calendar-shift"][data-shift-id="${owenMonday.id}"]`);
     await expect(mondayCard).toBeVisible();
     await expect(mondayCard).toContainText(/9:00\s*am\s*[–-]\s*5:00\s*pm/i);
-    await expect(mondayCard).toContainText(/Floor Lead/i);
+    await expect(mondayCard).toContainText(/Manager\/Supervisor/i);
     await expect(mondayCard).toContainText(/Kestrel Pavilion/i);
     await expect(mondayCard).toContainText(/Break:\s*30\s*min/i);
     await expect(mondayCard).toContainText(/Duration:\s*7\.5\s*h/i);
@@ -149,7 +149,7 @@ test("AC-12: employee calendar week grid, totals, Home upcoming and read-only te
       endTime: "17:00",
       breakMinutes: 30,
       locationId: locationKp,
-      areaId: dir.areaId("Floor Lead"),
+      areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC12 upcoming",
       status: "published",
     });
@@ -160,7 +160,7 @@ test("AC-12: employee calendar week grid, totals, Home upcoming and read-only te
       endTime: "13:00",
       breakMinutes: 0,
       locationId: locationKp,
-      areaId: dir.areaId("Floor Lead"),
+      areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC12 upcoming draft",
       status: "draft",
     });
@@ -194,7 +194,7 @@ test("AC-12: calendar shows pending offer/swap status and mobile 390px day list 
       endTime: "17:00",
       breakMinutes: 30,
       locationId: locationKp,
-      areaId: dir.areaId("Floor Lead"),
+      areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC12 calendar mobile",
       status: "published",
     });
@@ -205,7 +205,7 @@ test("AC-12: calendar shows pending offer/swap status and mobile 390px day list 
       endTime: "14:00",
       breakMinutes: 0,
       locationId: locationKp,
-      areaId: dir.areaId("Guest Desk"),
+      areaId: dir.areaId("Guest Experience"),
       notes: "AC12 swap target",
       status: "published",
     });
@@ -386,7 +386,7 @@ test("AC-14: employee edits weekly availability and date blocks via UI; persists
       endTime: "17:00",
       breakMinutes: 0,
       locationId: locationKp,
-      areaId: dir.areaId("Reception"),
+      areaId: dir.areaId("Reception and 7D Cinema"),
       notes: "AC14 date block warning",
       status: "published",
     });

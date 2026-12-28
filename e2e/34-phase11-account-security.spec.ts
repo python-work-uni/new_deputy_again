@@ -739,7 +739,7 @@ async function runBlankLastNameUi(
     await page.getByLabel(/employment type/i).selectOption("casual");
     await page.getByLabel(/start date/i).fill("2026-12-27");
     await page.getByLabel(/primary location/i).selectOption({ label: "Kestrel Pavilion" });
-    await page.getByLabel(/^area$/i).selectOption({ label: "Reception" });
+    await page.getByLabel(/^area$/i).selectOption({ label: "Reception and 7D Cinema" });
     await page.getByLabel(/hourly rate/i).fill("0");
     await page.getByLabel(/annual leave/i).fill("0");
     await page.getByLabel(/sick leave/i).fill("0");

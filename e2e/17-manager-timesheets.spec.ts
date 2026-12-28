@@ -93,7 +93,7 @@ test("AC-21 / AC-22 / AC-18 / AC-33 API: manual entries, filters, edit, approve/
       "2028-04-03",
       "10:00",
       "14:00",
-      { breakMinutes: 0, notes: "AC22 manual tessa", locationName: "North Quay", areaName: "Guest Desk" },
+      { breakMinutes: 0, notes: "AC22 manual tessa", locationName: "North Quay", areaName: "Guest Experience" },
     );
     const m3 = await createManualEntryFor(
       manager,
@@ -655,7 +655,7 @@ test("AC-21 / AC-22 / AC-18 / AC-35 UI desktop: manager /timesheets filters, edi
     await expect(manualDialog).toBeVisible();
     await manualDialog.getByLabel(/^employee$/i).selectOption({ label: "Tessa Brooks" });
     await manualDialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
-    await manualDialog.getByLabel(/^area$/i).selectOption({ label: "Guest Desk" });
+    await manualDialog.getByLabel(/^area$/i).selectOption({ label: "Guest Experience" });
     await manualDialog.getByLabel(/^date$/i).fill("2028-05-08");
     await manualDialog.getByLabel(/^start time$/i).fill("10:00");
     await manualDialog.getByLabel(/^end time$/i).fill("09:00");
@@ -770,7 +770,7 @@ test("AC-22 / AC-35 UI mobile: manager /timesheets review actions, reject dialog
     await expectNoHorizontalOverflow(page, "mobile manager manual entry dialog");
     await manualDialog.getByLabel(/^employee$/i).selectOption({ label: "Tessa Brooks" });
     await manualDialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
-    await manualDialog.getByLabel(/^area$/i).selectOption({ label: "Guest Desk" });
+    await manualDialog.getByLabel(/^area$/i).selectOption({ label: "Guest Experience" });
     await manualDialog.getByLabel(/^date$/i).fill("2028-06-06");
     await manualDialog.getByLabel(/^start time$/i).fill("09:00");
     await manualDialog.getByLabel(/^end time$/i).fill("13:00");

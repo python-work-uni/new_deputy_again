@@ -418,7 +418,7 @@ async function runManagerLegacyScenario(page: Page, viewport: ViewportCase): Pro
     await expect(card.getByLabel(/^clock location$/i)).toBeVisible();
     await expect(card.getByLabel(/^clock area$/i)).toBeVisible();
     await card.getByLabel(/^clock location$/i).selectOption({ label: "Kestrel Pavilion" });
-    await card.getByLabel(/^clock area$/i).selectOption({ label: "Floor Lead" });
+    await card.getByLabel(/^clock area$/i).selectOption({ label: "Manager/Supervisor" });
     await card.getByLabel(/^clock notes$/i).fill("Manager pre-clock-in note");
     await expectNoHorizontalOverflow(page, `${viewport.label} manager unscheduled form`);
 
@@ -467,15 +467,15 @@ const SCHEDULED_CASES = [
   {
     viewport: MOBILE,
     email: "owen@kestrel.test",
-    earlierArea: "Guest Desk",
-    laterArea: "Floor Lead",
+    earlierArea: "Guest Experience",
+    laterArea: "Manager/Supervisor",
     patchNotes: "Phase 8 backend notes API survives UI clock-out",
   },
   {
     viewport: DESKTOP,
     email: "tessa@kestrel.test",
-    earlierArea: "Guest Desk",
-    laterArea: "Floor Lead",
+    earlierArea: "Guest Experience",
+    laterArea: "Manager/Supervisor",
     patchNotes: null,
   },
 ] as const;
@@ -497,12 +497,12 @@ const NO_SHIFT_CASES = [
   {
     viewport: MOBILE,
     email: "liam@kestrel.test",
-    areaName: "Guest Desk",
+    areaName: "Guest Experience",
   },
   {
     viewport: DESKTOP,
     email: "sora@kestrel.test",
-    areaName: "Floor Lead",
+    areaName: "Manager/Supervisor",
   },
 ] as const;
 
@@ -526,8 +526,8 @@ for (const viewport of [DESKTOP] as const) {
 test(`AC-43 manager Home simplified note-free clock card — ${MOBILE.label}`, async ({ page }) => {
   await runScheduledScenario(page, MOBILE, {
     email: "maya@kestrel.test",
-    earlierArea: "Floor Lead",
-    laterArea: "Guest Desk",
+    earlierArea: "Manager/Supervisor",
+    laterArea: "Guest Experience",
     patchNotes: null,
   });
 });

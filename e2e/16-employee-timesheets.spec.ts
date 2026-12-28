@@ -71,7 +71,7 @@ test("AC-23 / AC-3 / AC-33 API: employee own-only timesheet list/filters/detail,
     expect(Number(e1.payableMinutes)).toBe(450);
     expect(Number(e1.payableHours)).toBeCloseTo(7.5, 2);
     expect(e1.locationName).toBe("Kestrel Pavilion");
-    expect(e1.areaName).toBe("Floor Lead");
+    expect(e1.areaName).toBe("Manager/Supervisor");
     expect(e1.shiftId).toBeNull();
     expect(e1.scheduledStartAt).toBeNull();
     expect(e1.varianceMinutes).toBeNull();
@@ -112,7 +112,7 @@ test("AC-23 / AC-3 / AC-33 API: employee own-only timesheet list/filters/detail,
       "2028-03-06",
       "10:00",
       "14:00",
-      { breakMinutes: 0, notes: "AC23 T1 foreign", areaName: "Guest Desk" },
+      { breakMinutes: 0, notes: "AC23 T1 foreign", areaName: "Guest Experience" },
     );
 
     // Employee list: own entries only, grouped into local Mon-Sun weeks with totals.

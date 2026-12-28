@@ -62,7 +62,7 @@ test("AC-3: manager-only APIs return 403 JSON to employees and change no data", 
     Record<string, any>
   >;
   const seededLocationId = baselineLocations.find((l) => l.name === "Kestrel Pavilion")!.id;
-  const seededAreaId = baselineAreas.find((a) => a.name === "Floor Lead")!.id;
+  const seededAreaId = baselineAreas.find((a) => a.name === "Manager/Supervisor")!.id;
 
   const attempts: Array<[string, string, unknown?]> = [
     ["GET", "/api/staff"],

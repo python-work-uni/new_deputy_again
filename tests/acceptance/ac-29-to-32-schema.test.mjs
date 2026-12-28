@@ -216,7 +216,7 @@ test("AC-29/AC-30 schema: migration 005_phase5_team adds news/channel/DM/message
       // Verified Phase 1-4 baseline remains intact.
       assert.equal(tableRows(db, "business").length, 1);
       assert.equal(tableRows(db, "locations").length, 2);
-      assert.equal(tableRows(db, "areas").length, 4);
+      assert.equal(tableRows(db, "areas").length, 6);
       assert.equal(tableRows(db, "users").length, 9);
       assert.equal(tableRows(db, "employee_profiles").length, 9);
       assert.equal(tableRows(db, "payroll_settings").length, 1);
@@ -622,7 +622,7 @@ test("AC-29/AC-30 schema: migration 005 upgrades a Phase 4 database additively, 
       for (const table of PHASE5_TABLES) requireTable(db, table);
       assert.equal(tableRows(db, "users").length, 9, "upgrade must not duplicate or remove seeded users");
       assert.equal(tableRows(db, "locations").length, 2);
-      assert.equal(tableRows(db, "areas").length, 4);
+      assert.equal(tableRows(db, "areas").length, 6);
       assert.deepEqual(seedSnapshot(db), seededPhase5, "upgrade seed must match fresh reset deterministically");
     } finally {
       db.close();
@@ -683,7 +683,7 @@ test("AC-29/AC-30 schema: existing Phase 1-4 tables and seed counts remain untou
       ]);
       assert.equal(tables.business.length, 1);
       assert.equal(tables.locations.length, 2);
-      assert.equal(tables.areas.length, 4);
+      assert.equal(tables.areas.length, 6);
       assert.equal(tables.users.length, 9);
       assert.equal(tables.employee_profiles.length, 9);
       assert.equal(tables.payroll_settings.length, 1);

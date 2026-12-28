@@ -79,8 +79,8 @@ test("AC-20 / AC-21 / AC-33 API regression: sub-minute/zero-payable and break-co
   try {
     const owenId = dir.staffId("owen@kestrel.test");
     const locationId = dir.locationId("Kestrel Pavilion");
-    const floorLeadId = dir.areaId("Floor Lead");
-    const guestDeskId = dir.areaId("Guest Desk");
+    const floorLeadId = dir.areaId("Manager/Supervisor");
+    const guestDeskId = dir.areaId("Guest Experience");
 
     // Unscheduled session with an active break: immediate clock-out is zero payable.
     const session = await clockIn(owen, {
@@ -533,7 +533,7 @@ test("AC-21 / AC-22 / AC-35 UI desktop 1280px: manager Add manual entry defaults
     await expectDialogFits(dialog, 1280, "desktop manager add manual dialog");
     await dialog.getByLabel(/^employee$/i).selectOption({ label: "Tessa Brooks" });
     await dialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
-    await dialog.getByLabel(/^area$/i).selectOption({ label: "Guest Desk" });
+    await dialog.getByLabel(/^area$/i).selectOption({ label: "Guest Experience" });
     await dialog.getByLabel(/^date$/i).fill("2028-06-20");
     await expect(dialog.getByLabel(/^end date$/i)).toHaveValue("2028-06-20");
     await dialog.getByLabel(/^start time$/i).fill("22:00");
@@ -765,7 +765,7 @@ test("AC-21 / AC-22 / AC-35 UI mobile 390px: manager Add manual entry dialog def
     await expectNoHorizontalOverflow(page, "mobile manager add manual dialog open");
     await dialog.getByLabel(/^employee$/i).selectOption({ label: "Tessa Brooks" });
     await dialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
-    await dialog.getByLabel(/^area$/i).selectOption({ label: "Guest Desk" });
+    await dialog.getByLabel(/^area$/i).selectOption({ label: "Guest Experience" });
     await dialog.getByLabel(/^date$/i).fill("2028-07-18");
     await expect(dialog.getByLabel(/^end date$/i)).toHaveValue("2028-07-18");
     await dialog.getByLabel(/^start time$/i).fill("22:00");

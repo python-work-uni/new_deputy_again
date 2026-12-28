@@ -142,7 +142,7 @@ test("AC-3 / AC-19..AC-23 / AC-33: own-resource and role guards block cross-user
     // and tessa ending a break cannot affect owen's session.
     const session = await clockIn(owen, {
       locationId: dir.locationId("Kestrel Pavilion"),
-      areaId: dir.areaId("Floor Lead"),
+      areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC3 owen active clock",
     });
     expect((await getClock(owen)).activeSession.id).toBe(session.id);

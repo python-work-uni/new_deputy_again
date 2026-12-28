@@ -123,7 +123,7 @@ test("AC-1: production server boot keeps the exact seeded business, staff, locat
   const areasRes = await client.get("/api/areas");
   const areasBody = expectJsonContent(areasRes, 200);
   const areas = areasBody.areas as Array<{ name: string; colour: string }>;
-  expect(areas).toHaveLength(4);
+  expect(areas).toHaveLength(6);
   for (const seeded of SEED_AREAS) {
     const area = areas.find((a) => a.name === seeded.name);
     expect(area, `seeded area ${seeded.name}`).toBeTruthy();
