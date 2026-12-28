@@ -3,9 +3,7 @@
 ## Current phase
 
 **Phase 13 — Employee strip assigned-hours counter and single Digipark Sydney
-baseline (RYA-95)** — implementation independently verified PASS at `8dfaaff`;
-awaiting Board release gate for merge/push, Cloudflare deploy (migration 007)
-and live verification. Branch
+baseline (RYA-95)** — COMPLETE. Branch
 `factory/phase-13-hours-counter-digipark-sydney` from `main` `b4091a3` +
 planning commits `66e4cfe`/`31c9fa6`; acceptance contract + red tests
 `1b63b03`, implementation `8dfaaff`; RYA-96 → RYA-97 → RYA-98 Independent
@@ -16,9 +14,25 @@ used of 3). Board answered all seven clarification questions on 2026-12-28
 location-filter answer additionally directed one baseline location
 `Digipark Sydney` with manager-addable locations retained. Board approved the
 Zone 1 plan (interaction `e7184633-c0c2-4d6e-ada4-cd7351fa0f04`, accepted
-2026-12-28T11:20:13Z). Unverified side-branch commit `b57c57c` on
-`factory/phase-13-employee-hours-counter` (hours counter only, tests labelled
-RYA-93) is preserved but excluded from this branch/plan base.
+2026-12-28T11:20:13Z) and approved the release gate (interaction
+`be3feba2-2a19-4257-9c35-0bbe6141eebc`, accepted 2026-12-28T12:42:32Z).
+Docs PASS record `297941e` fast-forwarded into `main` (`b4091a3..297941e`)
+and pushed; GitHub Actions deploy run `52297571591` green (gate → remote D1
+migration `007_phase13_location` applied → build/deploy `digipark` → smoke).
+Read-only D1 verification: migrations 001–007 recorded, exactly one location
+`Digipark Sydney` id 1 at `1 Harbour Esplanade`/`NSW`, 24 users/profiles
+exact manifest alignment (0 mismatches, all primary_location_id 1), 6 areas,
+0 shifts/clock/timesheet/offers, 0 orphaned location references. Live HTTP
+API (20 checks) and desktop 1280×800 + employee desktop + manager mobile
+390×844 UI (22 checks) verification on `https://digipark.digipark.workers.dev`
+passed (exact `7.50`/`1.00`/`0.00`/`7.67 hrs` counters, location filter,
+search ignored, week navigation, reload persistence, no overflow, employee/
+mobile surface guards, Settings → Locations add/edit/in-use 409/unused delete
+on desktop + mobile) and was cleaned up restoring the single `Digipark
+Sydney` baseline and 1 pre-existing active session. Remaining human follow-up:
+subjective visual/keyboard/screen-reader review. Unverified side-branch
+commit `b57c57c` on `factory/phase-13-employee-hours-counter` (hours counter
+only, tests labelled RYA-93) remains preserved and excluded.
 
 **Phase 12 — Manager schedule cost, configurable shift areas and drag-and-drop
 assignment (RYA-84)** — COMPLETE. Branch
@@ -6718,7 +6732,7 @@ id 2 `North Quay` unreferenced; 0 shifts/clock/timesheets).
 7. **Partial-hour rounding (`nearest_hundredth`):** nearest 0.01 hrs, exactly
    two decimals with `hrs` suffix (`0.00 hrs`, `1.00 hrs`, `7.67 hrs`).
 
-## Phase 13 tasks (verified PASS at 8dfaaff — pending Board release gate)
+## Phase 13 tasks (verified PASS at 8dfaaff — released 2026-12-28)
 
 Phase 13 implements AC-56–AC-58 on branch
 `factory/phase-13-hours-counter-digipark-sydney` from `main` `b4091a3` + the
@@ -7149,10 +7163,8 @@ weaken assertions.
   `docs/CLOUDFLARE_DEPLOYMENT.md`, `AGENTS.md`, planning docs) and cumulative
   AC-1..AC-55 regression with superseded two-location fixtures updated
   without weakening.
-- **Tasks complete:** P13-T1, P13-T2, P13-T3, and the
-  acceptance/implementation/verification portions of P13-T4 (verified through
-  RYA-96 → RYA-97 → RYA-98 PASS). Release portion of P13-T4 remains pending
-  Board release gate.
+- **Tasks complete:** P13-T1, P13-T2, P13-T3, and P13-T4 (verified through
+  RYA-96 → RYA-97 → RYA-98 PASS and released 2026-12-28).
 - **Verify ⇄ fix rounds used:** 0 of max 3 (round 1 passed).
 - **Non-blocking advisories carried forward:** A1 — migration 007 identifies
   the primary/legacy baseline locations by name as pinned by the AC-57
@@ -7164,12 +7176,56 @@ weaken assertions.
   Sydney` but does not reject an additional legacy-name row if
   `Digipark Sydney` is also present; the specified legacy two-location
   baseline is correctly refused with zero writes.
-- **Release (pending Board release gate):** verified HEAD plus this docs PASS
-  record to be merged/pushed to `main`; GitHub Actions gate → remote D1
-  migration `007_phase13_location.sql` → build/deploy `digipark` →
-  `smoke:live` run to be watched; read-only D1 verification that exactly one
-  `Digipark Sydney` location exists with 24 intact profiles and zero orphaned
-  location references; live read-only + temporary manager location add/delete
-  smoke and desktop 1280px hours counter check on
-  `https://digipark.digipark.workers.dev`; live evidence to be recorded after
-  execution.
+- **Release completed 2026-12-28:** Board approved release-gate interaction
+  `be3feba2-2a19-4257-9c35-0bbe6141eebc` (accepted 2026-12-28T12:42:32Z).
+  Verified HEAD `8dfaaff` plus docs PASS record `297941e` fast-forwarded into
+  `main` (`b4091a3..297941e`) and pushed (docs-only commit rechecked with
+  `npm test` 103/103). GitHub Actions run `52297571591` green — gate PASS
+  (lint, typecheck, 103/103 Node tests, Next build), remote D1 migration
+  `007_phase13_location` applied (`2026-12-28T12:46:22.554Z`), Worker
+  build/deploy `digipark` PASS (`Current Version ID
+  fcd19156-f746-4948-988f-65e460a94889`), `smoke:live` PASS for
+  `https://digipark.digipark.workers.dev`.
+  Read-only D1 verification (pre- and post-live probes, `.pipeline/
+  live-phase13-d1-pre.json` and `.pipeline/live-phase13-d1-final.json`):
+  migrations 001–007 recorded; exactly one location `(id 1, Digipark Sydney,
+  1 Harbour Esplanade, NSW)` and legacy `Kestrel Pavilion`/`North Quay` rows
+  gone; 24 users / 24 profiles exact manifest alignment (5 managers / 19
+  employees, 0 mismatches, all `primary_location_id=1`); 6 default areas;
+  0 shifts / 0 clock sessions / 0 timesheet entries / 0 shift offers; 0
+  orphaned location references across all five referencing tables; sessions
+  post-cleanup active 1 (pre-existing) / total 70.
+  Live HTTP API smoke at `https://digipark.digipark.workers.dev` (20 checks,
+  `.pipeline/live-phase13-api.log`): `/api/health` 200 exact JSON, `/login`
+  200 no demo hint, manager `digipark@digipark.com.au` `Demo1234` login,
+  `/api/locations` exactly one baseline `Digipark Sydney` id 1, `/api/areas`
+  exact six default areas/colours, `/api/staff` 24 active staff all attached
+  to location 1 (19 employees), manager temporary location POST 201 /
+  invalid blank 400 / unknown field 400 / in-use baseline DELETE 409,
+  unauthenticated GET 401, employee GET 200 / POST 403 with `{ error }`
+  shapes, draft+published+temp-location+open+next-week temporary shifts,
+  manager filtered schedule costs AUD with no hours API field, All locations
+  includes temp-location shift, employee schedule omits costs/hours; all
+  temporary shifts/location deleted, single baseline restored, smoke sessions
+  logged out.
+  Live UI smoke (22 checks, Chromium desktop 1280×800 + employee desktop +
+  manager mobile 390×844, `.pipeline/live-phase13-ui.log`): manager login;
+  all 24 active employee strip items show inline `X.XX hrs` counters with
+  `employee-hours` right of name on same row (`data-hours="7.50"`, geometry
+  same-row/inside item); Ryan draft 7h30m minus 30m break `7.50 hrs`, Aneeza
+  published 1h `1.00 hrs`, all others `0.00 hrs`; search text ignored;
+  temp-location filter shows only Ashley 09:00–17:00 minus 20m break
+  `7.67 hrs`; All locations aggregates 7.67; Digipark filter restores;
+  next-week view excludes current week and shows Ryan `8.00 hrs`; previous
+  week + reload persistence; no horizontal overflow at 1280px; desktop
+  Settings → Locations add new location persists/reloads, edits address, new
+  location selectable in Schedule location filter + Add shift dialog + Staff
+  primary-location select, in-use delete rejected 409 with alert and row
+  retained, unused delete 200 removes row; employee desktop sees no
+  counter/list/`data-hours` and no overflow; manager mobile 390 schedule sees
+  no counter/list and no overflow, mobile Settings → Locations add/edit/delete
+  works without overflow; cleanup restored exactly one `Digipark Sydney`
+  location. Logs/probes under gitignored `.pipeline/live-phase13-*`.
+  Remaining human follow-up: subjective visual review of counter alignment/
+  legibility, keyboard and screen-reader behavior; advisories A1–A2
+  non-blocking.

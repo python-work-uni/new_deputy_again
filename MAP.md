@@ -9,20 +9,25 @@ available as a desktop website and installable mobile PWA.
 
 ## Frontier
 
-Phase 13 — employee strip assigned-hours counter and single baseline
-`Digipark Sydney` location (RYA-95): Board approved the Zone 1 plan
+Phase 13 employee strip assigned-hours counter and single baseline
+`Digipark Sydney` location (RYA-95) is COMPLETE and released (main deploy of
+`297941e`; GitHub Actions run `52297571591` green with migration
+`007_phase13_location` applied at `2026-12-28T12:46:22.554Z` → build/deploy
+`digipark` → `smoke:live`). Board approved the Zone 1 plan
 (`e7184633-c0c2-4d6e-ada4-cd7351fa0f04`, accepted 2026-12-28T11:20:13Z) after
 the seven clarification answers (`ANSWERS.md` Q-016, interaction
-`14b1437e-c8fb-4e5e-8d69-8e788621eee3`): viewed Schedule week; paid time
-minus unpaid break; draft + published assigned shifts; counter follows
-location filter; desktop drag-and-drop strip only; nearest 0.01 hrs with two
-decimals + `hrs`; no special overnight handling; one baseline location named
-`Digipark Sydney` with manager add-location flow retained. Independent
-Verifier PASS at `8dfaaff` (`.pipeline/verify-8dfaaff.md`, AC-56–AC-58 +
-cumulative regression AC-1..AC-55, 0 open findings, advisories A1–A2
-non-blocking); RYA-96 → RYA-97 → RYA-98 chain complete, PR-readiness
-merge-ready. Awaiting Board release gate for merge/push to `main`, Cloudflare
-production deploy with migration 007 and live verification.
+`14b1437e-c8fb-4e5e-8d69-8e788621eee3`), and approved the release gate
+(`be3feba2-2a19-4257-9c35-0bbe6141eebc`, accepted 2026-12-28T12:42:32Z).
+Independent Verifier PASS at `8dfaaff` (`.pipeline/verify-8dfaaff.md`,
+AC-56–AC-58 + cumulative regression AC-1..AC-55, 0 open findings, advisories
+A1–A2 non-blocking); RYA-96 → RYA-97 → RYA-98 chain complete. Read-only D1
+verification confirmed exactly one location `Digipark Sydney` id 1
+(`1 Harbour Esplanade`, NSW), legacy `Kestrel Pavilion`/`North Quay` rows
+gone, 24 users/profiles aligned to the manifest on location 1 (0 mismatches),
+6 default areas and 0 orphaned location references; live HTTP API (20 checks)
+and desktop/mobile UI (22 checks) verification passed and was cleaned up
+restoring the single `Digipark Sydney` baseline. Remaining human follow-up:
+subjective visual, keyboard and screen-reader review.
 
 Phase 12 manager schedule cost, configurable shift areas and drag-and-drop
 assignment (RYA-84) is COMPLETE and released (main deploy of `69c6073`;
@@ -43,7 +48,7 @@ accounts are provisioned (main `1185135`).
 
 ## Blocked
 
-None. (Board release gate confirmation is a waiting gate, not a blocker.)
+None.
 
 ## Fog
 

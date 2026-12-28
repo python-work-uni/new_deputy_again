@@ -1110,19 +1110,34 @@ AC-51, AC-52, AC-53, AC-54, AC-55; cumulative regression of AC-1–AC-50.
 
 ## Phase 13: Employee strip assigned-hours counter and single Digipark Sydney baseline (RYA-95)
 
-**Status:** COMPLETE (implementation independently verified) — Independent
-Verifier PASS at `8dfaaff` (verify round 1; `.pipeline/verify-8dfaaff.md`;
-AC-56–AC-58 + cumulative regression AC-1..AC-55 met; 0 open blocking/material
-findings; 2 non-blocking advisories A1–A2; 0 verify ⇄ fix rounds used of 3).
-PR-readiness: merge-ready from independent verification evidence at `8dfaaff`.
-Board approved the Zone 1 plan via interaction
-`e7184633-c0c2-4d6e-ada4-cd7351fa0f04` (accepted 2026-12-28T11:20:13Z;
-clarification answers recorded in `ANSWERS.md` Q-016, interaction
-`14b1437e-c8fb-4e5e-8d69-8e788621eee3`). Acceptance contract + red tests
-`1b63b03`, implementation `8dfaaff` (18 files, +404/-78); execution chain
-RYA-96 → RYA-97 → RYA-98 PASS. Docs PASS record committed on the phase
-branch; merge/push to `main`, Cloudflare production deploy (migration 007)
-and live verification pending Board release gate.
+**Status:** COMPLETE — implementation independently verified and released.
+Independent Verifier PASS at `8dfaaff` (verify round 1;
+`.pipeline/verify-8dfaaff.md`; AC-56–AC-58 + cumulative regression
+AC-1..AC-55 met; 0 open blocking/material findings; 2 non-blocking advisories
+A1–A2; 0 verify ⇄ fix rounds used of 3). PR-readiness: merge-ready from
+independent verification evidence at `8dfaaff`. Board approved the Zone 1
+plan via interaction `e7184633-c0c2-4d6e-ada4-cd7351fa0f04` (accepted
+2026-12-28T11:20:13Z; clarification answers recorded in `ANSWERS.md` Q-016,
+interaction `14b1437e-c8fb-4e5e-8d69-8e788621eee3`). Acceptance contract +
+red tests `1b63b03`, implementation `8dfaaff` (18 files, +404/-78); execution
+chain RYA-96 → RYA-97 → RYA-98 PASS. Docs PASS record `297941e` fast-forwarded
+into `main` (`b4091a3..297941e`) and pushed after Board release-gate approval
+(interaction `be3feba2-2a19-4257-9c35-0bbe6141eebc`, accepted
+2026-12-28T12:42:32Z); GitHub Actions run `52297571591` green (gate → remote
+D1 migration `007_phase13_location` applied at
+`2026-12-28T12:46:22.554Z` → build/deploy `digipark` → `smoke:live`).
+Read-only D1 verification confirmed exactly one location `Digipark Sydney`
+(id 1, `1 Harbour Esplanade`, NSW), legacy two-location rows gone, 24
+users/profiles aligned to the manifest on location 1 (0 mismatches), 6
+default areas and 0 orphaned location references. Live HTTP API (20 checks)
+and desktop 1280×800 + employee desktop + manager mobile 390×844 UI (22
+checks) verification on `https://digipark.digipark.workers.dev` passed
+(inline `7.50`/`1.00`/`0.00`/`7.67 hrs` counters, location filter, search
+ignored, week navigation, reload persistence, no overflow, employee/mobile
+surface guards, Settings → Locations add/edit/in-use 409/unused delete on
+desktop + mobile) and was cleaned up restoring the single `Digipark Sydney`
+baseline. Remaining human follow-up: subjective visual, keyboard and
+screen-reader review; advisories A1–A2 non-blocking.
 
 **Branch:** `factory/phase-13-hours-counter-digipark-sydney` (from `main`
 `b4091a3` + the RYA-95 planning commit `66e4cfe` + Board-approval record
