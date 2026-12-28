@@ -441,3 +441,69 @@ with overwrite confirmation/prefilled Add dialog; accessible fallback on
 desktop and mobile; update existing legacy-area tests/fixtures and docs
 without weakening coverage; release/deploy/migrate production D1 only after
 Independent Verifier PASS and explicit Board release approval.
+
+## Q-016: Employee strip assigned-hours counter and Digipark Sydney baseline location (RYA-95)
+
+**Answer (Board, 2026-12-28, RYA-95 interaction
+`14b1437e-c8fb-4e5e-8d69-8e788621eee3`):**
+
+- **Week scope (`week_scope` → `viewed_week`):** the counter totals the
+  **week currently shown on Schedule** (Monday–Sunday), following previous/
+  next/today navigation and week URLs; it is not fixed to today's calendar
+  week.
+- **Hours basis (`hours_basis` → `paid_minus_break`):** each assigned shift
+  counts its **scheduled time minus unpaid break**, matching the existing
+  paid-duration/cost basis (e.g. 09:00–17:00 with 30-minute break = 7.50
+  hrs).
+- **Shift status (`shift_status` → `draft_and_published`):** **draft and
+  published assigned shifts** both count; open/unassigned shifts, approved
+  leave and unavailable entries never count.
+- **Location filter (`location_filter` → follow filter + extra direction):**
+  the counter **follows the Schedule location filter** (`All locations` totals
+  all locations; selecting a location scopes to it). The Board also directed
+  that **there should be only one location for now, named `Digipark Sydney`**,
+  and that it should be **easy for any manager to add new location(s)** if
+  needed later.
+- **Overnight shifts (`overnight_shifts` → custom):** overnight shifts do not
+  occur in this use case and do not need special handling. Existing paid
+  duration/cross-midnight timing behavior is left unchanged and a shift is
+  attributed wholly to its work date (no week-boundary splitting feature).
+- **Display surface (`hours_surface` → `desktop_strip_only`):** show the
+  counter **only in the desktop drag-and-drop employee strip** (right beside
+  each active employee's name); mobile and accessible employee pickers stay
+  unchanged.
+- **Partial-hour rounding (`partial_hour_rounding` → `nearest_hundredth`):**
+  round to the **nearest 0.01 hrs** and always display exactly two decimals
+  with `hrs` suffix (`0.00 hrs`, `1.00 hrs`, `7.67 hrs`).
+
+**Additional Factory Lead decisions recorded with these answers:**
+
+- The seeded **business name remains `Kestrel Pavilion`** (editable in
+  Settings → Business); only the baseline location becomes `Digipark Sydney`.
+  Existing Settings → Locations manager add/edit/delete already provides an
+  easy path for managers to add more locations; it is retained and covered by
+  tests rather than replaced with a new UI.
+- A D1-compatible forward-only migration `migrations/007_phase13_location.sql`
+  consolidates existing two-location databases: moves references from legacy
+  `North Quay` to the primary baseline location across `employee_profiles`,
+  `shifts`, `clock_sessions`, `timesheet_entries` and `shift_offers`, renames
+  the primary location to `Digipark Sydney` in place (preserving id/address/
+  state), deletes only legacy `North Quay`, and preserves manager-created
+  custom locations/areas; safe on fresh empty and already-consolidated DBs.
+
+**Rationale:** Direct Board answers to the seven RYA-95 clarification
+questions after inspecting the Phase 12 schedule implementation, location
+filter scope, location schema/APIs/Settings UI, baseline seed/bootstrap/
+provisioning code, and a read-only production D1 probe confirming two
+baseline locations (`Kestrel Pavilion` id 1 with all 24 provisioned profiles;
+`North Quay` id 2 unreferenced).
+
+**Consequences:** Implement AC-56–AC-58 on the Phase 13 branch
+`factory/phase-13-hours-counter-digipark-sydney` from `main` `b4091a3`:
+desktop manager strip hours counter (viewed week, paid duration minus break,
+draft+published assigned, location-scoped, nearest-0.01 `X.XX hrs`, live
+updates); single `Digipark Sydney` baseline location across seed, bootstrap,
+provisioning and migration 007; retained tested manager add/edit/delete
+locations; update all superseded two-location tests/fixtures/docs without
+weakening; release/deploy/migrate production D1 only after Independent
+Verifier PASS and explicit Board release approval.

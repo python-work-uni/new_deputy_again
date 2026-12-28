@@ -5,8 +5,9 @@
 Build **harbourline**, a single-business workforce management web app and
 installable mobile Progressive Web App modelled on Deputy, focused on
 **Rostering, Timesheets and Payroll** for one Australian business (seeded demo
-business **Kestrel Pavilion**) with two locations, staff logins, lightweight
-HR, team messaging and a news feed. Managers plan and publish shifts, manage
+business **Kestrel Pavilion**) with a single baseline location
+(**Digipark Sydney**, expandable by managers), staff logins, lightweight HR,
+team messaging and a news feed. Managers plan and publish shifts, manage
 staff, availability, leave, shift offers/swaps and open shifts, review and
 approve timesheets, and run Australia payroll-ready calculations with payslips
 and CSV exports. Employees use the same app on desktop or installable mobile
@@ -40,12 +41,18 @@ default areas with six fixed shift areas, adds inline manager shift-area
 add/delete with reassignment, shows manager-only daily and weekly base-rate
 cost on the schedule, and adds a left-hand employee list with desktop
 drag-and-drop assignment (overwrite confirmation plus an accessible non-drag
-fallback everywhere). This file is canonical for `ROADMAP.md` and `TASKS.md`.
+fallback everywhere). A follow-up schedule and baseline refinement (AC-56–AC-58,
+RYA-95, Board-clarified 2026-12-28) adds a current-week assigned-hours counter
+beside each active employee's name in the desktop drag-and-drop strip and
+consolidates the seeded/production baseline to a single **Digipark Sydney**
+location while retaining manager-managed location add/edit/delete. This file
+is canonical for `ROADMAP.md` and `TASKS.md`.
 
 ## Acceptance criteria
 
 1. **AC-1:** The app serves **one** business only (seeded **Kestrel Pavilion**)
-   with two locations, seeded areas, one seeded manager account and at least
+   with one baseline location (`Digipark Sydney`, expandable by managers),
+   seeded areas, one seeded manager account and at least
    six seeded employee accounts; there is no public signup, tenant creation or
    organisation switcher route/API; seed/reset is reproducible (`npm run
    db:reset` or documented equivalent) and documented demo credentials work.
@@ -628,7 +635,7 @@ fallback everywhere). This file is canonical for `ROADMAP.md` and `TASKS.md`.
         (Group admin → Manager): email `digipark@digipark.com.au`, first name
         `DigiPark`, blank last name, preferred name `DigiPark`, role
         `manager`, active, password `Demo1234`, existing employment fields
-        preserved (full-time, Kestrel Pavilion, Floor Lead, 0 cents/hr, 20
+        preserved (full-time, Digipark Sydney, Manager/Supervisor, 0 cents/hr, 20
         annual / 10 sick leave, start `2026-12-25`), old sessions revoked.
       - Existing `ryan@digipark.com.au` row is retained as **RYAN** (Employee →
         Employee): email and profile preserved (first `Ryan`, last `Liang`,
@@ -641,7 +648,7 @@ fallback everywhere). This file is canonical for `ROADMAP.md` and `TASKS.md`.
         `Demo1234` as distinct salted scrypt hashes, and safe-placeholder
         profiles. The four new managers **Elizabeth Petrova** (`elizabeth@`),
         **Jing** (`jing@`), **Mark** (`mark@`) and **Vincent** (`vincent@`)
-        are `manager`, full-time, Kestrel Pavilion, Floor Lead, 0 cents/hr, 20
+        are `manager`, full-time, Digipark Sydney, Manager/Supervisor, 0 cents/hr, 20
         annual / 10 sick leave, start `2026-12-27`. The 18 new employees
         **Aneeza Jhulia Sanchez Gutierrez** (`aneeza@`), **Ashley Nie**
         (`ashley@`), **Charleigh Brennan** (`charleigh@`), **Ching Yan Wong**
@@ -651,13 +658,14 @@ fallback everywhere). This file is canonical for `ROADMAP.md` and `TASKS.md`.
         **Nina Ng** (`nina@`), **Nycie Gracia Dushime** (`nycie@`),
         **Pau Matabang** (`pau@`), **Qingru Xu** (`qingru@`), **Raksha**
         (`raksha@`), **Rianna Pereira** (`rianna@`), **Suhaina** (`suhaina@`)
-        and **Zyra** (`zyra@`) are `employee`, casual, Kestrel Pavilion,
-        Reception, 0 cents/hr, 0 annual / 0 sick leave, start `2026-12-27`.
+        and **Zyra** (`zyra@`) are `employee`, casual, Digipark Sydney,
+        Reception and 7D Cinema, 0 cents/hr, 0 annual / 0 sick leave, start
+        `2026-12-27`.
       - The Board-confirmed list is complete: no `Archived` rows and no extra
         accounts.
     - Preflight validates the baseline business/locations/areas (`Kestrel
-      Pavilion`, `North Quay`; Floor Lead, Guest Desk, Reception, Kitchen) and
-      expected existing rows; performs all writes and session revocations in
+      Pavilion` business; `Digipark Sydney` location; the six Phase 12 areas)
+      and expected existing rows; performs all writes and session revocations in
       one atomic batch that rolls back completely on any validation or
       constraint failure; and refuses a second run or conflicting pre-existing
       target email without modifying any row (never resets later changed
@@ -735,8 +743,9 @@ fallback everywhere). This file is canonical for `ROADMAP.md` and `TASKS.md`.
       the migration is safe when legacy rows are already absent. On a fresh
       empty database the migration inserts no area rows (the seed or
       production bootstrap creates the six); fresh production bootstrap
-      (`src/lib/bootstrap.ts`) creates the business, two locations, six
-      areas and private manager whose profile area is `Manager/Supervisor`.
+      (`src/lib/bootstrap.ts`) creates the business, one location
+      (`Digipark Sydney`), six areas and private manager whose profile area is
+      `Manager/Supervisor`.
       The one-time `provision:staff` manifest/preflight/tests are aligned to
       the new baseline names (managers `Manager/Supervisor`, employees
       `Reception and 7D Cinema`) while keeping the exact 24 emails/roles,
@@ -895,10 +904,142 @@ fallback everywhere). This file is canonical for `ROADMAP.md` and `TASKS.md`.
       references) occurs only after Independent Verifier PASS and explicit
       Board release approval per the current policy.
 
+56. **AC-56:** Manager desktop employee-strip assigned-hours counter (Board
+    answers 2026-12-28, `ANSWERS.md` Q-016):
+    - The desktop manager Schedule (≥768px) left-hand drag-and-drop employee
+      strip shows, right next to each active employee's name on the same row,
+      a visible assigned-hours counter formatted to exactly two decimal places
+      with an `hrs` suffix: no assigned hours displays `0.00 hrs`, one hour
+      displays `1.00 hrs`, 7h30m displays `7.50 hrs`, and 7h40m displays
+      `7.67 hrs`. Every active staff item in the strip shows the counter
+      (including those with zero hours); inactive staff remain absent. The
+      counter is rendered inside the existing `employee-list-item` with a
+      stable selector (acceptance contract pins `data-testid=
+      "employee-hours"`, and may include a numeric `data-hours` attribute), no
+      horizontal overflow at 1280px, and existing strip drag-and-drop/name/
+      `data-employee-id` behavior is preserved. Employees and manager mobile
+      pickers do not show the counter (Board selected desktop strip only).
+    - Counting rules: count only shifts assigned to an employee
+      (`employeeId !== null`) whose `date` falls within the **week currently
+      shown on Schedule** (Monday–Sunday `weekStart..weekStart+6`, updating
+      when navigating previous/next/today week or loading a week URL). Count
+      both draft and published assigned shifts; exclude open/unassigned
+      shifts, approved leave, unavailable entries and shifts in other weeks.
+      Paid work hours use the existing shift paid duration — scheduled
+      start-to-end span minus unpaid break, matching schedule cost and
+      `ShiftRecord.durationMinutes` — summed per employee; non-finite or
+      non-positive durations contribute zero. Hours are rounded to the nearest
+      0.01 (half-up from total paid minutes) before display. Existing
+      cross-midnight timing behavior remains unchanged and a shift is
+      attributed wholly to its work date (no overnight-shift week splitting is
+      added; this use case has no overnight shifts). Employee search text does
+      not change the counters.
+    - The location filter scopes the counters: selecting a location counts only
+      that location's shifts in the viewed week; `All locations` totals all
+      locations. Counters refresh immediately without reload after drag/drop
+      assignments, open-shift assignment, reassignment, edit/delete, publish,
+      week navigation and location changes (using the existing schedule reload
+      path). Counter values stay consistent with the manager-only weekly cost
+      scope (draft+published assigned, location-scoped, open excluded).
+    - A pure client/helper implementation (for example
+      `src/lib/schedule-hours.ts` exporting an assigned-hours computation and
+      formatter) is unit-testable for zero/partial/multiple/out-of-week/open
+      and rounding cases; no new API response fields are required and
+      employee-role responses must not gain any new data or UI.
+57. **AC-57:** Single baseline location `Digipark Sydney` and manager-addable
+    locations (Board direction 2026-12-28, `ANSWERS.md` Q-016):
+    - Fresh local seed/reset (`npm run db:reset`) creates exactly one location
+      named `Digipark Sydney` (id 1), with all seeded staff profiles' primary
+      location set to it; the legacy `Kestrel Pavilion` and `North Quay`
+      location rows no longer exist as seeded locations. The seeded business
+      name remains `Kestrel Pavilion` (editable in Settings → Business), and
+      seeded staff emails, roles, rates, areas, leave and all other seed rows
+      stay unchanged; seed/reset remains deterministic and idempotent.
+    - Fresh production bootstrap (`src/lib/bootstrap.ts`) creates the business,
+      exactly one `Digipark Sydney` location (id 1), six areas and the private
+      manager attached to that location; it does not create `North Quay` or a
+      second location. The one-time `provision:staff` manifest/preflight
+      requires `Digipark Sydney` (not `Kestrel Pavilion`/`North Quay`) and
+      attaches all 24 accounts to it, keeping exact emails/roles/names/areas/
+      rates/dates, reuse, atomic rollback, second-run/conflict refusal and
+      secret-free output.
+    - D1-compatible forward-only migration `migrations/007_phase13_location.sql`
+      upgrades existing databases containing the legacy two-location
+      baseline (`Kestrel Pavilion` id 1 and `North Quay` id 2): reassigns all
+      references from the legacy `North Quay` row to the primary baseline
+      location across `employee_profiles.primary_location_id`,
+      `shifts.location_id`, `clock_sessions.location_id`,
+      `timesheet_entries.location_id` and `shift_offers.target_location_id`
+      (preserving every record and FK integrity), renames the primary baseline
+      location in place to `Digipark Sydney` (preserving its id, address and
+      state), then removes the legacy `North Quay` row. Manager-created custom
+      locations and custom areas are preserved untouched; on a fresh empty
+      database the migration inserts no rows (seed/bootstrap create the
+      baseline); on a database already consolidated to `Digipark Sydney` it is
+      a safe no-op; it applies cleanly through both `db.exec` and the
+      split-statement remote D1 migration path.
+    - Managers can continue to add/edit/delete locations easily via the
+      existing Settings → Locations tab on desktop and manager mobile: a
+      manager can create a new location (name/address/state), see it persist
+      after reload and appear in the Schedule location filter and Staff
+      primary-location select, delete an unused location and be blocked from
+      deleting one in use; employees/unauthenticated users remain forbidden
+      from location mutations. Existing location API validation, RBAC and
+      consistent `{ error }` shapes remain intact; tests that previously
+      relied on two seeded locations create a temporary second location via
+      the manager API/locations UI instead (cleaning it up afterward), without
+      weakening coverage.
+    - Production D1 currently has two baseline locations (`Kestrel Pavilion`
+      id 1 with all 24 provisioned profiles, `North Quay` id 2 unreferenced)
+      and no shifts/clock/timesheet rows; after the approved release migration
+      it must have exactly one location `Digipark Sydney` with all 24 profiles
+      and zero orphaned location references, and live manager add/delete of a
+      temporary location must succeed and restore the single baseline.
+58. **AC-58:** Regression, documentation and release for RYA-95:
+    - Documentation is updated consistently: `SPEC.md` (AC-56–AC-58),
+      `ROADMAP.md` Phase 13, `TASKS.md` plan/evidence, `ANSWERS.md` Q-016,
+      `MAP.md`; `README.md` covers the employee-strip assigned-hours counter
+      (desktop, viewed week, paid hours minus breaks, draft+published
+      assigned, location filter, two-decimal `hrs` format) and the single
+      `Digipark Sydney` baseline location plus manager ability to add
+      locations in Settings; `docs/CLOUDFLARE_DEPLOYMENT.md` covers migration
+      `007_phase13_location.sql` (legacy two-location consolidation, references
+      moved, custom locations preserved, safe fresh/already-migrated) and
+      updated bootstrap/provisioning baseline; `AGENTS.md`/layout notes
+      updated as needed. No secrets/credentials committed.
+    - Existing tests/support fixtures are updated for the single location
+      baseline without weakening coverage (`tests/acceptance/ac-01-seed.test.mjs`,
+      `ac-09-to-18-schema.test.mjs`, `ac-19-to-23-schema.test.mjs`,
+      `ac-29-to-32-schema.test.mjs`, `ac-34-gate.test.mjs`,
+      `ac-38-bootstrap-health.test.mjs`, `ac-47-profile-security.test.mjs`,
+      `ac-49-provision-staff.test.mjs`, `ac-51-migration-006.test.mjs`, and
+      E2E fixtures/specs referencing seeded locations, including `e2e/support/`
+      and `e2e/09-schedule.spec.ts`, `e2e/33-phase10-manager-mobile-admin.spec.ts`,
+      `e2e/35-phase12-schedule.spec.ts` and new specs). New Node acceptance
+      tests cover the schedule-hours helper/formatting/rules and migration 007
+      on legacy/fresh/already-migrated/custom-location databases including all
+      five location-referencing tables; Playwright covers the desktop 1280px
+      hours counter (zero/draft+published/open excluded/location filter/week
+      navigation/live drag updates/placement/no overflow) and manager adding
+      and using a new location then deleting it. No `.skip`/`.only`; no
+      assertions weakened.
+    - At the exact phase HEAD: `npm run db:reset`, `npm run lint`,
+      `npm run typecheck`, `npm test`, `npm run build`, `npm run gate`,
+      `npm run test:e2e`, `npm run build:worker`, `git diff --check` and
+      `git status --short` pass; Independent Verifier PASS and
+      assessment-only PR-readiness PASS; at most 3 verify ⇄ fix rounds.
+      Release (merge/push verified HEAD to `main`, approved CI pipeline
+      applying migration 007 to D1, deploy `digipark`, smoke) occurs only
+      after Independent Verifier PASS and explicit Board release approval per
+      the current policy, followed by read-only D1/live verification of the
+      single `Digipark Sydney` location, 24 intact profiles and live hours
+      counter/location-add checks.
+
 ## In scope
 
-- Single-business workspace (one seeded Australian business, two locations,
-  multiple areas/roles, seeded manager + employee accounts, demo credentials).
+- Single-business workspace (one seeded Australian business, one baseline
+  location `Digipark Sydney` expandable by managers, multiple areas/roles,
+  seeded manager + employee accounts, demo credentials).
 - Email/password authentication with server-side sessions and manager/employee
   RBAC; staff/HR management; business settings, locations and areas.
 - Rostering: desktop Week-by-Area schedule grid, mobile weekly/day schedule,
@@ -956,6 +1097,14 @@ fallback everywhere). This file is canonical for `ROADMAP.md` and `TASKS.md`.
   (confirmation before overwrite) and empty (prefilled Add shift dialog)
   targets plus an accessible non-drag Assign fallback on desktop and manager
   mobile.
+- Manager employee hours counter and single baseline location (Board-clarified
+  2026-12-28, RYA-95, `ANSWERS.md` Q-016): desktop manager employee
+  drag-and-drop strip shows each active employee's current-viewed-week
+  assigned paid hours rounded to two decimals with `hrs` suffix; baseline
+  location consolidated to one `Digipark Sydney` location in local seed,
+  production bootstrap/provisioning and existing databases via an in-place
+  migration, with manager Settings → Locations add/edit/delete retained for
+  adding more locations later.
 
 ## Out of scope
 
@@ -994,21 +1143,32 @@ fallback everywhere). This file is canonical for `ROADMAP.md` and `TASKS.md`.
   the Add shift dialog, deleting the last remaining shift area, or permanently
   immutable/locked shift areas (managers may delete/rename areas with the
   documented reassignment flow).
+- Employee assigned-hours counters on mobile/accessible pickers or outside the
+  desktop manager drag-and-drop strip; counting open/unassigned shifts, leave
+  or unavailable entries as work hours; overnight-shift week-boundary
+  splitting (no overnight shifts are used); deleting manager-created custom
+  locations during baseline migration; or renaming the business/brand away
+  from Kestrel Pavilion/harbourline without a separate Board request.
 
 ## Requirements
 
 ### Workspace, seed and credentials
 
 - App brand: **harbourline**. Seeded business: **Kestrel Pavilion**
-  (`Australia/Sydney`, AUD, week starts Monday) with locations **Kestrel
-  Pavilion** and **North Quay**, and the six fixed default shift areas (RYA-84,
-  `ANSWERS.md` Q-015): `Manager/Supervisor` (`#40406d`), `Retail` (`#ba4993`),
-  `Birthday Party` (`#d97706`), `Reception and 7D Cinema` (`#108f6e`),
-  `Guest Experience` (`#1f77bc`), `7D` (`#7c3aed`). Existing databases are
-  upgraded by `migrations/006_phase12_schedule_areas.sql`, which renames the
-  four legacy baseline areas in place (`Floor Lead` → `Manager/Supervisor`,
-  `Guest Desk` → `Guest Experience`, `Reception` → `Reception and 7D Cinema`,
-  `Kitchen` → `Retail`) and adds `Birthday Party` and `7D`.
+  (`Australia/Sydney`, AUD, week starts Monday) with a single baseline location
+  **Digipark Sydney** (RYA-95, `ANSWERS.md` Q-016; managers can add more
+  locations via Settings → Locations), and the six fixed default shift areas
+  (RYA-84, `ANSWERS.md` Q-015): `Manager/Supervisor` (`#40406d`), `Retail`
+  (`#ba4993`), `Birthday Party` (`#d97706`), `Reception and 7D Cinema`
+  (`#108f6e`), `Guest Experience` (`#1f77bc`), `7D` (`#7c3aed`). Existing
+  databases are upgraded by `migrations/006_phase12_schedule_areas.sql`, which
+  renames the four legacy baseline areas in place (`Floor Lead` →
+  `Manager/Supervisor`, `Guest Desk` → `Guest Experience`, `Reception` →
+  `Reception and 7D Cinema`, `Kitchen` → `Retail`) and adds `Birthday Party`
+  and `7D`; `migrations/007_phase13_location.sql` consolidates the legacy
+  two-location baseline (`Kestrel Pavilion` + `North Quay`) to the single
+  `Digipark Sydney` location while preserving references and custom
+  locations.
 - Seeded accounts (all passwords `demo1234`, hashed in SQLite; documented in
   `README.md`):
   - manager: `maya@kestrel.test` (Maya Lin, manager, $45.00/hr,
@@ -1148,6 +1308,19 @@ Timesheets plus access to profile/leave/availability/payroll as role allows.
   employee chooser with identical semantics (≥40px mobile target, visible
   focus, Escape closes, `role="alert"` errors, focus restored). Dropping
   elsewhere does nothing and drag-over is visually indicated.
+- **Employee strip assigned hours (AC-56; RYA-95, `ANSWERS.md` Q-016):**
+  desktop manager employee strip items show a counter right beside each
+  active employee's name, computed for the viewed Monday–Sunday week from
+  assigned draft+published shifts (paid start-to-end minus unpaid break) in
+  the selected location scope, excluding open shifts/leave/unavailable; values
+  round to the nearest 0.01 and render as `0.00 hrs`, `1.00 hrs`, etc.,
+  updating live after schedule mutations/week/location changes.
+- **Single baseline location (AC-57; RYA-95):** local seed, production
+  bootstrap and `provision:staff` baseline use one `Digipark Sydney` location
+  for all seeded/provisioned staff; migration `007_phase13_location.sql`
+  consolidates legacy two-location databases preserving all references and
+  custom locations; managers keep Settings → Locations add/edit/delete so new
+  locations are easy to create and use.
 - **Privacy/RBAC and regression:** all area mutations and schedule cost
   remain manager-only server-side; employee/unauthenticated responses stay
   401/403 as before; existing schedule CRUD/open-shift/offer/swap/mobile

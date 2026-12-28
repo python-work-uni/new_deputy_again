@@ -1,6 +1,6 @@
 # Project roadmap
 
-Canonical acceptance criteria live in [SPEC.md](SPEC.md) (`AC-1`–`AC-55`).
+Canonical acceptance criteria live in [SPEC.md](SPEC.md) (`AC-1`–`AC-58`).
 Phases are ordered so each has a demonstrable outcome and its own single phase
 branch (`factory/phase-N-<slug>`). Each phase is executed only after the
 previous phase reaches a verified `PASS`, with the per-phase Acceptance →
@@ -19,7 +19,11 @@ email/password changes with all-session sign-out. Phase 12 (RYA-84,
 Board-clarified 2026-12-28) replaces the default areas with six fixed shift
 areas, adds inline manager area management with reassignment, manager-only
 daily/weekly base-rate cost on the schedule, and a left employee list with
-desktop drag-and-drop assignment plus accessible fallback.
+desktop drag-and-drop assignment plus accessible fallback. Phase 13 (RYA-95,
+Board-clarified 2026-12-28) adds the per-employee current-week assigned-hours
+counter to that desktop employee strip and consolidates the baseline/production
+location to a single `Digipark Sydney` location with manager-addable locations
+retained.
 
 ## Phase 1: Foundation, authentication, staff/HR and design shell
 
@@ -1103,3 +1107,137 @@ AC-51, AC-52, AC-53, AC-54, AC-55; cumulative regression of AC-1–AC-50.
   build/deploy `digipark` → `smoke:live`) green; read-only D1 verification of
   areas and references; live `https://digipark.digipark.workers.dev`
   health/login/manager schedule checks.
+
+## Phase 13: Employee strip assigned-hours counter and single Digipark Sydney baseline (RYA-95)
+
+**Status:** PLANNED (Zone 1) — awaiting Board approval of SPEC AC-56–AC-58 and
+this Phase 13 plan (clarification answers recorded in `ANSWERS.md` Q-016,
+interaction `14b1437e-c8fb-4e5e-8d69-8e788621eee3`).
+
+**Branch:** `factory/phase-13-hours-counter-digipark-sydney` (from `main`
+`b4091a3` + the RYA-95 planning commit)
+
+### Outcome
+
+Managers see at a glance how many hours each active employee is assigned in
+the schedule week they are viewing: every item in the desktop drag-and-drop
+employee strip shows a two-decimal `X.XX hrs` counter right beside the
+employee's name (for example `0.00 hrs`, `1.00 hrs`, `7.67 hrs`), scoped to
+the viewed Monday–Sunday week and selected location, counting draft and
+published assigned paid shifts minus unpaid breaks, excluding open shifts and
+leave, and refreshing immediately after drag/drop and other schedule edits.
+The seeded and production baseline is consolidated to one **Digipark Sydney**
+location (migration 007 moves any legacy `North Quay` references, renames the
+primary location in place, and preserves manager-created custom locations),
+while managers keep the existing easy Settings → Locations add/edit/delete
+flow to create more locations later.
+
+### Included work
+
+- **Assigned-hours counter (AC-56):** add a pure helper module (for example
+  `src/lib/schedule-hours.ts`) computing per-employee paid minutes for the
+  viewed week (`weekStart..weekStart+6`, assigned draft+published shifts only,
+  open/leave/unavailable excluded, positive durations, `durationMinutes`
+  already equals end−start−unpaid break) and formatting rounded-to-0.01 hours
+  as `0.00 hrs`; wire it into the desktop manager employee strip in
+  `ScheduleClient.tsx` so each active employee item shows the counter inline
+  next to the name with stable test selectors (`data-testid="employee-hours"`,
+  optional `data-hours`), updating via the existing reload path after
+  assignments/edits/publish/week/location changes; CSS in `globals.css` uses
+  tabular numerals and preserves no horizontal overflow at 1280px; desktop
+  strip only (mobile/accessible pickers unchanged).
+- **Single location baseline + migration 007 (AC-57):** update
+  `src/lib/seed.ts` to one location `Digipark Sydney` (id 1; preserve
+  address/state fields) and all seeded staff profiles to primary location id
+  1; update `src/lib/bootstrap.ts` fresh production baseline to one
+  `Digipark Sydney` location; update `src/lib/provision-staff.ts`
+  `REQUIRED_LOCATIONS`/manifest/preflight to `Digipark Sydney` for all 24
+  accounts (keep exact emails/roles/names/areas/rates/dates/reuse/refusal/
+  atomicity/secret-free behavior); add D1-compatible forward-only
+  `migrations/007_phase13_location.sql` that moves all references from legacy
+  `North Quay` to the primary legacy baseline location across
+  `employee_profiles`, `shifts`, `clock_sessions`, `timesheet_entries` and
+  `shift_offers`, renames the primary location to `Digipark Sydney` in place
+  (preserving id/address/state), then deletes only the legacy `North Quay`
+  row, leaving custom locations/areas untouched and inserting nothing on an
+  empty fresh schema or already-consolidated DB. Retain/verify Settings →
+  Locations manager add/edit/delete and use of newly added locations in
+  Schedule filter/Staff form; tests previously needing two seeded locations
+  create/clean up a temporary location through the manager API/UI.
+- **Tests, docs and release (AC-58):** new Node acceptance tests for the
+  hours helper/formatting/rules and migration 007 (legacy with references in
+  all five tables, custom locations preserved, fresh empty, already
+  migrated/idempotent, D1 split-statement path, orphan checks); new Playwright
+  spec for the desktop hours counter (zero/draft+published/open excluded/
+  location filter/week navigation/live drag updates/placement/no overflow)
+  and manager add/use/delete temporary location; update superseded location
+  assertions in existing Node/E2E fixtures/specs without weakening; update
+  `README.md`, `docs/CLOUDFLARE_DEPLOYMENT.md`, `AGENTS.md` as needed, and
+  planning docs after verifier PASS; release only after Independent Verifier
+  PASS and explicit Board release approval (merge/push, CI deploy applying
+  migration 007, live/read-only D1 verification).
+
+### Acceptance criteria covered
+
+AC-56, AC-57, AC-58; cumulative regression of AC-1–AC-55 with superseded
+baseline location assertions updated (single `Digipark Sydney` location).
+
+### Dependencies and risks
+
+- `main` is at released `b4091a3` (Phase 12 complete). Production D1 read-only
+  probe on 2026-12-28 confirmed two baseline locations (`Kestrel Pavilion` id
+  1 with all 24 profiles, `North Quay` id 2 unreferenced), 0 shifts, 0
+  clock/timesheet rows; migration 007 must still move references defensively
+  for any legacy/local DB fixture and preserve FK integrity across all five
+  referencing tables.
+- The baseline location name appears across Node tests, E2E specs/fixtures and
+  docs; acceptance must inventory every occurrence and update it without
+  weakening coverage, distinguishing business-name/site prose (`Kestrel
+  Pavilion`, which stays editable as business name) from location selectors
+  (now `Digipark Sydney` or a manager-created temporary location).
+- Pre-existing schedule-hours files that appeared before RYA-95 planning were
+  committed outside the Zone 2 chain as `b57c57c` on side branch
+  `factory/phase-13-employee-hours-counter` (hours counter only, tests labelled
+  RYA-93, no Digipark Sydney/location work). That commit is unverified, is not
+  part of this plan's base, and is preserved untouched but excluded from the
+  Phase 13 branch (which starts from `main` `b4091a3` + the RYA-95 planning
+  commit); the Acceptance Engineer must author the red tests and contract on
+  the Phase 13 branch without bypassing the red-test-first chain.
+- Existing manager Settings → Locations add/edit/delete already exists and
+  must keep working on desktop and mobile; no new location UI is required,
+  but tests must prove a manager can add a location and use it in Schedule/
+  Staff and that employee/unauthenticated mutation remains forbidden.
+- Hours counter must not leak cost/rate data or appear for employees/mobile;
+  rounding must be deterministic (`Math.round(totalPaidMinutes * 100 / 60)`
+  or equivalent integer arithmetic) so e.g. 40m = `0.67 hrs`, 460m = `7.67 hrs`;
+  existing Phase 12 drag/drop/cost tests must stay green.
+
+### Exit criteria
+
+- AC-56–AC-58 satisfied: desktop manager strip counter exact per Board
+  answers with live updates and no overflow; local seed, bootstrap,
+  `provision:staff` and migration 007 yield one `Digipark Sydney` baseline
+  location with intact references/custom locations and retained manager
+  add/edit/delete; docs/tests updated without weakening.
+- At exact Phase 13 HEAD: `npm run db:reset`, `npm run lint`,
+  `npm run typecheck`, `npm test`, `npm run build`, `npm run gate`,
+  `npm run test:e2e`, `npm run build:worker`, `git diff --check` and
+  `git status --short` pass; Independent Verifier PASS and assessment-only
+  PR-readiness PASS; at most 3 verify ⇄ fix rounds.
+- After explicit Board release approval: verified HEAD merged/pushed to
+  `main`, GitHub Actions deploy run green (gate → remote D1 migration 007 →
+  Worker build/deploy `digipark` → smoke), read-only D1 verification confirms
+  one `Digipark Sydney` location with 24 intact profiles and zero orphans, and
+  live hours counter/location-add smoke checks pass.
+
+### Validation
+
+- Automated: `npm run db:reset`; `npm run lint`; `npm run typecheck`;
+  `npm test`; `npm run build`; `npm run gate`; `npm run test:e2e`;
+  `npm run build:worker`; `git diff --check`; `git status --short`; targeted
+  Phase 13 Node/Playwright specs; `Remote D1 migration probe` via
+  `npm run db:migrate:remote` during approved release only.
+- Manual/post-release: read-only production D1 query for locations, profiles,
+  counts and orphans; live manager desktop 1280px schedule hours counter
+  (zero/draft+published/drag assignment/week switch) and Settings add/delete
+  temporary location at `https://digipark.digipark.workers.dev`.

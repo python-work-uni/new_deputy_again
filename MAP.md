@@ -9,6 +9,19 @@ available as a desktop website and installable mobile PWA.
 
 ## Frontier
 
+Phase 13 — employee strip assigned-hours counter and single baseline
+`Digipark Sydney` location (RYA-95) — is PLANNED in Zone 1 and awaiting Board
+approval of SPEC AC-56–AC-58 and the Phase 13 plan. Board answers to all seven
+clarification questions are recorded in `ANSWERS.md` Q-016 (interaction
+`14b1437e-c8fb-4e5e-8d69-8e788621eee3`, answered 2026-12-28): viewed Schedule
+week; paid time minus unpaid break; draft + published assigned shifts;
+counter follows location filter; desktop drag-and-drop strip only; nearest
+0.01 hrs with two decimals + `hrs`; no special overnight handling; one
+baseline location named `Digipark Sydney` with manager add-location flow
+retained. Planning branch target is
+`factory/phase-13-hours-counter-digipark-sydney` from `main` `b4091a3`; no
+Zone 2 sub-issues exist until the Board approves the plan.
+
 Phase 12 manager schedule cost, configurable shift areas and drag-and-drop
 assignment (RYA-84) is COMPLETE and released (main deploy of `69c6073`;
 GitHub Actions run `52210276015` green with migration `006_phase12_schedule_areas`
@@ -32,8 +45,8 @@ None.
 
 ## Fog
 
-None for Phase 12; planning details are pinned in `SPEC.md` (AC-1–AC-55),
-`ANSWERS.md` (Q-001–Q-015), `ROADMAP.md` (phases 1–12) and `TASKS.md`.
+None for Phase 13; planning details are pinned in `SPEC.md` (AC-1–AC-58),
+`ANSWERS.md` (Q-001–Q-016), `ROADMAP.md` (phases 1–13) and `TASKS.md`.
 
 ## Completed
 
@@ -52,3 +65,4 @@ None for Phase 12; planning details are pinned in `SPEC.md` (AC-1–AC-55),
 - [x] [Manager mobile UI/UX parity](ANSWERS.md#q-013-manager-mobile-uiux-parity-rya-66) (`Q-013`) — manager mobile only; same simplified clock card; 4-tab pill + drawer + Home links; all manager routes; same theme/festive preferences.
 - [x] [Production staff onboarding and self-service account changes](ANSWERS.md#q-014-production-staff-onboarding-and-self-service-account-changes-rya-78) (`Q-014`) — 24 listed accounts only; reuse manager01→digipark@ and keep ryan@ as RYAN; first-name lowercase emails; exact `Demo1234` for them and new Staff; in-app confirm + current password; all-session sign-out; blank last names for single-word names; safe placeholder profiles.
 - [x] [Manager schedule cost, shift areas and drag-and-drop assignment](ANSWERS.md#q-015-manager-schedule-cost-shift-areas-and-drag-and-drop-assignment-rya-84) (`Q-015`) — six unique fixed areas replacing legacy defaults; reassignment-aware delete; inline Schedule + Settings area management; base-rate all-assigned daily/weekly cost; desktop columns + mobile selected day/week; desktop drag-and-drop with accessible fallback; empty cell opens prefilled Add shift dialog.
+- [x] [Employee strip assigned-hours counter and Digipark Sydney baseline location](ANSWERS.md#q-016-employee-strip-assigned-hours-counter-and-digipark-sydney-baseline-location-rya-95) (`Q-016`) — viewed week; paid time minus unpaid break; draft+published assigned; follows location filter; desktop strip only; nearest 0.01 `X.XX hrs`; no overnight splitting; one baseline location `Digipark Sydney` with manager-addable locations retained.
