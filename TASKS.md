@@ -3,14 +3,15 @@
 ## Current phase
 
 **Phase 12 — Manager schedule cost, configurable shift areas and drag-and-drop
-assignment (RYA-84)** — PLANNED (Zone 1) — awaiting Board approval of SPEC
-AC-51–AC-55 and the Phase 12 plan. Branch
+assignment (RYA-84)** — IN PROGRESS (Zone 2). Branch
 `factory/phase-12-schedule-areas-cost-dragdrop` from `main` `1185135` + the
-RYA-84 planning commit. Board answered all seven clarification questions on
-2026-12-28 (interaction `5a93b57d-e798-4779-9a19-c3f9ab9dce2d`, recorded in
-`ANSWERS.md` Q-015). No Phase 12 execution sub-issues exist yet; after plan
-approval the chain is Acceptance → Implement → Independent Verifier on the
-phase branch with the max-3 verify ⇄ fix cap.
+RYA-84 planning commit `1578498` + this Board-approval record. Board answered
+all seven clarification questions on 2026-12-28 (interaction
+`5a93b57d-e798-4779-9a19-c3f9ab9dce2d`, recorded in `ANSWERS.md` Q-015) and
+approved the Zone 1 plan (interaction `0458b0e1-930c-4bc4-9587-40e670f5a7e5`,
+accepted 2026-12-28). Zone 2 chain: Acceptance → Implement → Independent
+Verifier on the phase branch with the max-3 verify ⇄ fix cap; release remains
+behind a separate Board gate.
 
 **Phase 11 — Production staff onboarding and confirmed self-service account
 changes (RYA-78)** — COMPLETE. Branch
@@ -5943,7 +5944,7 @@ Lead inspected possible legacy area references across seed, bootstrap,
    prefilled with employee/date/area (location = viewed location or default);
    no shift written until Save.
 
-## Phase 12 tasks (planned — awaiting Board approval)
+## Phase 12 tasks (Board-approved 2026-12-28)
 
 Phase 12 implements AC-51–AC-55 on branch
 `factory/phase-12-schedule-areas-cost-dragdrop` from `main` `1185135` + the

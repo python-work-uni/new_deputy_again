@@ -952,9 +952,10 @@ and manager mobile Deputy behavior preserved).
 
 ## Phase 12: Manager schedule cost, configurable shift areas and drag-and-drop assignment (RYA-84)
 
-**Status:** PLANNED (Zone 1) — awaiting Board approval of SPEC AC-51–AC-55
-and this Phase 12 plan (clarification answers recorded in `ANSWERS.md`
-Q-015, interaction `5a93b57d-e798-4779-9a19-c3f9ab9dce2d`).
+**Status:** IN PROGRESS (Zone 2) — Board approved SPEC AC-51–AC-55 and this
+Phase 12 plan (interaction `0458b0e1-930c-4bc4-9587-40e670f5a7e5`, accepted
+2026-12-28; clarification answers recorded in `ANSWERS.md` Q-015,
+interaction `5a93b57d-e798-4779-9a19-c3f9ab9dce2d`).
 
 **Branch:** `factory/phase-12-schedule-areas-cost-dragdrop` (from `main`
 `1185135` + the RYA-84 planning commit)

@@ -12,15 +12,19 @@ available as a desktop website and installable mobile PWA.
 Phase 12 manager schedule cost, configurable shift areas and drag-and-drop
 assignment (RYA-84): Board answered the seven clarification questions
 (`ANSWERS.md` Q-015, interaction
-`5a93b57d-e798-4779-9a19-c3f9ab9dce2d`); Zone 1 `SPEC.md` AC-51–AC-55,
-`ROADMAP.md` Phase 12 and `TASKS.md` P12-T1..P12-T5 are drafted and awaiting
-Board approval of the Zone 1 plan before any Phase 12 execution sub-issues
-are created. Phase 11 (RYA-78) is released and the 24 production accounts
-are provisioned (main `1185135`).
+`5a93b57d-e798-4779-9a19-c3f9ab9dce2d`) and approved the Zone 1 plan
+(`SPEC.md` AC-51–AC-55, `ROADMAP.md` Phase 12, `TASKS.md` P12-T1..P12-T5;
+interaction `0458b0e1-930c-4bc4-9587-40e670f5a7e5`, accepted 2026-12-28).
+Zone 2 execution is under way on branch
+`factory/phase-12-schedule-areas-cost-dragdrop` (Acceptance → Implement →
+Independent Verifier; release behind a separate Board gate). Phase 11
+(RYA-78) is released and the 24 production accounts are provisioned
+(main `1185135`).
 
 ## Blocked
 
-None. (Board Zone 1 plan approval is a waiting gate, not a blocker.)
+None. (Zone 2 runs the phase chain; release remains gated on Independent
+Verifier PASS and explicit Board approval.)
 
 ## Fog
 
