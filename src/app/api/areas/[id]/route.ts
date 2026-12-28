@@ -16,6 +16,19 @@ interface IdContext {
   params: Promise<{ id: string }>;
 }
 
+function parseReplacementAreaId(raw: string | null): number | undefined {
+  if (raw === null || raw.trim() === "") return undefined;
+  const value = raw.trim();
+  if (!/^[1-9]\d*$/.test(value)) {
+    throw new ApiError(400, "Invalid replacementAreaId");
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed)) {
+    throw new ApiError(400, "Invalid replacementAreaId");
+  }
+  return parsed;
+}
+
 export async function PATCH(request: Request, context: IdContext) {
   return withApi(async () => {
     await requireApiManager();
@@ -38,16 +51,14 @@ export async function PATCH(request: Request, context: IdContext) {
   });
 }
 
-export async function DELETE(_request: Request, context: IdContext) {
+export async function DELETE(request: Request, context: IdContext) {
   return withApi(async () => {
     await requireApiManager();
     const { id: rawId } = await context.params;
     const id = parseIdParam(rawId);
-    const result = await deleteAreaRecord(id);
-    if (result === "not_found") throw new ApiError(404, "Area not found");
-    if (result === "in_use") {
-      throw new ApiError(409, "Area is in use by staff and cannot be deleted");
-    }
-    return NextResponse.json({ ok: true });
+    const url = new URL(request.url);
+    const replacementAreaId = parseReplacementAreaId(url.searchParams.get("replacementAreaId"));
+    const result = await deleteAreaRecord(id, replacementAreaId);
+    return NextResponse.json(result);
   });
 }

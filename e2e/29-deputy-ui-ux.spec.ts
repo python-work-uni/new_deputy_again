@@ -163,7 +163,7 @@ test.describe("Deputy employee mobile UI/UX", () => {
       await expect(ownRow).toBeVisible();
       await expect(ownRow).toContainText(/owen/i);
       await expect(ownRow).toContainText(/11:00 am - 7:00 pm/i);
-      await expect(ownRow).toContainText(/floor lead/i);
+      await expect(ownRow).toContainText(/manager\/supervisor/i);
 
       await page.locator(".hl-dep-datebar-label").click();
       await expect(page.locator('[data-testid="deputy-month-calendar"]')).toBeVisible();
@@ -184,7 +184,7 @@ test.describe("Deputy employee mobile UI/UX", () => {
       await expect(page).toHaveURL(new RegExp(`/shifts/${own.id}$`));
       await expect(page.locator(".dep-shift-page")).toContainText(/august 2028/i);
       await expect(page.locator(".dep-shift-page")).toContainText(/11:00 am – 7:00 pm/i);
-      await expect(page.locator(".dep-shift-page")).toContainText(/floor lead/i);
+      await expect(page.locator(".dep-shift-page")).toContainText(/manager\/supervisor/i);
       await expect(page.locator(".dep-shift-page")).toContainText(/guest experience until 6pm/i);
       await expect(page.getByRole("button", { name: /^can'?t work$/i })).toBeVisible();
 

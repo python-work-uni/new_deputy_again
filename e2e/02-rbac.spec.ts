@@ -169,9 +169,11 @@ test("AC-3 / AC-4: employee can only read/edit own profile and cannot escalate r
   const tessaAfter = staffAfter.find((s) => s.email === "tessa@kestrel.test")!;
   expect(owenAfter).toEqual(owen);
   expect(tessaAfter).toEqual(tessa);
-  const ownAfter = expectJsonContent(await employee.get("/api/profile"), 200).profile;
+  const ownAfterRes = await employee.get("/api/profile");
+  const ownAfter = expectJsonContent(ownAfterRes, 200).profile;
   expect(ownAfter.role).toBe("employee");
-  expect(Number(ownAfter.hourlyRateCents)).toBe(Number(owen.hourlyRateCents));
+  expect(ownAfter).not.toHaveProperty("hourlyRateCents");
+  expect(ownAfterRes.text).not.toContain("hourlyRateCents");
 });
 
 test("AC-3: manager pages load for a manager session; employee page redirect keeps /home working", async ({ page }) => {

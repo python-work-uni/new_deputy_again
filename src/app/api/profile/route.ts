@@ -3,15 +3,24 @@ import { requireApiUser } from "@/lib/auth";
 import { ApiError, parseJsonBody, withApi } from "@/lib/errors";
 import { getStaffById, updateProfileFields } from "@/lib/store";
 import { expectString, hasOwn, rejectUnknownKeys } from "@/lib/validation";
+import type { SessionUser } from "@/lib/session";
+import type { StaffRecord } from "@/lib/store";
 
 export const runtime = "nodejs";
+
+function profileResponse(profile: StaffRecord, user: SessionUser): Omit<StaffRecord, "hourlyRateCents"> & { hourlyRateCents?: number } {
+  if (user.role === "manager") return profile;
+  const safe: Partial<StaffRecord> = { ...profile };
+  delete safe.hourlyRateCents;
+  return safe as Omit<StaffRecord, "hourlyRateCents">;
+}
 
 export async function GET() {
   return withApi(async () => {
     const user = await requireApiUser();
     const profile = await getStaffById(user.id);
     if (!profile) throw new ApiError(404, "Profile not found");
-    return NextResponse.json({ profile });
+    return NextResponse.json({ profile: profileResponse(profile, user) });
   });
 }
 
@@ -41,6 +50,6 @@ export async function PATCH(request: Request) {
     }
 
     const profile = await updateProfileFields(user.id, preferredName, phone);
-    return NextResponse.json({ profile });
+    return NextResponse.json({ profile: profileResponse(profile, user) });
   });
 }

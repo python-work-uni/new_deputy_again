@@ -1,4 +1,5 @@
 import { getDb } from "./db";
+import { ApiError } from "./errors";
 import { hashPassword } from "./password";
 import type { SqlStatement } from "./sql";
 import type { EmploymentTypeValue, RoleValue, WeekStartValue } from "./validation";
@@ -51,6 +52,25 @@ export interface AreaRecord {
   id: number;
   name: string;
   colour: string;
+}
+
+export interface AreaUsageRecord extends AreaRecord {
+  staffCount: number;
+  shiftCount: number;
+  clockSessionCount: number;
+  timesheetEntryCount: number;
+}
+
+export interface DeleteAreaResult {
+  ok: true;
+  deletedAreaId: number;
+  replacementAreaId: number | null;
+  moved: {
+    staffCount: number;
+    shiftCount: number;
+    clockSessionCount: number;
+    timesheetEntryCount: number;
+  };
 }
 
 export interface StaffFilters {
@@ -437,6 +457,30 @@ export async function listAreas(): Promise<AreaRecord[]> {
   }));
 }
 
+export async function listAreasWithUsage(): Promise<AreaUsageRecord[]> {
+  const db = await getDb();
+  const rows = await db
+    .prepare(
+      `SELECT a.id, a.name, a.colour,
+              (SELECT COUNT(*) FROM employee_profiles ep WHERE ep.area_id = a.id) AS staff_count,
+              (SELECT COUNT(*) FROM shifts s WHERE s.area_id = a.id) AS shift_count,
+              (SELECT COUNT(*) FROM clock_sessions cs WHERE cs.area_id = a.id) AS clock_session_count,
+              (SELECT COUNT(*) FROM timesheet_entries te WHERE te.area_id = a.id) AS timesheet_entry_count
+         FROM areas a
+        ORDER BY a.id ASC`,
+    )
+    .all<Row>();
+  return rows.map((row) => ({
+    id: Number(row.id),
+    name: String(row.name),
+    colour: String(row.colour),
+    staffCount: Number(row.staff_count ?? 0),
+    shiftCount: Number(row.shift_count ?? 0),
+    clockSessionCount: Number(row.clock_session_count ?? 0),
+    timesheetEntryCount: Number(row.timesheet_entry_count ?? 0),
+  }));
+}
+
 export async function getAreaById(id: number): Promise<AreaRecord | null> {
   const db = await getDb();
   const row = await db
@@ -447,11 +491,38 @@ export async function getAreaById(id: number): Promise<AreaRecord | null> {
   return { id: Number(row.id), name: String(row.name), colour: String(row.colour) };
 }
 
+function normalizeAreaInput(input: { name: string; colour: string }): { name: string; colour: string } {
+  return { name: input.name.trim(), colour: input.colour.trim().toLowerCase() };
+}
+
+async function assertAreaNameAvailable(
+  name: string,
+  excludeId?: number,
+): Promise<void> {
+  const db = await getDb();
+  const row =
+    excludeId === undefined
+      ? await db
+          .prepare("SELECT id FROM areas WHERE lower(name) = lower(?) LIMIT 1")
+          .bind(name)
+          .first<Row>()
+      : await db
+          .prepare("SELECT id FROM areas WHERE lower(name) = lower(?) AND id != ? LIMIT 1")
+          .bind(name, excludeId)
+          .first<Row>();
+  if (row) {
+    throw new ApiError(409, "An area with this name already exists");
+  }
+}
+
 export async function createArea(input: { name: string; colour: string }): Promise<AreaRecord> {
   const db = await getDb();
+  const { name, colour } = normalizeAreaInput(input);
+  if (name.length === 0) throw new ApiError(400, "name is required");
+  await assertAreaNameAvailable(name);
   const result = await db
     .prepare("INSERT INTO areas (name, colour) VALUES (?, ?)")
-    .bind(input.name, input.colour)
+    .bind(name, colour)
     .run();
   return (await getAreaById(Number(result.lastInsertRowid)))!;
 }
@@ -461,22 +532,87 @@ export async function updateAreaRecord(
   input: { name: string; colour: string },
 ): Promise<AreaRecord> {
   const db = await getDb();
+  const existing = await getAreaById(id);
+  if (!existing) throw new ApiError(404, "Area not found");
+  const { name, colour } = normalizeAreaInput(input);
+  if (name.length === 0) throw new ApiError(400, "name is required");
+  await assertAreaNameAvailable(name, id);
   await db
     .prepare("UPDATE areas SET name = ?, colour = ? WHERE id = ?")
-    .bind(input.name, input.colour, id)
+    .bind(name, colour, id)
     .run();
   return (await getAreaById(id))!;
 }
 
-export async function deleteAreaRecord(id: number): Promise<"deleted" | "not_found" | "in_use"> {
+export async function deleteAreaRecord(
+  id: number,
+  replacementAreaId?: number,
+): Promise<DeleteAreaResult> {
   const db = await getDb();
-  const exists = await db.prepare("SELECT id FROM areas WHERE id = ?").bind(id).first();
-  if (!exists) return "not_found";
-  const refs = await db
-    .prepare("SELECT COUNT(*) AS count FROM employee_profiles WHERE area_id = ?")
-    .bind(id)
-    .first<Row>();
-  if (Number(refs?.count ?? 0) > 0) return "in_use";
-  await db.batch([db.prepare("DELETE FROM areas WHERE id = ?").bind(id)]);
-  return "deleted";
+  const existing = await getAreaById(id);
+  if (!existing) throw new ApiError(404, "Area not found");
+
+  const countRow = await db.prepare("SELECT COUNT(*) AS count FROM areas").first<Row>();
+  if (Number(countRow?.count ?? 0) <= 1) {
+    throw new ApiError(409, "At least one area must remain; cannot delete the last remaining area");
+  }
+
+  if (replacementAreaId !== undefined) {
+    if (!Number.isInteger(replacementAreaId) || replacementAreaId <= 0) {
+      throw new ApiError(400, "replacementAreaId must be a positive integer");
+    }
+    if (replacementAreaId === id) {
+      throw new ApiError(400, "Replacement area must be different from the area being deleted");
+    }
+    const replacement = await getAreaById(replacementAreaId);
+    if (!replacement) throw new ApiError(404, "Replacement area not found");
+  }
+
+  const moved = {
+    staffCount: 0,
+    shiftCount: 0,
+    clockSessionCount: 0,
+    timesheetEntryCount: 0,
+  };
+  const tables: Array<{ key: keyof typeof moved; table: string }> = [
+    { key: "staffCount", table: "employee_profiles" },
+    { key: "shiftCount", table: "shifts" },
+    { key: "clockSessionCount", table: "clock_sessions" },
+    { key: "timesheetEntryCount", table: "timesheet_entries" },
+  ];
+  for (const entry of tables) {
+    const row = await db
+      .prepare(`SELECT COUNT(*) AS count FROM ${entry.table} WHERE area_id = ?`)
+      .bind(id)
+      .first<Row>();
+    moved[entry.key] = Number(row?.count ?? 0);
+  }
+  const inUse =
+    moved.staffCount + moved.shiftCount + moved.clockSessionCount + moved.timesheetEntryCount > 0;
+  if (inUse && replacementAreaId === undefined) {
+    throw new ApiError(
+      409,
+      "Area is in use; choose a replacement area before deleting it",
+    );
+  }
+
+  const statements: SqlStatement[] = [];
+  if (replacementAreaId !== undefined) {
+    for (const entry of tables) {
+      statements.push(
+        db
+          .prepare(`UPDATE ${entry.table} SET area_id = ? WHERE area_id = ?`)
+          .bind(replacementAreaId, id),
+      );
+    }
+  }
+  statements.push(db.prepare("DELETE FROM areas WHERE id = ?").bind(id));
+  await db.batch(statements);
+
+  return {
+    ok: true,
+    deletedAreaId: id,
+    replacementAreaId: replacementAreaId ?? null,
+    moved,
+  };
 }

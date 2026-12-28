@@ -3,6 +3,13 @@
 import { useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import type { AreaRecord, BusinessSettings, LocationRecord } from "@/lib/store";
+import {
+  AreaDeleteDialog,
+  areaUsageCounts,
+  areaUsageText,
+  type AreaDeleteResult,
+  type AreaOptionWithUsage,
+} from "@/components/AreaManagement";
 
 type TabKey = "profile" | "business" | "locations" | "areas";
 
@@ -37,18 +44,19 @@ export function SettingsClient({
 }: {
   initialSettings: BusinessSettings;
   initialLocations: LocationRecord[];
-  initialAreas: AreaRecord[];
+  initialAreas: AreaOptionWithUsage[];
 }) {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState<TabKey>("profile");
   const [settings, setSettings] = useState(initialSettings);
   const [locations, setLocations] = useState(initialLocations);
-  const [areas, setAreas] = useState(initialAreas);
+  const [areas, setAreas] = useState<AreaOptionWithUsage[]>(initialAreas);
   const [error, setError] = useState<string | null>(null);
   const [savedMessage, setSavedMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [locationForm, setLocationForm] = useState<LocationFormState | null>(null);
   const [areaForm, setAreaForm] = useState<AreaFormState | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<AreaOptionWithUsage | null>(null);
 
   function selectTab(tab: TabKey) {
     setActiveTab(tab);
@@ -141,6 +149,19 @@ export function SettingsClient({
     }
   }
 
+  async function refreshAreas() {
+    try {
+      const response = await fetch("/api/areas");
+      if (!response.ok) return;
+      const data = (await response.json().catch(() => ({}))) as {
+        areas?: AreaOptionWithUsage[];
+      };
+      if (Array.isArray(data.areas)) setAreas(data.areas);
+    } catch {
+      // Keep the current local rows when a background refresh fails.
+    }
+  }
+
   async function saveArea(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!areaForm) return;
@@ -161,11 +182,32 @@ export function SettingsClient({
       const saved = data.area;
       setAreas((current) =>
         areaForm.mode === "new"
-          ? [...current, saved]
-          : current.map((item) => (item.id === saved.id ? saved : item)),
+          ? [
+              ...current,
+              {
+                ...saved,
+                staffCount: 0,
+                shiftCount: 0,
+                clockSessionCount: 0,
+                timesheetEntryCount: 0,
+              },
+            ]
+          : current.map((item) =>
+              item.id === saved.id
+                ? {
+                    ...item,
+                    ...saved,
+                    staffCount: item.staffCount,
+                    shiftCount: item.shiftCount,
+                    clockSessionCount: item.clockSessionCount,
+                    timesheetEntryCount: item.timesheetEntryCount,
+                  }
+                : item,
+            ),
       );
       setAreaForm(null);
       setSavedMessage("Area saved.");
+      void refreshAreas();
     } catch {
       setError("Network error: could not save area right now. Check your connection.");
     } finally {
@@ -173,24 +215,33 @@ export function SettingsClient({
     }
   }
 
-  async function deleteArea(area: AreaRecord) {
+  function handleAreaDeleted(result: AreaDeleteResult) {
+    const target = deleteTarget;
+    setDeleteTarget(null);
     setError(null);
     setSavedMessage(null);
-    if (!window.confirm(`Delete ${area.name}?`)) return;
-    setBusy(true);
-    try {
-      const response = await fetch(`/api/areas/${area.id}`, { method: "DELETE" });
-      const data = (await response.json()) as { error?: string };
-      if (!response.ok) {
-        setError(data.error ?? "Could not delete area.");
-        return;
-      }
-      setAreas((current) => current.filter((item) => item.id !== area.id));
-    } catch {
-      setError("Network error: could not delete area right now. Check your connection.");
-    } finally {
-      setBusy(false);
+    if (!target) {
+      void refreshAreas();
+      return;
     }
+    const moved = areaUsageCounts(target);
+    setAreas((current) =>
+      current
+        .filter((item) => item.id !== target.id)
+        .map((item) =>
+          result.replacementAreaId !== null && item.id === result.replacementAreaId
+            ? {
+                ...item,
+                staffCount: Number(item.staffCount ?? 0) + moved.staffCount,
+                shiftCount: Number(item.shiftCount ?? 0) + moved.shiftCount,
+                clockSessionCount: Number(item.clockSessionCount ?? 0) + moved.clockSessionCount,
+                timesheetEntryCount:
+                  Number(item.timesheetEntryCount ?? 0) + moved.timesheetEntryCount,
+              }
+            : item,
+        ),
+    );
+    void refreshAreas();
   }
 
   return (
@@ -516,45 +567,71 @@ export function SettingsClient({
               ) : null}
 
               <ul className="hl-list">
-                {areas.map((area) => (
-                  <li className="hl-list-row" data-area-row key={area.id}>
-                    <div>
-                      <span className="hl-swatch" style={{ backgroundColor: area.colour }} aria-hidden="true" />
-                      <strong>{area.name}</strong>
-                      <span className="hl-meta hl-muted"> · {area.colour}</span>
-                    </div>
-                    <div className="hl-row">
-                      <button
-                        type="button"
-                        className="hl-btn hl-btn-secondary hl-btn-small"
-                        onClick={() => {
-                          setError(null);
-                          setAreaForm({
-                            mode: "edit",
-                            id: area.id,
-                            name: area.name,
-                            colour: area.colour,
-                          });
-                        }}
-                      >
-                        Edit
-                      </button>
-                      <button
-                        type="button"
-                        className="hl-btn hl-btn-danger hl-btn-small"
-                        onClick={() => void deleteArea(area)}
-                        disabled={busy}
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </li>
-                ))}
+                {areas.map((area) => {
+                  const counts = areaUsageCounts(area);
+                  return (
+                    <li
+                      className="hl-list-row"
+                      data-area-row
+                      data-area-id={area.id}
+                      data-staff-count={counts.staffCount}
+                      data-shift-count={counts.shiftCount}
+                      data-clock-session-count={counts.clockSessionCount}
+                      data-timesheet-entry-count={counts.timesheetEntryCount}
+                      key={area.id}
+                    >
+                      <div>
+                        <span className="hl-swatch" style={{ backgroundColor: area.colour }} aria-hidden="true" />
+                        <strong>{area.name}</strong>
+                        <span className="hl-meta hl-muted"> · {area.colour}</span>
+                        <div className="hl-meta hl-muted">{areaUsageText(area)}</div>
+                      </div>
+                      <div className="hl-row">
+                        <button
+                          type="button"
+                          className="hl-btn hl-btn-secondary hl-btn-small"
+                          onClick={() => {
+                            setError(null);
+                            setAreaForm({
+                              mode: "edit",
+                              id: area.id,
+                              name: area.name,
+                              colour: area.colour,
+                            });
+                          }}
+                        >
+                          Edit
+                        </button>
+                        <button
+                          type="button"
+                          className="hl-btn hl-btn-danger hl-btn-small"
+                          onClick={() => {
+                            setError(null);
+                            setSavedMessage(null);
+                            setDeleteTarget(area);
+                          }}
+                          disabled={busy}
+                        >
+                          Delete
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
               </ul>
             </section>
           ) : null}
         </div>
       </div>
+      {deleteTarget ? (
+        <AreaDeleteDialog
+          key={deleteTarget.id}
+          area={deleteTarget}
+          areas={areas}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={handleAreaDeleted}
+        />
+      ) : null}
     </div>
   );
 }

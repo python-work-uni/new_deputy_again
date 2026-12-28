@@ -58,21 +58,23 @@ DATABASE_PATH=.tmp/local-dev.db npm run dev
 ## Demo credentials
 
 The seeded business is **Kestrel Pavilion** (`Australia/Sydney`, `AUD`, week
-starts Monday) with locations **Kestrel Pavilion** and **North Quay** and areas
-Floor Lead (`#40406d`), Guest Desk (`#1f77bc`), Reception (`#108f6e`) and
-Kitchen (`#ba4993`). All seeded accounts use the password **`demo1234`**.
+starts Monday) with locations **Kestrel Pavilion** and **North Quay** and six
+fixed shift areas in order: **Manager/Supervisor** (`#40406d`), **Retail**
+(`#ba4993`), **Birthday Party** (`#d97706`), **Reception and 7D Cinema**
+(`#108f6e`), **Guest Experience** (`#1f77bc`) and **7D** (`#7c3aed`). All
+seeded accounts use the password **`demo1234`**.
 
 | Email | Name | Role | Employment | Area | Rate (AUD/hr) |
 | --- | --- | --- | --- | --- | --- |
-| `maya@kestrel.test` | Maya Lin | manager | full-time | Floor Lead | $45.00 |
-| `owen@kestrel.test` | Owen Patel | employee | full-time | Floor Lead | $32.50 |
-| `tessa@kestrel.test` | Tessa Brooks | employee | part-time | Guest Desk | $30.00 |
-| `liam@kestrel.test` | Liam Novak | employee | casual | Guest Desk | $29.50 |
-| `sora@kestrel.test` | Sora Chen | employee | casual | Guest Desk | $29.00 |
-| `nadia@kestrel.test` | Nadia Reyes | employee | part-time | Reception | $28.50 |
-| `rianna@kestrel.test` | Rianna Pereira | employee | casual | Kitchen | $27.00 |
-| `vincent@kestrel.test` | Vincent Chen | employee | full-time | Kitchen | $28.00 |
-| `elizabeth@kestrel.test` | Elizabeth Petrova | employee | full-time | Floor Lead | $33.00 |
+| `maya@kestrel.test` | Maya Lin | manager | full-time | Manager/Supervisor | $45.00 |
+| `owen@kestrel.test` | Owen Patel | employee | full-time | Manager/Supervisor | $32.50 |
+| `tessa@kestrel.test` | Tessa Brooks | employee | part-time | Guest Experience | $30.00 |
+| `liam@kestrel.test` | Liam Novak | employee | casual | Guest Experience | $29.50 |
+| `sora@kestrel.test` | Sora Chen | employee | casual | Guest Experience | $29.00 |
+| `nadia@kestrel.test` | Nadia Reyes | employee | part-time | Reception and 7D Cinema | $28.50 |
+| `rianna@kestrel.test` | Rianna Pereira | employee | casual | Retail | $27.00 |
+| `vincent@kestrel.test` | Vincent Chen | employee | full-time | Retail | $28.00 |
+| `elizabeth@kestrel.test` | Elizabeth Petrova | employee | full-time | Manager/Supervisor | $33.00 |
 
 Full-time and part-time accounts start with 20 annual / 10 sick leave days;
 casual accounts start with 0 / 0. The seeded demo accounts keep the lowercase
@@ -89,8 +91,9 @@ below).
    (rate entered in AUD, stored as integer cents), and deactivate/reactivate an
    employee. The last active manager cannot be deactivated.
 4. Open **Settings** to edit the business name/timezone/currency/week start and
-   add, edit or delete locations and areas. In-use locations/areas cannot be
-   deleted.
+   add, edit or delete locations and areas. In-use locations cannot be deleted;
+   deleting an in-use area requires a replacement area and atomically reassigns
+   all staff, shifts, clock sessions and timesheet entries before deleting.
 5. Open your **Account menu** → **Profile** to edit your preferred name/phone,
    use **Change sign-in email** (editable local part with the fixed
    `@digipark.com.au` domain) and **Change password**. Both credential changes
@@ -466,6 +469,58 @@ records.
   Inter with a 64px top bar and flat active tab; mobile (<=767px) uses Roboto,
   a lilac ground, white 16px cards and a floating pill bottom nav.
 
+### Phase 12 walkthrough (shift areas, schedule cost, drag-and-drop assignment)
+
+1. **Six fixed default shift areas:** fresh `npm run db:reset` seeds
+   `Manager/Supervisor` (`#40406d`), `Retail` (`#ba4993`), `Birthday Party`
+   (`#d97706`), `Reception and 7D Cinema` (`#108f6e`), `Guest Experience`
+   (`#1f77bc`) and `7D` (`#7c3aed`) in id order. Staff areas are remapped
+   deterministically (Maya/Owen/Elizabeth -> Manager/Supervisor,
+   Tessa/Liam/Sora -> Guest Experience, Nadia -> Reception and 7D Cinema,
+   Rianna/Vincent -> Retail).
+2. **Inline area management:** as manager, open **Schedule** and click
+   **Manage shift areas** to open the inline panel. It lists every current area
+   with `Staff: N · Shifts: N · Clock sessions: N · Timesheets: N` usage and an
+   **Add area** form (`Name`, `Colour`). Use the row **Delete** button to open
+   the in-app **Delete area** dialog. Unused areas delete directly; in-use
+   areas require a **Replacement area** selection, and confirming sends
+   `DELETE /api/areas/{id}?replacementAreaId=<id>` which moves staff, shifts,
+   clock sessions and timesheet entries to the replacement and deletes the
+   area atomically in one batch. The same usage counts and delete dialog are
+   available in **Settings -> Areas**, staying in sync with the API.
+3. **Daily and weekly schedule cost:** manager `GET /api/schedule` returns
+   `costs: { currency: "AUD", dailyCents, weeklyCents }` for all seven dates.
+   Per-shift cost is `Math.round(durationMinutes * hourlyRateCents / 60)`
+   using the paid shift duration in minutes (end - start - unpaid break, cross
+   midnight supported; `durationMinutes` already excludes the break) and the
+   assigned employee's current hourly rate; draft and published assigned
+   shifts count and open/unassigned shifts are excluded. Location filtering
+   scopes totals; employee search and display filters do not. Desktop day
+   columns show the formatted AUD daily cost (`$1,234.50`) and the toolbar
+   shows the weekly total; manager mobile shows the selected-day daily cost
+   plus the weekly total in both day and week views. Employee responses omit
+   `costs` and expose no rates or cost UI.
+4. **Drag-and-drop and accessible fallback:** on manager desktop the left
+   **Employees** list shows active staff. Drag an employee onto an unassigned
+   published open shift (immediate open-shift assignment), an unassigned draft
+   (PATCH staying draft) or a filled shift (opens the **Reassign shift**
+   overwrite confirmation naming current/incoming employee, date, time and
+   area; Cancel/Escape make no request; Confirm preserves fields/status).
+   Dropping on an empty area cell opens the prefilled **Add shift** dialog
+   with employee, date, area and location; nothing is written until Save.
+   Every manager shift on desktop and mobile also exposes an accessible
+   keyboard/touch **Assign** button opening the **Assign employee** chooser
+   with the same semantics and focus restoration, so assignment works without
+   drag-and-drop.
+5. **Migration 006:** `migrations/006_phase12_schedule_areas.sql` upgrades
+   existing databases in-place: legacy rows Floor Lead -> Manager/Supervisor,
+   Guest Desk -> Guest Experience, Reception -> Reception and 7D Cinema and
+   Kitchen -> Retail keep their ids and all `area_id` references and custom
+   areas are preserved, while Birthday Party and 7D are appended only when the
+   areas table is non-empty and names are absent. A fresh empty schema inserts
+   no area rows; fresh production bootstrap seeds the six areas with manager
+   profile Manager/Supervisor. See `docs/CLOUDFLARE_DEPLOYMENT.md`.
+
 ## Cloudflare Workers + D1 hosting (Phase 7)
 
 Production hosting runs the same app on Cloudflare Workers (Workers Free) with
@@ -503,7 +558,7 @@ Production never runs `db:reset` or demo seed and never contains `demo1234` or
 demo accounts. The public unauthenticated health endpoint is `/api/health`
 (returns exact `{ "status": "ok", "database": "ok" }` or safe `503` JSON).
 D1 migration SQL lives in `migrations/001_phase1_foundation.sql` through
-`migrations/005_phase5_team.sql`; the portable async SQL layer is in
+`migrations/006_phase12_schedule_areas.sql`; the portable async SQL layer is in
 `src/lib/sql.ts`, `src/lib/node-sql.ts`, `src/lib/db.ts` and
 `src/lib/db-worker.ts`. CI/CD lives in `.github/workflows/deploy.yml` (push to
 `main` plus `workflow_dispatch`, auto-deploy only after Independent Verifier
@@ -520,7 +575,7 @@ src/app/(app)/           Authenticated shell routes (/home, /schedule, /calendar
 docs/                    Deputy employee mobile UI/UX specification
                          (deputy-ui-ux-spec.md) and Cloudflare deployment runbook
                          (CLOUDFLARE_DEPLOYMENT.md)
-migrations/              D1-compatible schema migrations 001..005
+migrations/              D1-compatible schema migrations 001..006
 cloudflare.config.ts     Worker digipark, D1 binding DB (harbourline), assets
 vite.config.ts           vinext + Cloudflare Vite build for the Worker
 src/components/          Client/server components (AppShell with notification bell
@@ -587,6 +642,19 @@ the Upcoming/Available/Shift detail/New Timesheet flows; `DeputyAvailability`,
 provide the remaining handset sheets/cards; `MobileEmployeeSwitch` swaps the
 employee mobile components without changing desktop or manager views. E2E
 coverage lives in `e2e/29-deputy-ui-ux.spec.ts`.
+
+Phase 12 is implemented on `factory/phase-12-schedule-areas-cost-dragdrop`
+additively over the Phase 11 baseline: migration `006_phase12_schedule_areas`
+aligns the six fixed default shift areas in place while preserving ids,
+references and custom areas; `src/lib/schedule-cost.ts` is the pure integer
+AUD-cent cost helper (`computeShiftCostCents`, `computeScheduleCosts`,
+`formatAudCents`) consumed by manager-only `GET /api/schedule` costs;
+`src/lib/store.ts` adds `listAreasWithUsage` and atomic replace-then-delete
+area management; `ScheduleClient.tsx` adds the inline Manage shift areas panel,
+daily/weekly cost UI, desktop active-employee drag-and-drop with overwrite
+confirmation, prefilled empty-cell Add shift and accessible Assign fallback;
+`SettingsClient.tsx` shares the usage rows and Delete area replacement dialog.
+E2E coverage lives in `e2e/35-phase12-schedule.spec.ts`.
 
 All work in this repository is local-only until explicit Board approval; do not
 push, open a PR or merge.

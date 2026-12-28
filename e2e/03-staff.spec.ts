@@ -8,7 +8,17 @@ import {
 } from "./support/assertions";
 import { SEED_MANAGER_EMAIL, SEED_PASSWORD } from "./support/env";
 import { signIn, signOutViaUi } from "./support/ui";
-import { queryOne } from "./support/db";
+import { execSql, queryAll, queryOne } from "./support/db";
+
+test.afterAll(() => {
+  const rows = queryAll("SELECT id FROM users WHERE email LIKE 'e2e.%@kestrel.test'");
+  for (const row of rows) {
+    const id = Number(row.id);
+    execSql("DELETE FROM sessions WHERE user_id = ?", id);
+    execSql("DELETE FROM employee_profiles WHERE user_id = ?", id);
+    execSql("DELETE FROM users WHERE id = ?", id);
+  }
+});
 
 // AC-4: manager staff management (list/search/filter, create/edit/validate/
 // deactivate/reactivate, last-active-manager protection) and employee
@@ -283,7 +293,7 @@ test("AC-4: employee can edit own preferred name/phone and change password only 
     expect(readBack.phone).toBe("0411 222 333");
     expect(readBack.firstName).toBe("Sora");
     expect(readBack.lastName).toBe("Chen");
-    expect(Number(readBack.hourlyRateCents)).toBe(2900);
+    expect(readBack).not.toHaveProperty("hourlyRateCents");
 
     const wrongCurrent = await employee.post("/api/profile/password", {
       data: { currentPassword: "not-the-password", newPassword: "newpass1234" },

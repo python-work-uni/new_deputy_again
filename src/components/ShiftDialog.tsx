@@ -39,7 +39,7 @@ export function ShiftDialog({
 }: {
   mode: "add" | "edit";
   shift?: ShiftRecord;
-  defaults: { date: string; locationId: string; areaId: string };
+  defaults: { date: string; locationId: string; areaId: string; employeeId?: string };
   locations: ShiftDialogLocationOption[];
   areas: ShiftDialogAreaOption[];
   staff: ShiftDialogStaffOption[];
@@ -47,7 +47,9 @@ export function ShiftDialog({
   onSaved: () => void;
 }) {
   const [employeeId, setEmployeeId] = useState(
-    shift && shift.employeeId !== null ? String(shift.employeeId) : "",
+    shift && shift.employeeId !== null
+      ? String(shift.employeeId)
+      : (defaults.employeeId ?? ""),
   );
   const [locationId, setLocationId] = useState(
     shift ? String(shift.locationId) : defaults.locationId,

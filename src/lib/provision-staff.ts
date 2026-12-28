@@ -33,7 +33,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "full-time",
     location: "Kestrel Pavilion",
-    area: "Floor Lead",
+    area: "Manager/Supervisor",
     hourlyRateCents: 0,
     annualLeaveDays: 20,
     sickLeaveDays: 10,
@@ -49,7 +49,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "full-time",
     location: "Kestrel Pavilion",
-    area: "Floor Lead",
+    area: "Manager/Supervisor",
     hourlyRateCents: 0,
     annualLeaveDays: 20,
     sickLeaveDays: 10,
@@ -65,7 +65,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "full-time",
     location: "Kestrel Pavilion",
-    area: "Floor Lead",
+    area: "Manager/Supervisor",
     hourlyRateCents: 0,
     annualLeaveDays: 20,
     sickLeaveDays: 10,
@@ -81,7 +81,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "full-time",
     location: "Kestrel Pavilion",
-    area: "Floor Lead",
+    area: "Manager/Supervisor",
     hourlyRateCents: 0,
     annualLeaveDays: 20,
     sickLeaveDays: 10,
@@ -97,7 +97,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "full-time",
     location: "Kestrel Pavilion",
-    area: "Floor Lead",
+    area: "Manager/Supervisor",
     hourlyRateCents: 0,
     annualLeaveDays: 20,
     sickLeaveDays: 10,
@@ -113,7 +113,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -129,7 +129,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -145,7 +145,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -161,7 +161,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -177,7 +177,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -193,7 +193,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -209,7 +209,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -225,7 +225,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -241,7 +241,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -257,7 +257,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -273,7 +273,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -289,7 +289,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -305,7 +305,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -321,7 +321,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -337,7 +337,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -353,7 +353,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -369,7 +369,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 3305,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -385,7 +385,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -401,7 +401,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     active: true,
     employmentType: "casual",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -428,7 +428,14 @@ export interface ProvisionStaffResult {
 type Row = Record<string, unknown>;
 
 const REQUIRED_LOCATIONS = ["Kestrel Pavilion", "North Quay"];
-const REQUIRED_AREAS = ["Floor Lead", "Guest Desk", "Reception", "Kitchen"];
+const REQUIRED_AREAS = [
+  "Manager/Supervisor",
+  "Retail",
+  "Birthday Party",
+  "Reception and 7D Cinema",
+  "Guest Experience",
+  "7D",
+];
 const MANAGER_BASELINE_EMAIL = "manager01@digipark.com.au";
 const RYAN_BASELINE_EMAIL = "ryan@digipark.com.au";
 
@@ -513,14 +520,14 @@ async function preflightBaseline(
     rowHasProfile(managerRow) &&
     String(managerRow.employment_type ?? "") === "full-time" &&
     String(managerRow.location_name ?? "") === "Kestrel Pavilion" &&
-    String(managerRow.area_name ?? "") === "Floor Lead" &&
+    String(managerRow.area_name ?? "") === "Manager/Supervisor" &&
     Number(managerRow.hourly_rate_cents) === 0 &&
     Number(managerRow.annual_leave_days) === 20 &&
     Number(managerRow.sick_leave_days) === 10 &&
     String(managerRow.start_date ?? "") === "2026-12-25";
   if (!managerBaselineOk) {
     throw new Error(
-      `Provision refused: baseline manager account ${MANAGER_BASELINE_EMAIL} does not match the expected full-time Kestrel Pavilion Floor Lead profile starting 2026-12-25 with 0 rate and 20/10 leave`,
+      `Provision refused: baseline manager account ${MANAGER_BASELINE_EMAIL} does not match the expected full-time Kestrel Pavilion Manager/Supervisor profile starting 2026-12-25 with 0 rate and 20/10 leave`,
     );
   }
 
@@ -533,14 +540,14 @@ async function preflightBaseline(
     String(ryanRow.preferred_name ?? "") === "Ryan" &&
     String(ryanRow.employment_type ?? "") === "casual" &&
     String(ryanRow.location_name ?? "") === "Kestrel Pavilion" &&
-    String(ryanRow.area_name ?? "") === "Reception" &&
+    String(ryanRow.area_name ?? "") === "Reception and 7D Cinema" &&
     Number(ryanRow.hourly_rate_cents) === 3305 &&
     Number(ryanRow.annual_leave_days) === 0 &&
     Number(ryanRow.sick_leave_days) === 0 &&
     String(ryanRow.start_date ?? "") === "2026-12-21";
   if (!ryanBaselineOk) {
     throw new Error(
-      `Provision refused: baseline ${RYAN_BASELINE_EMAIL} profile does not match the expected Ryan Liang casual Reception baseline`,
+      `Provision refused: baseline ${RYAN_BASELINE_EMAIL} profile does not match the expected Ryan Liang casual Reception and 7D Cinema baseline`,
     );
   }
 

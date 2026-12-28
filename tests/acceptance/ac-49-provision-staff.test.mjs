@@ -514,7 +514,7 @@ test("AC-49: provisioning CLI validates target args, fails closed on remote cred
           db.prepare("INSERT INTO users (id, email, password_hash, role, active, created_at, updated_at) VALUES (1, ?, ?, 'manager', 1, ?, ?)").bind("manager01@digipark.com.au", hash, now, now),
           db.prepare("INSERT INTO users (id, email, password_hash, role, active, created_at, updated_at) VALUES (2, ?, ?, 'employee', 1, ?, ?)").bind("ryan@digipark.com.au", hash, now, now),
           db.prepare("INSERT INTO employee_profiles (user_id, first_name, last_name, preferred_name, phone, employment_type, start_date, primary_location_id, area_id, hourly_rate_cents, annual_leave_days, sick_leave_days) VALUES (1, 'Manager', 'Account', 'Manager', '', 'full-time', '2026-12-25', 1, 1, 0, 20, 10)"),
-          db.prepare("INSERT INTO employee_profiles (user_id, first_name, last_name, preferred_name, phone, employment_type, start_date, primary_location_id, area_id, hourly_rate_cents, annual_leave_days, sick_leave_days) VALUES (2, 'Ryan', 'Liang', 'Ryan', '', 'casual', '2026-12-21', 1, 3, 3305, 0, 0)"),
+          db.prepare("INSERT INTO employee_profiles (user_id, first_name, last_name, preferred_name, phone, employment_type, start_date, primary_location_id, area_id, hourly_rate_cents, annual_leave_days, sick_leave_days) VALUES (2, 'Ryan', 'Liang', 'Ryan', '', 'casual', '2026-12-21', 1, 4, 3305, 0, 0)"),
           db.prepare("INSERT INTO sessions (token_hash, user_id, expires_at, revoked_at, created_at) VALUES (?, 1, ?, NULL, ?)").bind("local-m1", future, now),
           db.prepare("INSERT INTO sessions (token_hash, user_id, expires_at, revoked_at, created_at) VALUES (?, 2, ?, NULL, ?)").bind("local-r1", future, now),
         ]);

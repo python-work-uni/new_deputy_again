@@ -155,8 +155,8 @@ test("AC-53: listSchedule manager costs cover all seven dates, drafts/published 
       const soraShift = await insertShift({ employeeId: soraId, locationId: 1, areaId: guestArea, date: "2027-03-03", startTime: "09:00", endTime: "13:00", breakMinutes: 0, status: "published" });
       // Nadia (2850): overnight 22:00-06:00 = 480m => 22800 on work_date, location 2.
       const nadiaShift = await insertShift({ employeeId: nadiaId, locationId: 2, areaId: receptionArea, date: "2027-03-02", startTime: "22:00", endTime: "06:00", breakMinutes: 0, status: "published" });
-      // Outside viewed week excluded.
-      await insertShift({ employeeId: owenId, locationId: 1, areaId: managerArea, date: "2027-03-08", startTime: "09:00", endTime: "17:00", breakMinutes: 0, status: "published" });
+      // Outside viewed week excluded (fixture date kept outside the following week too).
+      await insertShift({ employeeId: owenId, locationId: 1, areaId: managerArea, date: "2027-03-15", startTime: "09:00", endTime: "17:00", breakMinutes: 0, status: "published" });
 
       const expectedDates = ${JSON.stringify(WEEK_DATES)};
       const assertSevenDates = (costs) => {

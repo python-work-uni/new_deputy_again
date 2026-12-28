@@ -7,15 +7,22 @@ export function Modal({
   onClose,
   children,
   testId,
+  returnFocusTo,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
   testId?: string;
+  returnFocusTo?: HTMLElement | null;
 }) {
   const dialogRef = useRef<HTMLDivElement | null>(null);
   const previousFocusRef = useRef<HTMLElement | null>(null);
+  const returnFocusToRef = useRef<HTMLElement | null>(returnFocusTo ?? null);
   const onCloseRef = useRef(onClose);
+
+  useEffect(() => {
+    returnFocusToRef.current = returnFocusTo ?? null;
+  }, [returnFocusTo]);
 
   useEffect(() => {
     onCloseRef.current = onClose;
@@ -23,7 +30,8 @@ export function Modal({
 
   useEffect(() => {
     previousFocusRef.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+      returnFocusToRef.current ??
+      (document.activeElement instanceof HTMLElement ? document.activeElement : null);
     const dialog = dialogRef.current;
     if (dialog) {
       const focusable = dialog.querySelector<HTMLElement>(

@@ -13,6 +13,10 @@ import {
   shiftDurationMinutes,
   validateShiftTiming,
 } from "./rostering";
+import {
+  computeScheduleCosts,
+  type ScheduleCosts,
+} from "./schedule-cost";
 import type {
   OpenShiftRequestRecord,
   ScheduleLeaveEntry,
@@ -990,6 +994,7 @@ export async function listSchedule(input: {
   openShifts: ShiftRecord[];
   leave: ScheduleLeaveEntry[];
   unavailable: UnavailableEntry[];
+  costs?: ScheduleCosts;
 }> {
   const db = await getDb();
   const weekEnd = addDays(input.weekStart, 6);
@@ -1077,7 +1082,60 @@ export async function listSchedule(input: {
     }));
   const unavailable = await getUnavailableForEmployees(includedIds, input.weekStart, weekEnd);
 
-  return {
+  let costs: ScheduleCosts | undefined;
+  if (input.role === "manager") {
+    const costClauses = [
+      "s.work_date >= ? AND s.work_date <= ?",
+      "s.employee_id IS NOT NULL",
+    ];
+    const costParams: Array<string | number> = [input.weekStart, weekEnd];
+    if (input.locationId !== undefined) {
+      costClauses.push("s.location_id = ?");
+      costParams.push(input.locationId);
+    }
+    const costRows = await db
+      .prepare(
+        `SELECT s.work_date, s.start_time, s.end_time, s.break_minutes, s.employee_id,
+                COALESCE(p.hourly_rate_cents, 0) AS hourly_rate_cents
+           FROM shifts s
+           LEFT JOIN employee_profiles p ON p.user_id = s.employee_id
+          WHERE ${costClauses.join(" AND ")}
+          ORDER BY s.work_date ASC, s.id ASC`,
+      )
+      .bind(...costParams)
+      .all<Row>();
+    const hourlyRatesByEmployeeId: Record<string, number> = {};
+    const costShifts = costRows.map((row) => {
+      const employeeId = Number(row.employee_id);
+      hourlyRatesByEmployeeId[String(employeeId)] = Number(row.hourly_rate_cents ?? 0);
+      const durationMinutes = shiftDurationMinutes(
+        String(row.start_time),
+        String(row.end_time),
+        Number(row.break_minutes ?? 0),
+      );
+      return {
+        date: String(row.work_date),
+        durationMinutes: Number.isFinite(durationMinutes) && durationMinutes > 0 ? durationMinutes : 0,
+        employeeId,
+      };
+    });
+    costs = computeScheduleCosts({
+      weekStart: input.weekStart,
+      shifts: costShifts,
+      hourlyRatesByEmployeeId,
+    });
+  }
+
+  const result: {
+    weekStart: string;
+    weekEnd: string;
+    locationId: number | null;
+    shifts: ShiftRecord[];
+    openShifts: ShiftRecord[];
+    leave: ScheduleLeaveEntry[];
+    unavailable: UnavailableEntry[];
+    costs?: ScheduleCosts;
+  } = {
     weekStart: input.weekStart,
     weekEnd,
     locationId: input.locationId ?? null,
@@ -1086,6 +1144,8 @@ export async function listSchedule(input: {
     leave,
     unavailable,
   };
+  if (costs !== undefined) result.costs = costs;
+  return result;
 }
 
 export async function listCalendar(

@@ -122,10 +122,21 @@ export function createFreshMigratedDatabaseFile(dbPath) {
   const db = new DatabaseSync(dbPath);
   try {
     db.exec("PRAGMA foreign_keys = ON;");
+    db.exec(
+      `CREATE TABLE IF NOT EXISTS migrations (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL UNIQUE,
+        applied_at TEXT NOT NULL
+      )`,
+    );
     for (const file of files) {
       const sql = readFileSync(path.join(repoPath("migrations"), file), "utf8");
       try {
         db.exec(sql);
+        db.prepare("INSERT INTO migrations (name, applied_at) VALUES (?, ?)").run(
+          file.replace(/\.sql$/, ""),
+          new Date().toISOString(),
+        );
       } catch (error) {
         assert.fail(`migration migrations/${file} must apply cleanly to a fresh SQLite database: ${error}`);
       }

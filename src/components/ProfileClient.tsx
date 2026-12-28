@@ -15,9 +15,11 @@ function localPartFromEmail(email: string): string {
   return at >= 0 ? email.slice(0, at) : email;
 }
 
-export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord }) {
+type ClientProfile = Omit<StaffRecord, "hourlyRateCents"> & { hourlyRateCents?: number };
+
+export function ProfileClient({ initialProfile }: { initialProfile: ClientProfile }) {
   const router = useRouter();
-  const [profile, setProfile] = useState(initialProfile);
+  const [profile, setProfile] = useState<ClientProfile>(initialProfile);
   const [preferredName, setPreferredName] = useState(initialProfile.preferredName);
   const [phone, setPhone] = useState(initialProfile.phone);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -55,7 +57,7 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ preferredName, phone }),
       });
-      const data = (await response.json()) as { profile?: StaffRecord; error?: string };
+      const data = (await response.json()) as { profile?: ClientProfile; error?: string };
       if (!response.ok || !data.profile) {
         setProfileError(data.error ?? "Could not save profile.");
         return;
@@ -210,10 +212,12 @@ export function ProfileClient({ initialProfile }: { initialProfile: StaffRecord 
             <span className="hl-label">Employment type</span>
             <span>{profile.employmentType}</span>
           </div>
-          <div>
-            <span className="hl-label">Base rate</span>
-            <span>A${(profile.hourlyRateCents / 100).toFixed(2)} / hour</span>
-          </div>
+          {typeof profile.hourlyRateCents === "number" ? (
+            <div>
+              <span className="hl-label">Base rate</span>
+              <span>A${(profile.hourlyRateCents / 100).toFixed(2)} / hour</span>
+            </div>
+          ) : null}
           <div>
             <span className="hl-label">Leave balances</span>
             <span>

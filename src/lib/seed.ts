@@ -12,7 +12,7 @@ interface SeedEmployee {
   employmentType: "full-time" | "part-time" | "casual";
   startDate: string;
   location: "Kestrel Pavilion" | "North Quay";
-  area: "Floor Lead" | "Guest Desk" | "Reception" | "Kitchen";
+  area: "Manager/Supervisor" | "Retail" | "Birthday Party" | "Reception and 7D Cinema" | "Guest Experience" | "7D";
   hourlyRateCents: number;
   annualLeaveDays: number;
   sickLeaveDays: number;
@@ -29,7 +29,7 @@ const SEED_STAFF: SeedEmployee[] = [
     employmentType: "full-time",
     startDate: "2024-01-15",
     location: "Kestrel Pavilion",
-    area: "Floor Lead",
+    area: "Manager/Supervisor",
     hourlyRateCents: 4500,
     annualLeaveDays: 20,
     sickLeaveDays: 10,
@@ -44,7 +44,7 @@ const SEED_STAFF: SeedEmployee[] = [
     employmentType: "full-time",
     startDate: "2024-03-04",
     location: "Kestrel Pavilion",
-    area: "Floor Lead",
+    area: "Manager/Supervisor",
     hourlyRateCents: 3250,
     annualLeaveDays: 20,
     sickLeaveDays: 10,
@@ -59,7 +59,7 @@ const SEED_STAFF: SeedEmployee[] = [
     employmentType: "part-time",
     startDate: "2024-06-17",
     location: "Kestrel Pavilion",
-    area: "Guest Desk",
+    area: "Guest Experience",
     hourlyRateCents: 3000,
     annualLeaveDays: 20,
     sickLeaveDays: 10,
@@ -74,7 +74,7 @@ const SEED_STAFF: SeedEmployee[] = [
     employmentType: "casual",
     startDate: "2025-02-10",
     location: "Kestrel Pavilion",
-    area: "Guest Desk",
+    area: "Guest Experience",
     hourlyRateCents: 2950,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -89,7 +89,7 @@ const SEED_STAFF: SeedEmployee[] = [
     employmentType: "casual",
     startDate: "2025-05-19",
     location: "North Quay",
-    area: "Guest Desk",
+    area: "Guest Experience",
     hourlyRateCents: 2900,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -104,7 +104,7 @@ const SEED_STAFF: SeedEmployee[] = [
     employmentType: "part-time",
     startDate: "2024-09-02",
     location: "Kestrel Pavilion",
-    area: "Reception",
+    area: "Reception and 7D Cinema",
     hourlyRateCents: 2850,
     annualLeaveDays: 20,
     sickLeaveDays: 10,
@@ -119,7 +119,7 @@ const SEED_STAFF: SeedEmployee[] = [
     employmentType: "casual",
     startDate: "2025-07-07",
     location: "North Quay",
-    area: "Kitchen",
+    area: "Retail",
     hourlyRateCents: 2700,
     annualLeaveDays: 0,
     sickLeaveDays: 0,
@@ -134,7 +134,7 @@ const SEED_STAFF: SeedEmployee[] = [
     employmentType: "full-time",
     startDate: "2024-04-22",
     location: "North Quay",
-    area: "Kitchen",
+    area: "Retail",
     hourlyRateCents: 2800,
     annualLeaveDays: 20,
     sickLeaveDays: 10,
@@ -149,7 +149,7 @@ const SEED_STAFF: SeedEmployee[] = [
     employmentType: "full-time",
     startDate: "2024-02-05",
     location: "Kestrel Pavilion",
-    area: "Floor Lead",
+    area: "Manager/Supervisor",
     hourlyRateCents: 3300,
     annualLeaveDays: 20,
     sickLeaveDays: 10,
@@ -163,10 +163,12 @@ const SEED_LOCATIONS = [
 ] as const;
 
 const SEED_AREAS = [
-  { id: 1, name: "Floor Lead", colour: "#40406d" },
-  { id: 2, name: "Guest Desk", colour: "#1f77bc" },
-  { id: 3, name: "Reception", colour: "#108f6e" },
-  { id: 4, name: "Kitchen", colour: "#ba4993" },
+  { id: 1, name: "Manager/Supervisor", colour: "#40406d" },
+  { id: 2, name: "Retail", colour: "#ba4993" },
+  { id: 3, name: "Birthday Party", colour: "#d97706" },
+  { id: 4, name: "Reception and 7D Cinema", colour: "#108f6e" },
+  { id: 5, name: "Guest Experience", colour: "#1f77bc" },
+  { id: 6, name: "7D", colour: "#7c3aed" },
 ] as const;
 
 /** Seed the single-business baseline and Phase 5 team rows if not yet present. Idempotent. */

@@ -144,10 +144,16 @@ CLOUDFLARE_ACCOUNT_ID=<account-id> \
 Provisioning rules:
 
 - The module validates the Kestrel Pavilion baseline read-only before writing:
-  locations Kestrel Pavilion and North Quay, areas Floor Lead, Guest Desk,
-  Reception and Kitchen, the exact `manager01@` manager employment baseline and
-  the exact `ryan@` Ryan Liang casual Reception profile. It refuses conflicting
-  target emails and any extra/missing/drifted rows without changing any row.
+  locations Kestrel Pavilion and North Quay, the six Phase 12 baseline areas
+  `Manager/Supervisor`, `Retail`, `Birthday Party`,
+  `Reception and 7D Cinema`, `Guest Experience` and `7D`, the exact
+  `manager01@` manager employment baseline (profile area
+  `Manager/Supervisor`) and the exact `ryan@` Ryan Liang casual
+  `Reception and 7D Cinema` profile. It refuses conflicting target emails and
+  any extra/missing/drifted rows without changing any row. All 24 manifest
+  accounts align to `Manager/Supervisor` for the five managers and
+  `Reception and 7D Cinema` for the 19 employees; no new credentials or
+  secrets are required beyond the documented `Demo1234` onboarding exception.
 - It repurposes `manager01@digipark.com.au` as `digipark@digipark.com.au`
   (DigiPark, keeping its existing employment fields), keeps
   `ryan@digipark.com.au` as RYAN with the existing profile, creates the other
@@ -249,12 +255,37 @@ Other useful commands:
 
 ## Migrations policy and rollback
 
-D1 migrations are **forward-only**: `migrations/001...` through `005...` are
+D1 migrations are **forward-only**: `migrations/001...` through `006...` are
 the canonical schema and all additive migration files must sort after existing
 ones. Never edit applied migrations in place or attempt destructive down
 migrations on production. To repair a schema issue, add a new higher-numbered
 migration, verify locally (`npm run db:migrate:local` twice must stay
 idempotent), review it, and redeploy.
+
+### Phase 12 migration 006 (`006_phase12_schedule_areas.sql`)
+
+`migrations/006_phase12_schedule_areas.sql` is applied by the approved CI
+migration step before deploying the Phase 12 Worker. It upgrades existing
+databases safely **in-place** while preserving every area id, all `area_id`
+references in `employee_profiles`, `shifts`, `clock_sessions` and
+`timesheet_entries`, and all **custom areas** (id, name and colour untouched):
+
+- renames legacy baseline rows in place: `Floor Lead` ->
+  `Manager/Supervisor` (`#40406d`), `Guest Desk` -> `Guest Experience`
+  (`#1f77bc`), `Reception` -> `Reception and 7D Cinema` (`#108f6e`) and
+  `Kitchen` -> `Retail` (`#ba4993`);
+- appends `Birthday Party` (`#d97706`) and `7D` (`#7c3aed`) only when the
+  `areas` table is non-empty and each name is absent, so re-applying the
+  migration is idempotent;
+- inserts nothing on a fresh **empty** database after migrations (safe and
+  empty); fresh production `bootstrap:manager` creates the business, two
+  locations and the six areas in seed order with the manager profile area
+  `Manager/Supervisor` (`area_id = 1`);
+- needs **no new credentials or secrets**; `provision:staff` preflight and
+  manifest are aligned to the six baseline names (managers
+  `Manager/Supervisor`, employees `Reception and 7D Cinema`) and its existing
+  one-time/refusal/atomic behavior is unchanged. Do not run the demo seed or
+  `db:reset` in production.
 
 Rollback options:
 

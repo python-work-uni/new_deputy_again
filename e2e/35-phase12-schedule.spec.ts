@@ -495,10 +495,15 @@ test("AC-51/AC-52 UI desktop 1280: six bands in order, inline Manage shift areas
       await expect(bands.nth(index)).toContainText(AREA_DEFAULTS[index].name);
     }
     for (const legacy of LEGACY_AREAS) {
-      await expect(page.locator('[data-testid="area-band"]').filter({ hasText: legacy })).toHaveCount(0);
+      await expect(
+        page.locator('[data-testid="area-band"] .hl-area-pill').filter({
+          hasText: new RegExp(`^${legacy}$`),
+        }),
+      ).toHaveCount(0);
     }
-    for (const expected of AREA_DEFAULTS) {
-      const band = page.locator('[data-testid="area-band"]').filter({ hasText: expected.name }).first();
+    for (let index = 0; index < AREA_DEFAULTS.length; index += 1) {
+      const expected = AREA_DEFAULTS[index];
+      const band = bands.nth(index);
       const pillColour = await band.locator(".hl-area-pill").evaluate((el) => getComputedStyle(el).backgroundColor);
       expect(pillColour, `area band ${expected.name} pill colour`).toBe(hexToRgb(expected.colour));
     }

@@ -6,7 +6,13 @@ import {
   weekBounds,
   weekdayIndexMondayFirst,
 } from "@/lib/rostering";
-import { getBusinessSettings, listAreas, listLocations, listStaff } from "@/lib/store";
+import {
+  getBusinessSettings,
+  listAreas,
+  listAreasWithUsage,
+  listLocations,
+  listStaff,
+} from "@/lib/store";
 
 export const metadata = { title: "Schedule" };
 
@@ -31,7 +37,8 @@ export default async function SchedulePage({
   const rawLocation = firstParam(params.locationId).trim();
   const locationId = /^[1-9]\d*$/.test(rawLocation) ? rawLocation : "";
   const locations = await listLocations();
-  const areas = await listAreas();
+  const managerAreas = user.role === "manager" ? await listAreasWithUsage() : null;
+  const plainAreas = managerAreas ?? (await listAreas());
   const staff =
     user.role === "manager"
       ? (await listStaff()).map((person) => ({
@@ -62,7 +69,23 @@ export default async function SchedulePage({
         initialWeekStart={weekStart}
         initialLocationId={locationId}
         initialLocations={locations.map((location) => ({ id: location.id, name: location.name }))}
-        initialAreas={areas.map((area) => ({ id: area.id, name: area.name, colour: area.colour }))}
+        initialAreas={
+          managerAreas
+            ? managerAreas.map((area) => ({
+                id: area.id,
+                name: area.name,
+                colour: area.colour,
+                staffCount: area.staffCount,
+                shiftCount: area.shiftCount,
+                clockSessionCount: area.clockSessionCount,
+                timesheetEntryCount: area.timesheetEntryCount,
+              }))
+            : plainAreas.map((area) => ({
+                id: area.id,
+                name: area.name,
+                colour: area.colour,
+              }))
+        }
         initialStaff={staff}
         timezone={settings.timezone || "Australia/Sydney"}
         businessName={settings.businessName}

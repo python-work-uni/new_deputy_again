@@ -7,8 +7,16 @@ export const metadata = { title: "Profile" };
 
 export default async function ProfilePage() {
   const user = await requirePageUser();
-  const profile = await getStaffById(user.id);
-  if (!profile) notFound();
+  const storedProfile = await getStaffById(user.id);
+  if (!storedProfile) notFound();
+  let profile: Omit<typeof storedProfile, "hourlyRateCents"> & {
+    hourlyRateCents?: number;
+  } = storedProfile;
+  if (user.role !== "manager") {
+    const safe: Partial<typeof storedProfile> = { ...storedProfile };
+    delete safe.hourlyRateCents;
+    profile = safe as typeof storedProfile;
+  }
 
   return (
     <div className="hl-page">

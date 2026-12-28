@@ -1052,7 +1052,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
 
       const floorBand = schedule.locator('section[aria-label="Manager/Supervisor"]');
       await expect(floorBand).toBeVisible();
-      await expect(floorBand.locator(".hl-dep-area-band")).toContainText(/floor lead/i);
+      await expect(floorBand.locator(".hl-dep-area-band")).toContainText(/manager\/supervisor/i);
       const owenRow = schedule.locator(`[data-testid="mobile-shift"][data-shift-id="${owenDay1.id}"]`);
       await expect(owenRow).toBeVisible();
       await expect(owenRow).toContainText(/Owen Patel/i);

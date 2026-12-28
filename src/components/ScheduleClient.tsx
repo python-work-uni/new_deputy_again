@@ -1,9 +1,23 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useState,
+  type DragEvent as ReactDragEvent,
+  type FormEvent,
+} from "react";
 import { Modal } from "@/components/Modal";
 import { ShiftDialog } from "@/components/ShiftDialog";
+import {
+  AreaDeleteDialog,
+  areaUsageCounts,
+  areaUsageText,
+  type AreaDeleteResult,
+  type AreaOptionWithUsage,
+} from "@/components/AreaManagement";
+import { formatAudCents, type ScheduleCosts } from "@/lib/schedule-cost";
 import {
   LEAVE_TYPE_LABELS,
   WEEKDAY_NAMES,
@@ -28,11 +42,34 @@ interface LocationOption {
   name: string;
 }
 
-interface AreaOption {
-  id: number;
-  name: string;
-  colour: string;
+type AreaOption = AreaOptionWithUsage;
+
+interface AddShiftDefaults {
+  date: string;
+  locationId: string;
+  areaId: string;
+  employeeId?: string;
 }
+
+type ScheduleDialog =
+  | { mode: "add"; defaults: AddShiftDefaults }
+  | { mode: "edit"; shift: ShiftRecord };
+
+type AssignFlowState =
+  | {
+      stage: "choose";
+      shift: ShiftRecord;
+      selectedEmployeeId: string;
+      error: string | null;
+      busy: boolean;
+    }
+  | {
+      stage: "reassign";
+      shift: ShiftRecord;
+      incoming: StaffOption;
+      error: string | null;
+      busy: boolean;
+    };
 
 interface StaffOption {
   id: number;
@@ -50,6 +87,7 @@ interface ScheduleData {
   openShifts: ShiftRecord[];
   leave: ScheduleLeaveEntry[];
   unavailable: UnavailableEntry[];
+  costs?: ScheduleCosts;
 }
 
 interface ScheduleClientProps {
@@ -300,6 +338,7 @@ export function ScheduleClient({
   const [weekStart, setWeekStart] = useState(initialWeekStart);
   const [locationId, setLocationId] = useState(initialLocationId);
   const [schedule, setSchedule] = useState<ScheduleData | null>(null);
+  const [areas, setAreas] = useState<AreaOption[]>(initialAreas);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
@@ -309,9 +348,7 @@ export function ScheduleClient({
     const bounds = weekBounds(initialWeekStart, "monday");
     return today >= bounds.startDate && today <= bounds.endDate ? today : initialWeekStart;
   });
-  const [dialog, setDialog] = useState<{ mode: "add" } | { mode: "edit"; shift: ShiftRecord } | null>(
-    null,
-  );
+  const [dialog, setDialog] = useState<ScheduleDialog | null>(null);
   const [review, setReview] = useState<
     { kind: "offer"; offer: OfferRecord } | { kind: "swap"; swap: SwapRecord } | null
   >(null);
@@ -325,6 +362,18 @@ export function ScheduleClient({
   const [monthOpen, setMonthOpen] = useState(false);
   const [monthCursor, setMonthCursor] = useState(() => initialWeekStart.slice(0, 7));
   const [pendingDates, setPendingDates] = useState<string[]>([]);
+  const [manageOpen, setManageOpen] = useState(false);
+  const [showAreaForm, setShowAreaForm] = useState(false);
+  const [areaFormName, setAreaFormName] = useState("");
+  const [areaFormColour, setAreaFormColour] = useState("#3d1cba");
+  const [areaFormError, setAreaFormError] = useState<string | null>(null);
+  const [areaActionError, setAreaActionError] = useState<string | null>(null);
+  const [areaBusy, setAreaBusy] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<AreaOption | null>(null);
+  const [draggingEmployeeId, setDraggingEmployeeId] = useState<number | null>(null);
+  const [dragOverKey, setDragOverKey] = useState<string | null>(null);
+  const [assignFlow, setAssignFlow] = useState<AssignFlowState | null>(null);
+  const [assignTrigger, setAssignTrigger] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
@@ -558,14 +607,14 @@ export function ScheduleClient({
     const allShifts = schedule?.shifts
       ? schedule.shifts.filter((shift) => shift.date >= weekStart && shift.date <= weekEnd)
       : [];
-    const areaIds = new Set(initialAreas.map((area) => area.id));
+    const areaIds = new Set(areas.map((area) => area.id));
     const occupiedCells = new Set(
       allShifts
         .filter((shift) => areaIds.has(shift.areaId))
         .map((shift) => `${shift.areaId}:${shift.date}`),
     );
     return {
-      empty: Math.max(0, initialAreas.length * 7 - occupiedCells.size),
+      empty: Math.max(0, areas.length * 7 - occupiedCells.size),
       published: allShifts.filter((shift) => shift.status === "published" && !shift.isOpen).length,
       draft: allShifts.filter((shift) => shift.status === "draft").length,
       open: openShifts.length,
@@ -573,7 +622,7 @@ export function ScheduleClient({
       leave: leave.length,
       unavailable: unavailable.length,
     };
-  }, [schedule, openShifts.length, leave.length, unavailable.length, initialAreas, weekStart, weekEnd]);
+  }, [schedule, openShifts.length, leave.length, unavailable.length, areas, weekStart, weekEnd]);
 
   const legendItems = [
     { key: "empty", label: "Empty", colour: "#ffffff" },
@@ -585,11 +634,328 @@ export function ScheduleClient({
     { key: "unavailable", label: "Unavailable", colour: "#ece3ff" },
   ] as const;
 
-  const activeStaff = initialStaff.filter((person) => person.active);
+  const activeStaff = initialStaff
+    .filter((person) => person.active)
+    .sort((a, b) => a.id - b.id);
   const defaultLocationId = locationId || (initialLocations[0] ? String(initialLocations[0].id) : "");
-  const defaultAreaId = initialAreas[0] ? String(initialAreas[0].id) : "";
+  const defaultAreaId = areas[0] ? String(areas[0].id) : "";
+  const weeklyCents = Number(schedule?.costs?.weeklyCents ?? 0);
+  const dailyCentsFor = (date: string): number =>
+    Number(schedule?.costs?.dailyCents?.[date] ?? 0);
+  const selectedDayCents = dailyCentsFor(selectedDate);
+
+  function staffById(id: number): StaffOption | null {
+    return activeStaff.find((person) => person.id === id) ?? null;
+  }
+
+  async function refreshAreas(): Promise<void> {
+    if (!isManager) return;
+    try {
+      const response = await fetch("/api/areas");
+      if (!response.ok) return;
+      const data = (await response.json().catch(() => ({}))) as { areas?: AreaOption[] };
+      if (Array.isArray(data.areas)) {
+        setAreas(
+          data.areas.map((area) => ({
+            id: Number(area.id),
+            name: String(area.name),
+            colour: String(area.colour),
+            staffCount: Number(area.staffCount ?? 0),
+            shiftCount: Number(area.shiftCount ?? 0),
+            clockSessionCount: Number(area.clockSessionCount ?? 0),
+            timesheetEntryCount: Number(area.timesheetEntryCount ?? 0),
+          })),
+        );
+      }
+    } catch {
+      // Keep the current role-scoped area list when a background refresh fails.
+    }
+  }
+
+  async function handleSaveArea(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setAreaFormError(null);
+    setAreaActionError(null);
+    setAreaBusy(true);
+    try {
+      const response = await fetch("/api/areas", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: areaFormName, colour: areaFormColour }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        area?: { id: number; name: string; colour: string };
+        error?: string;
+      };
+      if (!response.ok || !data.area) {
+        setAreaFormError(data.error ?? "Could not save area.");
+        return;
+      }
+      const created = data.area;
+      setAreas((current) => [
+        ...current,
+        {
+          id: Number(created.id),
+          name: String(created.name),
+          colour: String(created.colour),
+          staffCount: 0,
+          shiftCount: 0,
+          clockSessionCount: 0,
+          timesheetEntryCount: 0,
+        },
+      ]);
+      setShowAreaForm(false);
+      setAreaFormError(null);
+      setAreaFormName("");
+      setAreaFormColour("#3d1cba");
+      void refreshAreas();
+    } catch {
+      setAreaFormError("Network error: could not save area right now. Check your connection.");
+    } finally {
+      setAreaBusy(false);
+    }
+  }
+
+  function handleAreaDeleted(result: AreaDeleteResult) {
+    const target = deleteTarget;
+    setDeleteTarget(null);
+    setAreaActionError(null);
+    if (!target) {
+      void refreshAreas();
+      return;
+    }
+    const moved = areaUsageCounts(target);
+    setAreas((current) =>
+      current
+        .filter((area) => area.id !== target.id)
+        .map((area) =>
+          result.replacementAreaId !== null && area.id === result.replacementAreaId
+            ? {
+                ...area,
+                staffCount: Number(area.staffCount ?? 0) + moved.staffCount,
+                shiftCount: Number(area.shiftCount ?? 0) + moved.shiftCount,
+                clockSessionCount: Number(area.clockSessionCount ?? 0) + moved.clockSessionCount,
+                timesheetEntryCount:
+                  Number(area.timesheetEntryCount ?? 0) + moved.timesheetEntryCount,
+              }
+            : area,
+        ),
+    );
+    setReloadKey((key) => key + 1);
+    void refreshAreas();
+  }
+
+  function shiftPatchPayload(shift: ShiftRecord, employeeId: number) {
+    return {
+      employeeId,
+      locationId: shift.locationId,
+      areaId: shift.areaId,
+      date: shift.date,
+      startTime: shift.startTime,
+      endTime: shift.endTime,
+      breakMinutes: shift.breakMinutes,
+      notes: shift.notes,
+      status: shift.status,
+    };
+  }
+
+  async function performAssignment(
+    shift: ShiftRecord,
+    employeeId: number,
+  ): Promise<{ ok: true } | { ok: false; error: string }> {
+    try {
+      const isOpenPublished = shift.employeeId === null && shift.status === "published";
+      const response = isOpenPublished
+        ? await fetch(`/api/open-shifts/${shift.id}/assign`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ employeeId }),
+          })
+        : await fetch(`/api/shifts/${shift.id}`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(shiftPatchPayload(shift, employeeId)),
+          });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) {
+        return { ok: false, error: data.error ?? "Could not assign the shift." };
+      }
+      return { ok: true };
+    } catch {
+      return {
+        ok: false,
+        error: "Network error: could not assign the shift right now. Check your connection.",
+      };
+    }
+  }
+
+  function openAssignChooser(shift: ShiftRecord, trigger: HTMLElement | null) {
+    setAssignTrigger(trigger);
+    setAssignFlow({
+      stage: "choose",
+      shift,
+      selectedEmployeeId: "",
+      error: null,
+      busy: false,
+    });
+  }
+
+  function openReassignConfirmation(
+    shift: ShiftRecord,
+    incoming: StaffOption,
+    trigger: HTMLElement | null,
+  ) {
+    setAssignTrigger(trigger);
+    setAssignFlow({
+      stage: "reassign",
+      shift,
+      incoming,
+      error: null,
+      busy: false,
+    });
+  }
+
+  async function submitChooser() {
+    if (!assignFlow || assignFlow.stage !== "choose") return;
+    if (assignFlow.selectedEmployeeId === "") return;
+    const incoming = staffById(Number(assignFlow.selectedEmployeeId));
+    if (!incoming) {
+      setAssignFlow({
+        ...assignFlow,
+        error: "Select an active employee.",
+      });
+      return;
+    }
+    const shift = assignFlow.shift;
+    if (shift.employeeId !== null && shift.employeeId === incoming.id) {
+      setAssignFlow(null);
+      return;
+    }
+    if (shift.employeeId !== null && shift.employeeId !== incoming.id) {
+      setAssignFlow({
+        stage: "reassign",
+        shift,
+        incoming,
+        error: null,
+        busy: false,
+      });
+      return;
+    }
+    setAssignFlow({ ...assignFlow, busy: true, error: null });
+    const result = await performAssignment(shift, incoming.id);
+    if (!result.ok) {
+      setAssignFlow({ ...assignFlow, busy: false, error: result.error });
+      return;
+    }
+    setAssignFlow(null);
+    setActionError(null);
+    setReloadKey((key) => key + 1);
+  }
+
+  async function confirmReassign() {
+    if (!assignFlow || assignFlow.stage !== "reassign") return;
+    const current = assignFlow;
+    setAssignFlow({ ...current, busy: true, error: null });
+    const result = await performAssignment(current.shift, current.incoming.id);
+    if (!result.ok) {
+      setAssignFlow({ ...current, busy: false, error: result.error });
+      return;
+    }
+    setAssignFlow(null);
+    setActionError(null);
+    setReloadKey((key) => key + 1);
+  }
+
+  function draggedEmployeeIdFromEvent(event: ReactDragEvent<HTMLElement>): number | null {
+    try {
+      const raw = event.dataTransfer?.getData("text/plain");
+      if (raw) {
+        const parsed = Number(raw);
+        if (Number.isInteger(parsed) && parsed > 0) return parsed;
+      }
+    } catch {
+      // Fall back to in-memory drag state when dataTransfer reads are blocked.
+    }
+    return draggingEmployeeId;
+  }
+
+  function startEmployeeDrag(event: ReactDragEvent<HTMLElement>, employeeId: number) {
+    event.dataTransfer.setData("text/plain", String(employeeId));
+    event.dataTransfer.effectAllowed = "move";
+    setDraggingEmployeeId(employeeId);
+  }
+
+  function endEmployeeDrag() {
+    setDraggingEmployeeId(null);
+    setDragOverKey(null);
+  }
+
+  function handleDragEnter(event: ReactDragEvent<HTMLElement>, key: string) {
+    event.preventDefault();
+    setDragOverKey(key);
+  }
+
+  function handleDragOver(event: ReactDragEvent<HTMLElement>, key: string) {
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "move";
+    setDragOverKey(key);
+  }
+
+  function handleDragLeave(event: ReactDragEvent<HTMLElement>, key: string) {
+    const related = event.relatedTarget;
+    if (related instanceof Node && event.currentTarget.contains(related)) return;
+    setDragOverKey((current) => (current === key ? null : current));
+  }
+
+  async function dropAssignOnShift(event: ReactDragEvent<HTMLElement>, shift: ShiftRecord) {
+    event.preventDefault();
+    const employeeId = draggedEmployeeIdFromEvent(event);
+    setDragOverKey(null);
+    setDraggingEmployeeId(null);
+    if (employeeId === null) return;
+    const incoming = staffById(employeeId);
+    if (!incoming) return;
+    if (shift.employeeId !== null && shift.employeeId === employeeId) return;
+    if (shift.employeeId !== null) {
+      openReassignConfirmation(shift, incoming, null);
+      return;
+    }
+    const result = await performAssignment(shift, employeeId);
+    if (!result.ok) {
+      setActionError(result.error);
+      return;
+    }
+    setActionError(null);
+    setReloadKey((key) => key + 1);
+  }
+
+  function dropEmployeeOnCell(
+    event: ReactDragEvent<HTMLElement>,
+    areaId: number,
+    date: string,
+  ) {
+    event.preventDefault();
+    const employeeId = draggedEmployeeIdFromEvent(event);
+    setDragOverKey(null);
+    setDraggingEmployeeId(null);
+    if (employeeId === null) return;
+    const incoming = staffById(employeeId);
+    if (!incoming) return;
+    setAreaActionError(null);
+    setManageOpen(false);
+    setDialog({
+      mode: "add",
+      defaults: {
+        date,
+        locationId: defaultLocationId,
+        areaId: String(areaId),
+        employeeId: String(employeeId),
+      },
+    });
+  }
 
   function renderShiftBlock(shift: ShiftRecord) {
+    const dropKey = `shift-${shift.id}`;
     return (
       <div
         key={shift.id}
@@ -598,11 +964,16 @@ export function ScheduleClient({
         data-shift-id={shift.id}
         data-date={shift.date}
         data-status={shift.status}
-        data-open={shift.isOpen ? "true" : "false"}
+        data-open={shift.employeeId === null ? "true" : "false"}
         {...(shift.employeeId !== null ? { "data-employee-id": shift.employeeId } : {})}
         data-warning={shift.warnings.length > 0 ? "true" : "false"}
+        data-drag-over={isManager && dragOverKey === dropKey ? "true" : undefined}
+        onDragEnter={isManager ? (event) => handleDragEnter(event, dropKey) : undefined}
+        onDragOver={isManager ? (event) => handleDragOver(event, dropKey) : undefined}
+        onDragLeave={isManager ? (event) => handleDragLeave(event, dropKey) : undefined}
+        onDrop={isManager ? (event) => void dropAssignOnShift(event, shift) : undefined}
       >
-        <span className="hl-sched-block-name">{shift.isOpen ? "Open" : shift.employeeName}</span>
+        <span className="hl-sched-block-name">{shift.employeeId === null ? "Open" : shift.employeeName}</span>
         <span className="hl-sched-block-time">
           {formatTime12h(shift.startTime)} – {formatTime12h(shift.endTime)}
         </span>
@@ -619,9 +990,24 @@ export function ScheduleClient({
             <button
               type="button"
               className="hl-btn hl-btn-secondary"
-              onClick={() => setDialog({ mode: "edit", shift })}
+              onClick={() => {
+                setManageOpen(false);
+                setDialog({ mode: "edit", shift });
+              }}
             >
               Edit
+            </button>
+            <button
+              type="button"
+              className="hl-btn hl-btn-secondary"
+              data-testid="assign-shift"
+              aria-label="Assign"
+              onClick={(event) => {
+                event.stopPropagation();
+                openAssignChooser(shift, event.currentTarget);
+              }}
+            >
+              Assign
             </button>
           </div>
         ) : null}
@@ -802,26 +1188,17 @@ export function ScheduleClient({
 
   function renderMobileShiftRow(shift: ShiftRecord) {
     const areaName = shift.areaName;
-    return (
-      <Link
-        key={shift.id}
-        href={`/shifts/${shift.id}`}
-        className="hl-mobile-shift hl-dep-shift-row"
-        data-testid="mobile-shift"
-        data-shift-id={shift.id}
-        data-status={shift.status}
-        data-open={shift.isOpen ? "true" : "false"}
-        data-warning={shift.warnings.length > 0 ? "true" : "false"}
-        {...(shift.employeeId !== null ? { "data-employee-id": shift.employeeId } : {})}
-      >
+    const unassigned = shift.employeeId === null;
+    const rowContent = (
+      <>
         <span
-          className={`hl-dep-avatar ${shift.isOpen ? "hl-dep-avatar-open" : ""}`}
+          className={`hl-dep-avatar ${unassigned ? "hl-dep-avatar-open" : ""}`}
           aria-hidden="true"
         >
-          {shift.isOpen ? "👤" : initialsOf(shift.employeeName)}
+          {unassigned ? "👤" : initialsOf(shift.employeeName)}
         </span>
         <span className="hl-dep-shift-copy">
-          <strong>{shift.isOpen ? "Open Shift" : shift.employeeName}</strong>
+          <strong>{unassigned ? "Open Shift" : shift.employeeName}</strong>
           <span>
             {formatTime12h(shift.startTime)} - {formatTime12h(shift.endTime)} at {areaName}
           </span>
@@ -834,7 +1211,100 @@ export function ScheduleClient({
         <span className="hl-dep-row-chevron" aria-hidden="true">
           ›
         </span>
-      </Link>
+      </>
+    );
+    const rowAttrs = {
+      "data-testid": "mobile-shift",
+      "data-shift-id": shift.id,
+      "data-status": shift.status,
+      "data-open": shift.employeeId === null ? "true" : "false",
+      "data-warning": shift.warnings.length > 0 ? "true" : "false",
+      ...(shift.employeeId !== null ? { "data-employee-id": shift.employeeId } : {}),
+    } as const;
+    if (!isManager) {
+      return (
+        <Link
+          key={shift.id}
+          href={`/shifts/${shift.id}`}
+          className="hl-mobile-shift hl-dep-shift-row"
+          {...rowAttrs}
+        >
+          {rowContent}
+        </Link>
+      );
+    }
+    return (
+      <div
+        key={shift.id}
+        className="hl-mobile-shift hl-dep-shift-row hl-dep-shift-row-manager"
+        {...rowAttrs}
+      >
+        <Link href={`/shifts/${shift.id}`} className="hl-dep-shift-main">
+          {rowContent}
+        </Link>
+        <button
+          type="button"
+          className="hl-dep-assign-btn"
+          data-testid="assign-shift"
+          aria-label="Assign"
+          onClick={(event) => {
+            event.stopPropagation();
+            openAssignChooser(shift, event.currentTarget);
+          }}
+        >
+          Assign
+        </button>
+      </div>
+    );
+  }
+
+  function renderMobileWeekBlock(shift: ShiftRecord) {
+    const unassigned = shift.employeeId === null;
+    const content = (
+      <>
+        <span>{compactTime(shift.startTime)}</span>
+        <span>{compactTime(shift.endTime)}</span>
+        {unassigned ? (
+          <span className="hl-dep-block-person">👤 1</span>
+        ) : (
+          <span className="hl-dep-block-name">{(shift.employeeName ?? "").split(" ")[0]}</span>
+        )}
+        {unassigned ? (
+          <span className="hl-dep-block-badge hl-dep-badge-open">OPEN</span>
+        ) : pendingDates.includes(shift.date) ? (
+          <span className="hl-dep-block-badge hl-dep-badge-pending">PENDING</span>
+        ) : null}
+      </>
+    );
+    const attrs = {
+      "data-testid": "deputy-week-block",
+      "data-shift-id": shift.id,
+    } as const;
+    if (!isManager) {
+      return (
+        <Link key={shift.id} href={`/shifts/${shift.id}`} className="hl-dep-week-block" {...attrs}>
+          {content}
+        </Link>
+      );
+    }
+    return (
+      <div key={shift.id} className="hl-dep-week-block hl-dep-week-block-manager" {...attrs}>
+        <Link href={`/shifts/${shift.id}`} className="hl-dep-week-link">
+          {content}
+        </Link>
+        <button
+          type="button"
+          className="hl-dep-week-assign"
+          data-testid="assign-shift"
+          aria-label="Assign"
+          onClick={(event) => {
+            event.stopPropagation();
+            openAssignChooser(shift, event.currentTarget);
+          }}
+        >
+          Assign
+        </button>
+      </div>
     );
   }
 
@@ -889,10 +1359,45 @@ export function ScheduleClient({
 
         {renderMonthCalendar()}
 
+        {isManager ? (
+          <div className="hl-dep-cost-strip">
+            <span className="hl-dep-cost-label">Daily cost</span>
+            <strong
+              data-testid="mobile-daily-cost"
+              data-date={selectedDate}
+              data-cents={String(selectedDayCents)}
+            >
+              {formatAudCents(selectedDayCents)}
+            </strong>
+          </div>
+        ) : null}
+
         {mobileView === "day" ? (
           <div className="hl-dep-day-content">
             <h2 className="hl-dep-visually-hidden">Day list</h2>
-            {dayAreaGroups.length === 0 ? (
+            {isManager ? (
+              areas.length === 0 ? (
+                <div className="hl-dep-schedule-empty">
+                  <p>
+                    There aren&apos;t any shifts at {businessName} on {selectedLongDate}.
+                  </p>
+                </div>
+              ) : (
+                areas.map((area) => {
+                  const areaShifts = selectedDayShifts.filter((shift) => shift.areaId === area.id);
+                  return (
+                    <section
+                      key={area.id}
+                      className="hl-dep-area-section"
+                      aria-label={area.name}
+                    >
+                      <h3 className="hl-dep-area-band">{area.name}</h3>
+                      {areaShifts.map((shift) => renderMobileShiftRow(shift))}
+                    </section>
+                  );
+                })
+              )
+            ) : dayAreaGroups.length === 0 ? (
               <div className="hl-dep-schedule-empty">
                 <p>
                   There aren&apos;t any shifts at {businessName} on {selectedLongDate}.
@@ -956,7 +1461,38 @@ export function ScheduleClient({
               })}
             </div>
             <div className="hl-dep-weekgrid">
-              {weekAreaGroups.length === 0 ? (
+              {isManager ? (
+                areas.length === 0 ? (
+                  <p className="hl-dep-schedule-empty">
+                    There aren&apos;t any shifts at {businessName} this week.
+                  </p>
+                ) : (
+                  areas.map((area) => {
+                    const areaShifts = filteredShifts.filter((shift) => shift.areaId === area.id);
+                    const locationLabel = areaShifts[0]?.locationName ?? businessName;
+                    return (
+                      <section key={area.id} className="hl-dep-week-area">
+                        <h3 className="hl-dep-area-pill">
+                          {area.name} - {locationLabel}
+                        </h3>
+                        <div className="hl-dep-week-cols">
+                          {mobileWeekDays.map((date) => (
+                            <div
+                              key={`${area.id}-${date}`}
+                              className="hl-dep-week-cell"
+                              data-selected={selectedDate === date ? "true" : undefined}
+                            >
+                              {areaShifts
+                                .filter((shift) => shift.date === date)
+                                .map((shift) => renderMobileWeekBlock(shift))}
+                            </div>
+                          ))}
+                        </div>
+                      </section>
+                    );
+                  })
+                )
+              ) : weekAreaGroups.length === 0 ? (
                 <p className="hl-dep-schedule-empty">
                   There aren&apos;t any shifts at {businessName} this week.
                 </p>
@@ -975,32 +1511,7 @@ export function ScheduleClient({
                         >
                           {areaShifts
                             .filter((shift) => shift.date === date)
-                            .map((shift) => (
-                              <Link
-                                key={shift.id}
-                                href={`/shifts/${shift.id}`}
-                                className="hl-dep-week-block"
-                                data-testid="deputy-week-block"
-                                data-shift-id={shift.id}
-                              >
-                                <span>{compactTime(shift.startTime)}</span>
-                                <span>{compactTime(shift.endTime)}</span>
-                                {shift.isOpen ? (
-                                  <span className="hl-dep-block-person">👤 1</span>
-                                ) : (
-                                  <span className="hl-dep-block-name">
-                                    {(shift.employeeName ?? "").split(" ")[0]}
-                                  </span>
-                                )}
-                                {shift.isOpen ? (
-                                  <span className="hl-dep-block-badge hl-dep-badge-open">OPEN</span>
-                                ) : pendingDates.includes(shift.date) ? (
-                                  <span className="hl-dep-block-badge hl-dep-badge-pending">
-                                    PENDING
-                                  </span>
-                                ) : null}
-                              </Link>
-                            ))}
+                            .map((shift) => renderMobileWeekBlock(shift))}
                         </div>
                       ))}
                     </div>
@@ -1010,6 +1521,234 @@ export function ScheduleClient({
             </div>
           </div>
         )}
+      </section>
+    );
+  }
+
+  function renderManageAreasPanel() {
+    if (!isManager || !manageOpen) return null;
+    return (
+      <section
+        className="hl-manage-areas"
+        data-testid="manage-areas-panel"
+        aria-label="Manage shift areas"
+      >
+        <div className="hl-manage-areas-head">
+          <h2 className="hl-card-title">Shift areas</h2>
+          <button
+            type="button"
+            className="hl-btn hl-btn-primary"
+            onClick={() => {
+              setShowAreaForm(true);
+              setAreaFormError(null);
+              setAreaFormName("");
+              setAreaFormColour("#3d1cba");
+            }}
+          >
+            Add area
+          </button>
+        </div>
+        {areaActionError ? (
+          <div className="hl-alert" role="alert">
+            {areaActionError}
+          </div>
+        ) : null}
+        {showAreaForm ? (
+          <form
+            className="hl-stack"
+            data-testid="manage-area-form"
+            aria-label="Add area form"
+            onSubmit={handleSaveArea}
+          >
+            {areaFormError ? (
+              <div className="hl-alert" role="alert">
+                {areaFormError}
+              </div>
+            ) : null}
+            <div className="hl-form-grid">
+              <div className="hl-field">
+                <label className="hl-label" htmlFor="manage-area-name">
+                  Name
+                </label>
+                <input
+                  id="manage-area-name"
+                  className="hl-input"
+                  value={areaFormName}
+                  onChange={(event) => setAreaFormName(event.target.value)}
+                />
+              </div>
+              <div className="hl-field">
+                <label className="hl-label" htmlFor="manage-area-colour">
+                  Colour
+                </label>
+                <input
+                  id="manage-area-colour"
+                  className="hl-input"
+                  value={areaFormColour}
+                  onChange={(event) => setAreaFormColour(event.target.value)}
+                />
+              </div>
+            </div>
+            <div className="hl-form-actions">
+              <button type="submit" className="hl-btn hl-btn-primary" disabled={areaBusy}>
+                Save area
+              </button>
+              <button
+                type="button"
+                className="hl-btn hl-btn-secondary"
+                onClick={() => {
+                  setShowAreaForm(false);
+                  setAreaFormError(null);
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        ) : null}
+        <div className="hl-manage-areas-list">
+          {areas.map((area) => {
+            const counts = areaUsageCounts(area);
+            return (
+              <div
+                key={area.id}
+                className="hl-manage-area-row"
+                data-testid="manage-area-row"
+                data-area-id={area.id}
+                data-staff-count={counts.staffCount}
+                data-shift-count={counts.shiftCount}
+                data-clock-session-count={counts.clockSessionCount}
+                data-timesheet-entry-count={counts.timesheetEntryCount}
+              >
+                <span
+                  className="hl-swatch"
+                  style={{ backgroundColor: area.colour }}
+                  aria-hidden="true"
+                />
+                <div className="hl-manage-area-copy">
+                  <strong>{area.name}</strong>
+                  <span className="hl-meta hl-muted">{areaUsageText(area)}</span>
+                </div>
+                <button
+                  type="button"
+                  className="hl-btn hl-btn-danger hl-btn-small"
+                  onClick={() => {
+                    setAreaActionError(null);
+                    setDeleteTarget(area);
+                  }}
+                >
+                  Delete
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+    );
+  }
+
+  function renderDesktopWeekGrid() {
+    return (
+      <section className="hl-sched-desktop" data-testid="week-grid" aria-label="Week by area schedule">
+        <div className="hl-sched-nav">
+          <button
+            type="button"
+            className="hl-btn hl-btn-secondary hl-btn-small"
+            onClick={() => goToWeek(addDays(weekStart, -7))}
+          >
+            Previous week
+          </button>
+          <button
+            type="button"
+            className="hl-btn hl-btn-secondary hl-btn-small"
+            onClick={() => goToWeek(addDays(weekStart, 7))}
+          >
+            Next week
+          </button>
+          <button
+            type="button"
+            className="hl-btn hl-btn-secondary hl-btn-small"
+            onClick={goToToday}
+          >
+            Today
+          </button>
+          <span className="hl-sched-week-title">
+            {formatShiftDate(days[0])} – {formatShiftDate(days[6])}
+          </span>
+        </div>
+
+        <div className="hl-sched-head-row">
+          <div className="hl-sched-head-spacer" aria-hidden="true" />
+          {days.map((date) => (
+            <div
+              key={date}
+              className="hl-sched-day-col"
+              data-testid="day-column"
+              data-date={date}
+            >
+              <span className="hl-sched-day-name">
+                {SHORT_DAYS[weekdayIndexMondayFirst(date)] ?? WEEKDAY_NAMES[weekdayIndexMondayFirst(date)]}
+              </span>
+              <span className="hl-sched-day-date">{formatShiftDate(date)}</span>
+              {isManager ? (
+                <span
+                  className="hl-sched-day-cost"
+                  data-testid="day-cost"
+                  data-date={date}
+                  data-cents={String(dailyCentsFor(date))}
+                >
+                  {formatAudCents(dailyCentsFor(date))}
+                </span>
+              ) : null}
+              {renderDayMarkers(date)}
+            </div>
+          ))}
+        </div>
+
+        {areas.map((area) => (
+          <div
+            key={area.id}
+            className="hl-area-band"
+            data-testid="area-band"
+            data-area-id={area.id}
+          >
+            <div className="hl-area-label">
+              <span
+                className="hl-area-pill"
+                style={{ backgroundColor: area.colour }}
+              >
+                {area.name}
+              </span>
+            </div>
+            {days.map((date) => {
+              const cellShifts = filteredShifts.filter(
+                (shift) => shift.areaId === area.id && shift.date === date,
+              );
+              const cellKey = `cell-${area.id}-${date}`;
+              const dropEnabled = isManager && cellShifts.length === 0;
+              return (
+                <div
+                  key={`${area.id}-${date}`}
+                  className="hl-area-cell"
+                  data-testid="area-cell"
+                  data-area-id={area.id}
+                  data-date={date}
+                  data-drag-over={dropEnabled && dragOverKey === cellKey ? "true" : undefined}
+                  onDragEnter={dropEnabled ? (event) => handleDragEnter(event, cellKey) : undefined}
+                  onDragOver={dropEnabled ? (event) => handleDragOver(event, cellKey) : undefined}
+                  onDragLeave={dropEnabled ? (event) => handleDragLeave(event, cellKey) : undefined}
+                  onDrop={
+                    dropEnabled
+                      ? (event) => dropEmployeeOnCell(event, area.id, date)
+                      : undefined
+                  }
+                >
+                  {cellShifts.map((shift) => renderShiftBlock(shift))}
+                </div>
+              );
+            })}
+          </div>
+        ))}
       </section>
     );
   }
@@ -1065,7 +1804,17 @@ export function ScheduleClient({
               <button
                 type="button"
                 className="hl-btn hl-btn-primary"
-                onClick={() => setDialog({ mode: "add" })}
+                onClick={() => {
+                  setManageOpen(false);
+                  setDialog({
+                    mode: "add",
+                    defaults: {
+                      date: selectedDate,
+                      locationId: defaultLocationId,
+                      areaId: defaultAreaId,
+                    },
+                  });
+                }}
               >
                 Add shift
               </button>
@@ -1080,6 +1829,28 @@ export function ScheduleClient({
             </>
           ) : null}
         </div>
+        {isManager ? (
+          <div className="hl-sched-summary">
+            <button
+              type="button"
+              className="hl-btn hl-btn-secondary"
+              data-testid="manage-areas-button"
+              onClick={() => {
+                setAreaActionError(null);
+                if (!manageOpen) void refreshAreas();
+                setManageOpen((open) => !open);
+              }}
+            >
+              Manage shift areas
+            </button>
+            <div className="hl-sched-cost-summary">
+              <span className="hl-meta hl-muted">Weekly cost</span>
+              <strong data-testid="weekly-cost" data-cents={String(weeklyCents)}>
+                {formatAudCents(weeklyCents)}
+              </strong>
+            </div>
+          </div>
+        ) : null}
         <div className="hl-legend" data-testid="schedule-legend">
           {legendItems.map((item) => (
             <span
@@ -1099,83 +1870,39 @@ export function ScheduleClient({
             </span>
           ))}
         </div>
+        {renderManageAreasPanel()}
       </div>
 
       {!isMobile ? (
-      <section className="hl-sched-desktop" data-testid="week-grid" aria-label="Week by area schedule">
-        <div className="hl-sched-nav">
-          <button
-            type="button"
-            className="hl-btn hl-btn-secondary hl-btn-small"
-            onClick={() => goToWeek(addDays(weekStart, -7))}
-          >
-            Previous week
-          </button>
-          <button
-            type="button"
-            className="hl-btn hl-btn-secondary hl-btn-small"
-            onClick={() => goToWeek(addDays(weekStart, 7))}
-          >
-            Next week
-          </button>
-          <button
-            type="button"
-            className="hl-btn hl-btn-secondary hl-btn-small"
-            onClick={goToToday}
-          >
-            Today
-          </button>
-          <span className="hl-sched-week-title">
-            {formatShiftDate(days[0])} – {formatShiftDate(days[6])}
-          </span>
-        </div>
-
-        <div className="hl-sched-head-row">
-          <div className="hl-sched-head-spacer" aria-hidden="true" />
-          {days.map((date) => (
-            <div
-              key={date}
-              className="hl-sched-day-col"
-              data-testid="day-column"
-              data-date={date}
+        isManager ? (
+          <div className="hl-sched-layout">
+            <aside
+              className="hl-sched-employee-list"
+              data-testid="employee-list"
+              aria-label="Employees"
             >
-              <span className="hl-sched-day-name">
-                {SHORT_DAYS[weekdayIndexMondayFirst(date)] ?? WEEKDAY_NAMES[weekdayIndexMondayFirst(date)]}
-              </span>
-              <span className="hl-sched-day-date">{formatShiftDate(date)}</span>
-              {renderDayMarkers(date)}
-            </div>
-          ))}
-        </div>
-
-        {initialAreas.map((area) => (
-          <div
-            key={area.id}
-            className="hl-area-band"
-            data-testid="area-band"
-            data-area-id={area.id}
-          >
-            <div className="hl-area-label">
-              <span
-                className="hl-area-pill"
-                style={{ backgroundColor: area.colour }}
-              >
-                {area.name}
-              </span>
-            </div>
-            {days.map((date) => {
-              const cellShifts = filteredShifts.filter(
-                (shift) => shift.areaId === area.id && shift.date === date,
-              );
-              return (
-                <div key={`${area.id}-${date}`} className="hl-area-cell">
-                  {cellShifts.map((shift) => renderShiftBlock(shift))}
-                </div>
-              );
-            })}
+              <h2 className="hl-sched-aside-title">Employees</h2>
+              <div className="hl-sched-employee-items">
+                {activeStaff.map((person) => (
+                  <div
+                    key={person.id}
+                    className="hl-sched-employee-item"
+                    data-testid="employee-list-item"
+                    data-employee-id={person.id}
+                    draggable="true"
+                    onDragStart={(event) => startEmployeeDrag(event, person.id)}
+                    onDragEnd={endEmployeeDrag}
+                  >
+                    {staffName(person)}
+                  </div>
+                ))}
+              </div>
+            </aside>
+            {renderDesktopWeekGrid()}
           </div>
-        ))}
-      </section>
+        ) : (
+          renderDesktopWeekGrid()
+        )
       ) : null}
 
       {isMobile ? renderEmployeeMobile() : null}
@@ -1345,11 +2072,11 @@ export function ScheduleClient({
 
       {dialog?.mode === "add" ? (
         <ShiftDialog
-          key="add"
+          key={`add-${dialog.defaults.date}-${dialog.defaults.locationId}-${dialog.defaults.areaId}-${dialog.defaults.employeeId ?? ""}`}
           mode="add"
-          defaults={{ date: selectedDate, locationId: defaultLocationId, areaId: defaultAreaId }}
+          defaults={dialog.defaults}
           locations={initialLocations}
-          areas={initialAreas}
+          areas={areas}
           staff={initialStaff}
           onClose={() => setDialog(null)}
           onSaved={() => {
@@ -1365,7 +2092,7 @@ export function ScheduleClient({
           shift={dialog.shift}
           defaults={{ date: selectedDate, locationId: defaultLocationId, areaId: defaultAreaId }}
           locations={initialLocations}
-          areas={initialAreas}
+          areas={areas}
           staff={initialStaff}
           onClose={() => setDialog(null)}
           onSaved={() => {
@@ -1373,6 +2100,119 @@ export function ScheduleClient({
             setReloadKey((key) => key + 1);
           }}
         />
+      ) : null}
+      {deleteTarget ? (
+        <AreaDeleteDialog
+          key={`delete-area-${deleteTarget.id}`}
+          area={deleteTarget}
+          areas={areas}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={handleAreaDeleted}
+        />
+      ) : null}
+      {assignFlow ? (
+        <Modal
+          key={`assign-flow-${assignFlow.shift.id}`}
+          title={assignFlow.stage === "choose" ? "Assign employee" : "Reassign shift"}
+          onClose={() => setAssignFlow(null)}
+          returnFocusTo={assignTrigger}
+        >
+          {assignFlow.stage === "choose" ? (
+            <div className="hl-stack">
+              {assignFlow.error ? (
+                <div className="hl-alert" role="alert">
+                  {assignFlow.error}
+                </div>
+              ) : null}
+              <div className="hl-field">
+                <label className="hl-label" htmlFor="assign-employee-select">
+                  Employee
+                </label>
+                <select
+                  id="assign-employee-select"
+                  className="hl-input"
+                  value={assignFlow.selectedEmployeeId}
+                  onChange={(event) =>
+                    setAssignFlow((current) =>
+                      current && current.stage === "choose"
+                        ? { ...current, selectedEmployeeId: event.target.value, error: null }
+                        : current,
+                    )
+                  }
+                >
+                  <option value="">Select employee</option>
+                  {activeStaff.map((person) => (
+                    <option key={person.id} value={person.id}>
+                      {staffName(person)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="hl-form-actions">
+                <button
+                  type="button"
+                  className="hl-btn hl-btn-primary"
+                  disabled={assignFlow.busy || assignFlow.selectedEmployeeId === ""}
+                  onClick={() => void submitChooser()}
+                >
+                  Assign shift
+                </button>
+                <button
+                  type="button"
+                  className="hl-btn hl-btn-secondary"
+                  onClick={() => setAssignFlow(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="hl-stack">
+              {assignFlow.error ? (
+                <div className="hl-alert" role="alert">
+                  {assignFlow.error}
+                </div>
+              ) : null}
+              <div className="hl-dialog-grid">
+                <div className="hl-dialog-section">
+                  <strong>Current employee</strong>
+                  <span>{assignFlow.shift.employeeName ?? "Open"}</span>
+                </div>
+                <div className="hl-dialog-section">
+                  <strong>Incoming employee</strong>
+                  <span>{staffName(assignFlow.incoming)}</span>
+                </div>
+              </div>
+              <div className="hl-dialog-section">
+                <strong>Shift</strong>
+                <span>{formatShiftDate(assignFlow.shift.date)}</span>
+                <span>
+                  {formatTime12h(assignFlow.shift.startTime)} –{" "}
+                  {formatTime12h(assignFlow.shift.endTime)}
+                </span>
+                <span>{assignFlow.shift.areaName}</span>
+                <span className="hl-meta">{assignFlow.shift.locationName}</span>
+              </div>
+              <div className="hl-form-actions">
+                <button
+                  type="button"
+                  className="hl-btn hl-btn-primary"
+                  disabled={assignFlow.busy}
+                  onClick={() => void confirmReassign()}
+                >
+                  Confirm reassign
+                </button>
+                <button
+                  type="button"
+                  className="hl-btn hl-btn-secondary"
+                  onClick={() => setAssignFlow(null)}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          )}
+        </Modal>
       ) : null}
       {review?.kind === "offer" ? (
         <OfferReviewDialog

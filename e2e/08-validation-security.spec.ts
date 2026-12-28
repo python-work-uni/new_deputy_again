@@ -7,7 +7,17 @@ import {
   expectNoInternalLeak,
 } from "./support/assertions";
 import { SEED_MANAGER_EMAIL, SEED_PASSWORD } from "./support/env";
-import { getUserByEmail, queryAll, queryOne } from "./support/db";
+import { execSql, getUserByEmail, queryAll, queryOne } from "./support/db";
+
+test.afterAll(() => {
+  const rows = queryAll("SELECT id FROM users WHERE email LIKE 'partial.%@kestrel.test'");
+  for (const row of rows) {
+    const id = Number(row.id);
+    execSql("DELETE FROM sessions WHERE user_id = ?", id);
+    execSql("DELETE FROM employee_profiles WHERE user_id = ?", id);
+    execSql("DELETE FROM users WHERE id = ?", id);
+  }
+});
 
 // AC-33: server-side input validation, consistent JSON errors, no partial
 // writes, parameterised SQL/injection safety, no hash/token/secret leakage.

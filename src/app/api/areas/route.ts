@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { requireApiManager, requireApiUser } from "@/lib/auth";
 import { parseJsonBody, withApi } from "@/lib/errors";
-import { createArea, listAreas } from "@/lib/store";
+import { createArea, listAreas, listAreasWithUsage } from "@/lib/store";
 import {
   expectHexColour,
   expectString,
@@ -12,8 +12,9 @@ export const runtime = "nodejs";
 
 export async function GET() {
   return withApi(async () => {
-    await requireApiUser();
-    return NextResponse.json({ areas: await listAreas() });
+    const user = await requireApiUser();
+    const areas = user.role === "manager" ? await listAreasWithUsage() : await listAreas();
+    return NextResponse.json({ areas });
   });
 }
 

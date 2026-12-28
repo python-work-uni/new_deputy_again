@@ -1261,6 +1261,13 @@ textarea {
   flex-direction: column;
   gap: 10px;
   min-width: 0;
+  /* Keep the grid independently scrollable so the employee list stays put
+     while dragging an employee to an area band lower in the week. */
+  max-height: calc(100vh - 470px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+  padding-right: 2px;
 }
 
 .hl-sched-mobile {
@@ -6560,5 +6567,283 @@ textarea {
     background: var(--dep-card);
     color: var(--dep-ink);
     overflow-wrap: anywhere;
+  }
+}
+
+/* ==========================================================================
+   Phase 12: schedule areas management, cost summary, employee drag & drop
+   and accessible Assign fallback.
+   ========================================================================== */
+
+.hl-sched-layout {
+  display: grid;
+  grid-template-columns: 176px minmax(0, 1fr);
+  gap: 8px;
+  align-items: start;
+  min-width: 0;
+}
+
+.hl-sched-employee-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #e0dfe5;
+  border-radius: 8px;
+  background: #f9f9fb;
+}
+
+.hl-sched-aside-title {
+  font-size: 13px;
+  line-height: 18px;
+  font-weight: 700;
+  color: #1e163c;
+}
+
+.hl-sched-employee-items {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.hl-sched-employee-item {
+  display: flex;
+  align-items: center;
+  min-height: 38px;
+  padding: 6px 8px;
+  border: 1px solid #e0dfe5;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1e163c;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  cursor: grab;
+  user-select: none;
+}
+
+.hl-sched-employee-item:active {
+  cursor: grabbing;
+}
+
+.hl-sched-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.hl-sched-cost-summary {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid #e0dfe5;
+  border-radius: 8px;
+  background: #f9f9fb;
+}
+
+.hl-sched-cost-summary strong {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+}
+
+.hl-sched-day-cost {
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 700;
+  color: #3d1cba;
+  white-space: nowrap;
+}
+
+.hl-area-cell[data-drag-over="true"],
+.hl-sched-block[data-drag-over="true"] {
+  border-color: #3d1cba;
+  background: #ece3ff;
+  box-shadow: inset 0 0 0 1px #3d1cba;
+}
+
+.hl-manage-areas {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e0dfe5;
+  border-radius: 8px;
+  background: #f9f9fb;
+}
+
+.hl-manage-areas-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.hl-manage-areas-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hl-manage-area-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  padding: 10px;
+  border: 1px solid #e0dfe5;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.hl-manage-area-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 180px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hl-manage-area-row .hl-btn {
+  margin-left: auto;
+}
+
+@media (max-width: 767px) {
+  .hl-sched-layout {
+    display: block;
+  }
+
+  .hl-sched-employee-list {
+    display: none;
+  }
+
+  .hl-sched-summary {
+    align-items: stretch;
+  }
+
+  .hl-sched-summary .hl-btn {
+    flex: 1 1 100%;
+  }
+
+  .hl-sched-cost-summary {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .hl-manage-area-row {
+    padding: 10px;
+  }
+
+  .hl-manage-area-row .hl-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .hl-dep-cost-strip {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 16px;
+    border-bottom: 1px solid var(--dep-line, #e0dfe5);
+    background: var(--dep-header, #ffffff);
+    color: var(--dep-ink, #1e163b);
+  }
+
+  .hl-dep-cost-label {
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 600;
+    color: var(--dep-muted, #6c6a72);
+  }
+
+  .hl-dep-cost-strip strong {
+    font-size: 15px;
+    line-height: 20px;
+    font-weight: 700;
+  }
+
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-shift-row-manager {
+    gap: 8px;
+    padding: 0 10px 0 0;
+  }
+
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-shift-row-manager .hl-dep-shift-main {
+    flex: 1 1 auto;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+    padding: 10px 0 10px 16px;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  .hl-dep-assign-btn {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 8px;
+    border: 1px solid var(--dep-line, #e0dfe5);
+    border-radius: 10px;
+    background: var(--dep-card, #ffffff);
+    color: var(--dep-ink, #1e163b);
+    font-size: 12px;
+    line-height: 16px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-week-block-manager {
+    gap: 3px;
+    padding: 4px 3px;
+  }
+
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-week-block-manager .hl-dep-week-link {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    min-width: 0;
+    color: inherit;
+    text-decoration: none;
+  }
+
+  :is(.hl-app--employee, .hl-app--manager) .hl-dep-week-block-manager .hl-dep-block-badge {
+    position: static;
+    margin-top: 2px;
+    border-radius: 3px;
+  }
+
+  .hl-dep-week-assign {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 0;
+    border: 1px solid rgba(255, 255, 255, 0.4);
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.16);
+    color: #ffffff;
+    font-size: 10px;
+    line-height: 12px;
+    font-weight: 700;
+    cursor: pointer;
   }
 }

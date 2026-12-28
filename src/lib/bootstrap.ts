@@ -114,16 +114,22 @@ export async function bootstrapProductionManager(
         .bind(2, "North Quay", "8 North Quay", "NSW"),
       db
         .prepare("INSERT INTO areas (id, name, colour) VALUES (?, ?, ?)")
-        .bind(1, "Floor Lead", "#40406d"),
+        .bind(1, "Manager/Supervisor", "#40406d"),
       db
         .prepare("INSERT INTO areas (id, name, colour) VALUES (?, ?, ?)")
-        .bind(2, "Guest Desk", "#1f77bc"),
+        .bind(2, "Retail", "#ba4993"),
       db
         .prepare("INSERT INTO areas (id, name, colour) VALUES (?, ?, ?)")
-        .bind(3, "Reception", "#108f6e"),
+        .bind(3, "Birthday Party", "#d97706"),
       db
         .prepare("INSERT INTO areas (id, name, colour) VALUES (?, ?, ?)")
-        .bind(4, "Kitchen", "#ba4993"),
+        .bind(4, "Reception and 7D Cinema", "#108f6e"),
+      db
+        .prepare("INSERT INTO areas (id, name, colour) VALUES (?, ?, ?)")
+        .bind(5, "Guest Experience", "#1f77bc"),
+      db
+        .prepare("INSERT INTO areas (id, name, colour) VALUES (?, ?, ?)")
+        .bind(6, "7D", "#7c3aed"),
     );
   }
 
