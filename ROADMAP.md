@@ -962,9 +962,22 @@ evidence at `029caa6`. Board approved the Zone 1 plan via interaction
 answers recorded in `ANSWERS.md` Q-015, interaction
 `5a93b57d-e798-4779-9a19-c3f9ab9dce2d`). Acceptance contract + red tests
 `c75dd42`, implementation `029caa6` (32 files, +2168/-316); execution chain
-RYA-85 → RYA-86 → RYA-87 PASS. Docs PASS record committed on the phase
-branch; merge/push to `main`, Cloudflare production deploy (migration 006)
-and live verification pending Board release gate.
+RYA-85 → RYA-86 → RYA-87 PASS. Docs PASS record `69c6073` merged fast-forward
+into `main` (`1185135..69c6073`) and pushed after Board release-gate approval
+(interaction `4f76ebe5-8107-4f5f-befb-357174451232`, accepted
+2026-12-28T02:32:14Z); GitHub Actions run `52210276015` green (gate → remote
+D1 migration `006_phase12_schedule_areas` applied at
+`2026-12-28T02:35:17.331Z` → build/deploy `digipark` → `smoke:live`).
+Read-only D1 verification confirmed the six default areas with expected
+ids/colours, 24 accounts/profiles aligned to the manifest (5 managers / 19
+employees), 1 pre-existing draft shift intact and 0 orphaned area
+references; live HTTP (24 checks) and Chromium desktop 1280×800 + mobile
+390×844 UI (18 checks) verification on `https://digipark.digipark.workers.dev`
+passed (manager cost, area add/delete with atomic replacement, drag/drop +
+overwrite confirmation + prefilled Add shift + Assign fallback) and was
+cleaned up restoring the six defaults. Remaining human follow-up: subjective
+handset/desktop visual review, drag feedback, keyboard and screen-reader
+review; advisories A1–A2 non-blocking.
 
 **Branch:** `factory/phase-12-schedule-areas-cost-dragdrop` (from `main`
 `1185135` + the RYA-84 planning commit)

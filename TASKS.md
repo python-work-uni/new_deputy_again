@@ -3,18 +3,28 @@
 ## Current phase
 
 **Phase 12 — Manager schedule cost, configurable shift areas and drag-and-drop
-assignment (RYA-84)** — implementation independently verified PASS at
-`029caa6`; awaiting Board release gate for merge/push, Cloudflare deploy
-(migration 006) and live verification. Branch
+assignment (RYA-84)** — COMPLETE. Branch
 `factory/phase-12-schedule-areas-cost-dragdrop` from `main` `1185135` +
 planning commits `1578498`/`2f0fa29`; acceptance contract + red tests
 `c75dd42`, implementation `029caa6`; RYA-85 → RYA-86 → RYA-87 Independent
 Verifier PASS + PR-readiness merge-ready (`.pipeline/verify-029caa6.md`,
 0 open findings, 2 non-blocking advisories A1–A2, 0 verify ⇄ fix rounds
 used of 3). Board answered all seven clarification questions on 2026-12-28
-(interaction `5a93b57d-e798-4779-9a19-c3f9ab9dce2d`, `ANSWERS.md` Q-015) and
+(interaction `5a93b57d-e798-4779-9a19-c3f9ab9dce2d`, `ANSWERS.md` Q-015),
 approved the Zone 1 plan (interaction `0458b0e1-930c-4bc4-9587-40e670f5a7e5`,
-accepted 2026-12-28).
+accepted 2026-12-28) and approved the release gate (interaction
+`4f76ebe5-8107-4f5f-befb-357174451232`, accepted 2026-12-28T02:32:14Z).
+Docs PASS record `69c6073` fast-forwarded into `main` (`1185135..69c6073`)
+and pushed; GitHub Actions deploy run `52210276015` green (gate → remote D1
+migration `006_phase12_schedule_areas` → build/deploy `digipark` → smoke).
+Read-only D1 verification: migration 006 recorded, exact six default areas
+with expected ids/colours, 24 users/profiles aligned to the manifest
+(5 managers / 19 employees), 1 pre-existing draft shift intact, 0 orphaned
+area references. Live HTTP (24 checks) and desktop 1280×800 + mobile 390×844
+UI (18 checks) verification on `https://digipark.digipark.workers.dev`
+passed and was cleaned up with the six default areas restored. Remaining
+human follow-up: subjective handset/desktop visual, drag feedback, keyboard
+and screen-reader review.
 
 **Phase 11 — Production staff onboarding and confirmed self-service account
 changes (RYA-78)** — COMPLETE. Branch
@@ -5947,7 +5957,7 @@ Lead inspected possible legacy area references across seed, bootstrap,
    prefilled with employee/date/area (location = viewed location or default);
    no shift written until Save.
 
-## Phase 12 tasks (verified PASS at 029caa6 — pending Board release gate)
+## Phase 12 tasks (verified PASS at 029caa6 — released 2026-12-28)
 
 Phase 12 implements AC-51–AC-55 on branch
 `factory/phase-12-schedule-areas-cost-dragdrop` from `main` `1185135` + the
@@ -6603,10 +6613,8 @@ exact Phase 12 HEAD.
   overwrite confirmation and prefilled Add shift, plus accessible Assign
   fallback on desktop and manager mobile; AC-55 docs and cumulative AC-1..AC-50
   regression.
-- **Tasks complete:** P12-T1, P12-T2, P12-T3, P12-T4, and the
-  acceptance/implementation/verification portions of P12-T5 (verified through
-  RYA-85 → RYA-86 → RYA-87 PASS). Release portion of P12-T5 remains pending
-  Board release gate.
+- **Tasks complete:** P12-T1, P12-T2, P12-T3, P12-T4, and P12-T5
+  (verified through RYA-85 → RYA-86 → RYA-87 PASS and released 2026-12-28).
 - **Verify ⇄ fix rounds used:** 0 of max 3 (round 1 passed).
 - **Non-blocking advisories carried forward:** A1 — desktop grid drop-target
   emptiness is derived from search-filtered shifts, so an active employee
@@ -6615,12 +6623,47 @@ exact Phase 12 HEAD.
   usage counts captured at render time, so concurrent changes by another
   manager can show stale counts until post-delete refresh (server remains
   authoritative).
-- **Release (pending Board release gate):** verified HEAD plus this docs PASS
-  record to be merged/pushed to `main`; GitHub Actions gate → remote D1
-  migration `006_phase12_schedule_areas.sql` → build/deploy `digipark` →
-  `smoke:live` run to be watched; read-only D1 verification that the six
-  default areas exist with intact staff/shift/clock/timesheet references and
-  the 24 provisioned accounts' baseline areas; live health and manager
-  schedule/cost/area add-delete-move and drag/drop + fallback smoke on
-  `https://digipark.digipark.workers.dev`; live evidence to be recorded after
-  execution.
+- **Release completed 2026-12-28:** Board approved release-gate interaction
+  `4f76ebe5-8107-4f5f-befb-357174451232` (accepted 2026-12-28T02:32:14Z).
+  Verified HEAD `029caa6` plus docs PASS record `69c6073` fast-forwarded into
+  `main` (`1185135..69c6073`) and pushed; GitHub Actions run `52210276015`
+  green — gate PASS (lint, typecheck, 88/88 Node tests, Next build), remote
+  D1 migration `006_phase12_schedule_areas` applied (`2026-12-28T02:35:17.331Z`),
+  Worker build/deploy `digipark` PASS, deploy `smoke check digipark` PASS.
+  Read-only D1 verification (pre- and post-live): migrations 001–006 recorded;
+  exact six default areas with ids/colours `1 Manager/Supervisor #40406d`,
+  `2 Guest Experience #1f77bc`, `3 Reception and 7D Cinema #108f6e`,
+  `4 Retail #ba4993`, `5 Birthday Party #d97706`, `6 7D #7c3aed`; 24
+  users / 24 profiles exact manifest alignment (5 managers / 19 employees,
+  0 mismatches); 1 pre-existing draft shift untouched; 0 orphaned area
+  references across profiles/shifts/clock sessions/timesheet entries (24/1/0/0
+  rows; 5 manager profiles in Manager/Supervisor, 19 employee profiles + 1
+  shift in Reception and 7D Cinema).
+  Live HTTP smoke at `https://digipark.digipark.workers.dev` (24 checks):
+  `/api/health` 200 exact JSON, `/login` 200 no demo hint, manager
+  `digipark@digipark.com.au` `Demo1234` login, six default areas/colours,
+  manager-only AUD schedule costs (`day/week` $148.73 for 270m × $33.05/hr;
+  open shift excluded, location scoped, search ignored), area add /
+  duplicate 409 / invalid 400 / usage counts / in-use delete with
+  `replacementAreaId=2` atomically moving 2 shifts / unused delete, open-shift
+  assign, filled-shift overwrite PATCH + cost recompute, employee privacy
+  (no costs/usage, area POST 403), logout invalidation; temporary records
+  deleted and baseline shift unchanged.
+  Live UI smoke (18 checks, Chromium desktop 1280×800 + mobile 390×844):
+  manager login, six area bands in order, seven day cost cells + weekly cost
+  $0.00, 24 active employees left of week grid, inline Manage shift areas
+  add/delete synced with six defaults, assigned draft shift `$148.73`
+  day/week cost, drag to empty cell opens prefilled Add shift dialog with no
+  write on Cancel, accessible Assign fallback chooser, drag onto filled
+  shift opens overwrite confirmation naming current/incoming employee, date,
+  time and area with Cancel sending no request, Confirm reassign PATCH 200 +
+  cost recompute + reload persistence, mobile selected-day/weekly cost in day
+  and week views, mobile Assign fallback chooser + overwrite confirm, no
+  horizontal overflow at 1280px/390px, employee sees no cost/drag/area/Assign
+  controls. Cleanup/final D1 probe: exact six default areas restored, 24
+  accounts intact, pre-existing shift unchanged, 0 orphaned references;
+  sessions created by the smoke checks revoked (pre-existing session id 33
+  left untouched). Logs/probes under gitignored `.pipeline/live-phase12-*`.
+  Remaining human follow-up: subjective handset/desktop visual review of the
+  two-column schedule, drag-over/confirmation feedback, mobile cost strip and
+  keyboard/screen-reader focus behavior; advisories A1–A2 non-blocking.

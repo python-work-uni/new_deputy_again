@@ -10,20 +10,25 @@ available as a desktop website and installable mobile PWA.
 ## Frontier
 
 Phase 12 manager schedule cost, configurable shift areas and drag-and-drop
-assignment (RYA-84): Board approved the Zone 1 plan (`0458b0e1-930c-4bc4-
-9587-40e670f5a7e5`, accepted 2026-12-28) after the seven clarification
-answers (`ANSWERS.md` Q-015, interaction
-`5a93b57d-e798-4779-9a19-c3f9ab9dce2d`). Independent Verifier PASS at
-`029caa6` (`.pipeline/verify-029caa6.md`, AC-51–AC-55 + cumulative regression
-AC-1..AC-50, 0 open findings, advisories A1–A2 non-blocking); RYA-85 →
-RYA-86 → RYA-87 chain complete, PR-readiness merge-ready. Awaiting Board
-release gate for merge/push to `main`, Cloudflare production deploy with
-migration 006 and live verification. Phase 11 (RYA-78) is released and the
-24 production accounts are provisioned (main `1185135`).
+assignment (RYA-84) is COMPLETE and released (main deploy of `69c6073`;
+GitHub Actions run `52210276015` green with migration `006_phase12_schedule_areas`
+→ build/deploy `digipark` → `smoke:live`). Board approved the Zone 1 plan
+(`0458b0e1-930c-4bc4-9587-40e670f5a7e5`, accepted 2026-12-28) after the seven
+clarification answers (`ANSWERS.md` Q-015, interaction
+`5a93b57d-e798-4779-9a19-c3f9ab9dce2d`), and approved the release gate
+(`4f76ebe5-8107-4f5f-befb-357174451232`, accepted 2026-12-28T02:32:14Z).
+Independent Verifier PASS at `029caa6` (`.pipeline/verify-029caa6.md`,
+AC-51–AC-55 + cumulative regression AC-1..AC-50, 0 open findings, advisories
+A1–A2 non-blocking); RYA-85 → RYA-86 → RYA-87 chain complete. Read-only D1
+verification confirmed six default areas, 24 accounts/profiles intact and
+0 orphaned area references; live HTTP + desktop/mobile UI checks passed and
+were cleaned up. Remaining human follow-up: subjective visual, keyboard and
+screen-reader review. Phase 11 (RYA-78) is released and the 24 production
+accounts are provisioned (main `1185135`).
 
 ## Blocked
 
-None. (Board release gate confirmation is a waiting gate, not a blocker.)
+None.
 
 ## Fog
 
