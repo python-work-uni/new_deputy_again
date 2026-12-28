@@ -1394,6 +1394,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
     try {
       const tempLocation = await createTemporaryLocation(manager, "Phase9 Timesheet Temp Location");
       tempLocationId = Number(tempLocation.id);
+      dir.locations.push(tempLocation);
       const p1 = await createManualEntryFor(
         manager,
         dir,

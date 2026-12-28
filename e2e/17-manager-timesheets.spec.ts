@@ -56,6 +56,7 @@ test("AC-21 / AC-22 / AC-18 / AC-33 API: manual entries, filters, edit, approve/
     const managerId = dir.staffId("maya@kestrel.test");
     const tempLocation = await createTemporaryLocation(manager, "AC22 Temp Location");
     tempLocationId = Number(tempLocation.id);
+    dir.locations.push(tempLocation);
     const owenId = dir.staffId("owen@kestrel.test");
     const tessaId = dir.staffId("tessa@kestrel.test");
     const liamId = dir.staffId("liam@kestrel.test");
@@ -411,6 +412,7 @@ test("AC-21 / AC-22 / AC-18 / AC-33 API: manual entries, filters, edit, approve/
       }
     }
     await cleanupPhase3(snapshot, { manager });
+    await deleteLocationQuietly(manager, tempLocationId);
   }
 });
 

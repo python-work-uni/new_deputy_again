@@ -58,8 +58,8 @@ DATABASE_PATH=.tmp/local-dev.db npm run dev
 ## Demo credentials
 
 The seeded business is **Kestrel Pavilion** (`Australia/Sydney`, `AUD`, week
-starts Monday) with locations **Kestrel Pavilion** and **North Quay** and six
-fixed shift areas in order: **Manager/Supervisor** (`#40406d`), **Retail**
+starts Monday) with a single baseline location **Digipark Sydney**
+(`1 Harbour Esplanade`, `NSW`) and six fixed shift areas in order: **Manager/Supervisor** (`#40406d`), **Retail**
 (`#ba4993`), **Birthday Party** (`#d97706`), **Reception and 7D Cinema**
 (`#108f6e`), **Guest Experience** (`#1f77bc`) and **7D** (`#7c3aed`). All
 seeded accounts use the password **`demo1234`**.
@@ -521,6 +521,38 @@ records.
    no area rows; fresh production bootstrap seeds the six areas with manager
    profile Manager/Supervisor. See `docs/CLOUDFLARE_DEPLOYMENT.md`.
 
+### Phase 13 walkthrough (assigned-hours counter and Digipark Sydney baseline)
+
+1. **Desktop employee-strip assigned-hours counter:** on manager desktop
+   (1280px and wider; hidden on mobile and employee views), the Schedule
+   left-hand employee strip shows an inline `X.XX hrs` assigned-hours counter
+   right beside each active employee's name on the same row (drag-and-drop
+   stays intact; inactive staff are not shown). Counters cover the viewed
+   Monday-Sunday week and count paid hours (paid duration = start-to-end minus
+   the unpaid break) for draft and published assigned shifts only; open or
+   unassigned shifts, approved leave, unavailable entries and other-week shifts
+   are excluded. Totals are scoped by the Schedule location filter (`All
+   locations` counts every location, a selected location counts only that
+   location) and ignore the employee search box. Values round the total paid
+   minutes to the nearest 0.01 hour with exactly two decimals and an `hrs`
+   suffix: `0.00 hrs`, `1.00 hrs`, `7.50 hrs`, `7.67 hrs`, and `1m -> 0.02 hrs`.
+   Counters refresh live after assignment, reassignment, edits, deletes,
+   publishing and week or location changes, and persist across reload.
+2. **Single Digipark Sydney baseline location:** fresh `npm run db:reset`
+   creates exactly one baseline location, **Digipark Sydney** (`1 Harbour
+   Esplanade`, `NSW`, id 1), with all seeded staff attached; the business name
+   remains **Kestrel Pavilion**. Existing databases are consolidated by
+   migration 007 (`migrations/007_phase13_location.sql`), which moves legacy
+   `North Quay` references to the primary baseline location, renames it to
+   `Digipark Sydney` in place and deletes `North Quay`, preserving custom
+   locations and areas.
+3. **Manager-addable locations:** managers can still add, edit and delete
+   locations in **Settings -> Locations** (desktop and mobile). **Add
+   location** creates a new location through `POST /api/locations`, which
+   immediately appears in the Schedule location filter and the Staff primary
+   location select; unused locations can be deleted, while in-use locations are
+   refused with `409` and no orphaned staff references.
+
 ## Cloudflare Workers + D1 hosting (Phase 7)
 
 Production hosting runs the same app on Cloudflare Workers (Workers Free) with
@@ -558,7 +590,7 @@ Production never runs `db:reset` or demo seed and never contains `demo1234` or
 demo accounts. The public unauthenticated health endpoint is `/api/health`
 (returns exact `{ "status": "ok", "database": "ok" }` or safe `503` JSON).
 D1 migration SQL lives in `migrations/001_phase1_foundation.sql` through
-`migrations/006_phase12_schedule_areas.sql`; the portable async SQL layer is in
+`migrations/007_phase13_location.sql`; the portable async SQL layer is in
 `src/lib/sql.ts`, `src/lib/node-sql.ts`, `src/lib/db.ts` and
 `src/lib/db-worker.ts`. CI/CD lives in `.github/workflows/deploy.yml` (push to
 `main` plus `workflow_dispatch`, auto-deploy only after Independent Verifier
@@ -575,7 +607,7 @@ src/app/(app)/           Authenticated shell routes (/home, /schedule, /calendar
 docs/                    Deputy employee mobile UI/UX specification
                          (deputy-ui-ux-spec.md) and Cloudflare deployment runbook
                          (CLOUDFLARE_DEPLOYMENT.md)
-migrations/              D1-compatible schema migrations 001..006
+migrations/              D1-compatible schema migrations 001..007
 cloudflare.config.ts     Worker digipark, D1 binding DB (harbourline), assets
 vite.config.ts           vinext + Cloudflare Vite build for the Worker
 src/components/          Client/server components (AppShell with notification bell
@@ -593,7 +625,8 @@ src/lib/                 SQLite db/migrations/seed, password hashing, sessions,
                          Phase 4 pure payroll engine (payroll.ts) and payroll
                          store (payroll-store.ts); Phase 5 pure team/dashboard/
                          offline helpers (team.ts, dashboard.ts, offline.ts)
-                         with team-store/dashboard-store and client-offline
+                         with team-store/dashboard-store and client-offline;
+                         Phase 12 schedule-cost.ts; Phase 13 pure schedule-hours.ts
 scripts/reset-db.ts      npm run db:reset entry point
 scripts/                 Worker D1 migrate/bootstrap/preview/smoke scripts
 .github/workflows/       deploy.yml GitHub Actions CI/CD pipeline
@@ -655,6 +688,20 @@ daily/weekly cost UI, desktop active-employee drag-and-drop with overwrite
 confirmation, prefilled empty-cell Add shift and accessible Assign fallback;
 `SettingsClient.tsx` shares the usage rows and Delete area replacement dialog.
 E2E coverage lives in `e2e/35-phase12-schedule.spec.ts`.
+
+Phase 13 is implemented on `factory/phase-13-hours-counter-digipark-sydney`
+additively over the Phase 12 baseline: `src/lib/schedule-hours.ts` is the pure
+assigned-hours helper (`computeAssignedPaidMinutes`, `formatAssignedHours`)
+consumed only by the desktop manager employee strip in `ScheduleClient.tsx`
+(`data-testid="employee-hours"`, tabular numerals, no employee/mobile counter
+and no new API fields); `src/lib/seed.ts` and `src/lib/bootstrap.ts` seed the
+single `Digipark Sydney` baseline location while the business remains
+`Kestrel Pavilion`; `src/lib/provision-staff.ts` requires `Digipark Sydney` for
+all 24 manifest accounts; manager Settings -> Locations add/edit/delete
+continues to use the existing `/api/locations` routes; and
+`migrations/007_phase13_location.sql` consolidates legacy Kestrel Pavilion and
+North Quay data into the single `Digipark Sydney` baseline. E2E coverage lives
+in `e2e/36-phase13-hours-counter.spec.ts`.
 
 All work in this repository is local-only until explicit Board approval; do not
 push, open a PR or merge.

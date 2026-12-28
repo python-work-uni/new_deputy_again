@@ -18,6 +18,7 @@ import {
   type AreaOptionWithUsage,
 } from "@/components/AreaManagement";
 import { formatAudCents, type ScheduleCosts } from "@/lib/schedule-cost";
+import { computeAssignedPaidMinutes, formatAssignedHours } from "@/lib/schedule-hours";
 import {
   LEAVE_TYPE_LABELS,
   WEEKDAY_NAMES,
@@ -637,6 +638,15 @@ export function ScheduleClient({
   const activeStaff = initialStaff
     .filter((person) => person.active)
     .sort((a, b) => a.id - b.id);
+  const assignedPaidMinutes = useMemo(
+    () =>
+      computeAssignedPaidMinutes({
+        weekStart,
+        shifts: schedule?.shifts ?? [],
+        locationId: locationId ? Number(locationId) : null,
+      }),
+    [schedule, weekStart, locationId],
+  );
   const defaultLocationId = locationId || (initialLocations[0] ? String(initialLocations[0].id) : "");
   const defaultAreaId = areas[0] ? String(areas[0].id) : "";
   const weeklyCents = Number(schedule?.costs?.weeklyCents ?? 0);
@@ -1883,19 +1893,32 @@ export function ScheduleClient({
             >
               <h2 className="hl-sched-aside-title">Employees</h2>
               <div className="hl-sched-employee-items">
-                {activeStaff.map((person) => (
-                  <div
-                    key={person.id}
-                    className="hl-sched-employee-item"
-                    data-testid="employee-list-item"
-                    data-employee-id={person.id}
-                    draggable="true"
-                    onDragStart={(event) => startEmployeeDrag(event, person.id)}
-                    onDragEnd={endEmployeeDrag}
-                  >
-                    {staffName(person)}
-                  </div>
-                ))}
+                {activeStaff.map((person) => {
+                  const assignedHours = formatAssignedHours(
+                    assignedPaidMinutes[String(person.id)] ?? 0,
+                  );
+                  return (
+                    <div
+                      key={person.id}
+                      className="hl-sched-employee-item"
+                      data-testid="employee-list-item"
+                      data-employee-id={person.id}
+                      draggable="true"
+                      onDragStart={(event) => startEmployeeDrag(event, person.id)}
+                      onDragEnd={endEmployeeDrag}
+                    >
+                      <span className="hl-sched-employee-name">{staffName(person)}</span>
+                      <span
+                        className="hl-sched-employee-hours"
+                        data-testid="employee-hours"
+                        data-hours={assignedHours.replace(/ hrs$/, "")}
+                        title={`${assignedHours} assigned in the viewed week`}
+                      >
+                        {assignedHours}
+                      </span>
+                    </div>
+                  );
+                })}
               </div>
             </aside>
             {renderDesktopWeekGrid()}

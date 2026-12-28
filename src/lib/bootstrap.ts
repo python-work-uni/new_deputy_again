@@ -108,10 +108,7 @@ export async function bootstrapProductionManager(
         .bind("Kestrel Pavilion", "Australia/Sydney", "AUD", "monday"),
       db
         .prepare("INSERT INTO locations (id, name, address, state) VALUES (?, ?, ?, ?)")
-        .bind(1, "Kestrel Pavilion", "1 Harbour Esplanade", "NSW"),
-      db
-        .prepare("INSERT INTO locations (id, name, address, state) VALUES (?, ?, ?, ?)")
-        .bind(2, "North Quay", "8 North Quay", "NSW"),
+        .bind(1, "Digipark Sydney", "1 Harbour Esplanade", "NSW"),
       db
         .prepare("INSERT INTO areas (id, name, colour) VALUES (?, ?, ?)")
         .bind(1, "Manager/Supervisor", "#40406d"),

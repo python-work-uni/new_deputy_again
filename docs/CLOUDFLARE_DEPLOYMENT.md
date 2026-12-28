@@ -103,10 +103,11 @@ Bootstrap behaviour and refusal rules:
   hash supplied, or an invalid hash are rejected before any write.
 - The bootstrap refuses a second run and refuses an existing manager or an
   existing user with the same email; it leaves existing rows untouched.
-- It creates only the single-business baseline (`Kestrel Pavilion`), two
-  locations, four areas, the one manager user/employee profile, and the
-  migration-provided payroll/leave baseline — never demo staff, messages,
-  channels or shifts.
+- It creates only the single-business baseline (`Kestrel Pavilion`), one
+  baseline location `Digipark Sydney` (id 1, `1 Harbour Esplanade`, `NSW`), the
+  six areas in seed order, the one manager user/employee profile attached to
+  location 1, and the migration-provided payroll/leave baseline — never demo
+  staff, messages, channels or shifts.
 - After creation, verify the manager can sign in and that `/api/staff` shows
   only that account.
 
@@ -119,7 +120,8 @@ secure storage; never write them into files in the repository.
 
 After the production baseline exists with exactly `manager01@digipark.com.au`
 (manager) and `ryan@digipark.com.au` (employee) on the migrated Kestrel
-Pavilion business/locations/areas, run the deterministic provisioning CLI once
+Pavilion business, single `Digipark Sydney` baseline location and six areas,
+run the deterministic provisioning CLI once
 to create the Board-approved 24 named `@digipark.com.au` staff accounts (5
 managers, 19 employees). Provisioning is a one-time operation: a second run or
 re-run, a conflicting pre-existing target email, or any baseline drift is
@@ -144,14 +146,17 @@ CLOUDFLARE_ACCOUNT_ID=<account-id> \
 Provisioning rules:
 
 - The module validates the Kestrel Pavilion baseline read-only before writing:
-  locations Kestrel Pavilion and North Quay, the six Phase 12 baseline areas
+  the single baseline location `Digipark Sydney` (pre-existing custom locations
+  are accepted and preserved), the six Phase 12 baseline areas
   `Manager/Supervisor`, `Retail`, `Birthday Party`,
   `Reception and 7D Cinema`, `Guest Experience` and `7D`, the exact
   `manager01@` manager employment baseline (profile area
   `Manager/Supervisor`) and the exact `ryan@` Ryan Liang casual
-  `Reception and 7D Cinema` profile. It refuses conflicting target emails and
-  any extra/missing/drifted rows without changing any row. All 24 manifest
-  accounts align to `Manager/Supervisor` for the five managers and
+  `Reception and 7D Cinema` profile. A legacy two-location `Kestrel Pavilion` /
+  `North Quay` baseline without `Digipark Sydney` is refused without any
+  writes; conflicting target emails and any extra/missing/drifted rows are
+  refused without changing any row. All 24 manifest accounts align to
+  `Digipark Sydney` at `Manager/Supervisor` for the five managers and
   `Reception and 7D Cinema` for the 19 employees; no new credentials or
   secrets are required beyond the documented `Demo1234` onboarding exception.
 - It repurposes `manager01@digipark.com.au` as `digipark@digipark.com.au`
@@ -215,11 +220,22 @@ named accounts, which staff should change via **Profile**.
    default 10000 ms). Non-transient failures such as redirects or wrong health
    JSON fail immediately, and the error reports the final HTTP status.
 5. After deployment, record the exact live URL
-   (`https://digipark.<workers-subdomain>.workers.dev`) and confirm:
+   (`https://digipark.<workers-subdomain>.workers.dev`) and confirm with the
+   read-only live verification / live smoke checks (no new secrets or
+   credentials are needed beyond the existing Worker login and Cloudflare env):
    - `/api/health` returns exact health JSON with no secrets/stack traces.
    - `/login`, `/manifest.webmanifest`, `/sw.js` and PWA icons load.
    - Unauthenticated protected routes redirect/401; the private manager can
      sign in; authenticated writes persist in D1 across requests.
+   - Read-only production D1 verification after migration 007 shows exactly
+     one `Digipark Sydney` location, all 24 profiles intact and zero orphaned
+     location references across `employee_profiles`, `shifts`,
+     `clock_sessions`, `timesheet_entries` and `shift_offers`.
+   - A live smoke at 1280px confirms the desktop manager employee-strip
+     assigned-hours counter follows the viewed week, draft+published assigned
+     shifts and location filter; adding and deleting a temporary location in
+     Settings -> Locations works and is cleaned up back to the single
+     `Digipark Sydney` baseline.
 
 ## Local Worker preview and verification
 
@@ -255,12 +271,54 @@ Other useful commands:
 
 ## Migrations policy and rollback
 
-D1 migrations are **forward-only**: `migrations/001...` through `006...` are
+D1 migrations are **forward-only**: `migrations/001...` through `007...` are
 the canonical schema and all additive migration files must sort after existing
 ones. Never edit applied migrations in place or attempt destructive down
 migrations on production. To repair a schema issue, add a new higher-numbered
 migration, verify locally (`npm run db:migrate:local` twice must stay
 idempotent), review it, and redeploy.
+
+### Phase 13 migration 007 (`007_phase13_location.sql`)
+
+`migrations/007_phase13_location.sql` is applied by the approved CI migration
+step before deploying the Phase 13 Worker. It is pure forward-only SQL
+(D1-compatible, no transaction control, PRAGMA or inserts) and consolidates
+existing legacy two-location data to the single `Digipark Sydney` baseline:
+
+- identifies the legacy primary `Kestrel Pavilion` (or an already
+  `Digipark Sydney`) location and the legacy `North Quay` location by name;
+- renames the primary baseline location **in place** to `Digipark Sydney`,
+  preserving its id, address and state;
+- moves all references from `North Quay` to the primary location across all
+  five referencing tables: `employee_profiles.primary_location_id`,
+  `shifts.location_id`, `clock_sessions.location_id`,
+  `timesheet_entries.location_id` and `shift_offers.target_location_id`
+  (other offer fields and employee targets are untouched);
+- deletes the legacy `North Quay` row only after its references have moved;
+- preserves every **custom location** (id, name, address, state) and all
+  **custom area** rows untouched;
+- inserts nothing on a fresh **empty** database, is a safe no-op on an
+  already-migrated/already-consolidated database (`Digipark Sydney` already
+  present and no `North Quay`), and is idempotent when re-applied;
+- works both through raw `db.exec` and the split-statement D1 batch path, and
+  needs **no new credentials or secrets**.
+
+The fresh production bootstrap and `provision:staff` baseline are aligned to
+the single `Digipark Sydney` location (`1 Harbour Esplanade`, `NSW`, id 1):
+fresh bootstrap inserts the business `Kestrel Pavilion`, that one location and
+the six areas with the private manager attached to location 1, and
+`provision:staff` requires `Digipark Sydney`, attaches all 24 accounts to it
+and refuses the legacy `Kestrel Pavilion`/`North Quay` baseline with zero
+writes.
+
+Rollback for migration 007 is **forward-only**: there is no destructive down
+migration. Roll back Worker code by redeploying the previous Worker
+deployment/version (or reverting the bad commit and redeploying after gate);
+migration 007 already applied stays applied. If data repair is ever needed,
+add a new higher-numbered forward migration, verify it locally with
+`npm run db:migrate:local` twice, and restore from D1 Time Travel/backup within
+the 7-day Workers Free recovery window if required. Take an explicit D1 export
+before risky maintenance if the data matters.
 
 ### Phase 12 migration 006 (`006_phase12_schedule_areas.sql`)
 

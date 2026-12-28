@@ -11,7 +11,7 @@ interface SeedEmployee {
   phone: string;
   employmentType: "full-time" | "part-time" | "casual";
   startDate: string;
-  location: "Kestrel Pavilion" | "North Quay";
+  location: "Digipark Sydney";
   area: "Manager/Supervisor" | "Retail" | "Birthday Party" | "Reception and 7D Cinema" | "Guest Experience" | "7D";
   hourlyRateCents: number;
   annualLeaveDays: number;
@@ -28,7 +28,7 @@ const SEED_STAFF: SeedEmployee[] = [
     phone: "0400 100 001",
     employmentType: "full-time",
     startDate: "2024-01-15",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Manager/Supervisor",
     hourlyRateCents: 4500,
     annualLeaveDays: 20,
@@ -43,7 +43,7 @@ const SEED_STAFF: SeedEmployee[] = [
     phone: "0400 100 002",
     employmentType: "full-time",
     startDate: "2024-03-04",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Manager/Supervisor",
     hourlyRateCents: 3250,
     annualLeaveDays: 20,
@@ -58,7 +58,7 @@ const SEED_STAFF: SeedEmployee[] = [
     phone: "0400 100 003",
     employmentType: "part-time",
     startDate: "2024-06-17",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Guest Experience",
     hourlyRateCents: 3000,
     annualLeaveDays: 20,
@@ -73,7 +73,7 @@ const SEED_STAFF: SeedEmployee[] = [
     phone: "0400 100 004",
     employmentType: "casual",
     startDate: "2025-02-10",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Guest Experience",
     hourlyRateCents: 2950,
     annualLeaveDays: 0,
@@ -88,7 +88,7 @@ const SEED_STAFF: SeedEmployee[] = [
     phone: "0400 100 005",
     employmentType: "casual",
     startDate: "2025-05-19",
-    location: "North Quay",
+    location: "Digipark Sydney",
     area: "Guest Experience",
     hourlyRateCents: 2900,
     annualLeaveDays: 0,
@@ -103,7 +103,7 @@ const SEED_STAFF: SeedEmployee[] = [
     phone: "0400 100 006",
     employmentType: "part-time",
     startDate: "2024-09-02",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 2850,
     annualLeaveDays: 20,
@@ -118,7 +118,7 @@ const SEED_STAFF: SeedEmployee[] = [
     phone: "0400 100 007",
     employmentType: "casual",
     startDate: "2025-07-07",
-    location: "North Quay",
+    location: "Digipark Sydney",
     area: "Retail",
     hourlyRateCents: 2700,
     annualLeaveDays: 0,
@@ -133,7 +133,7 @@ const SEED_STAFF: SeedEmployee[] = [
     phone: "0400 100 008",
     employmentType: "full-time",
     startDate: "2024-04-22",
-    location: "North Quay",
+    location: "Digipark Sydney",
     area: "Retail",
     hourlyRateCents: 2800,
     annualLeaveDays: 20,
@@ -148,7 +148,7 @@ const SEED_STAFF: SeedEmployee[] = [
     phone: "0400 100 009",
     employmentType: "full-time",
     startDate: "2024-02-05",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Manager/Supervisor",
     hourlyRateCents: 3300,
     annualLeaveDays: 20,
@@ -158,8 +158,7 @@ const SEED_STAFF: SeedEmployee[] = [
 ];
 
 const SEED_LOCATIONS = [
-  { id: 1, name: "Kestrel Pavilion", address: "1 Harbour Esplanade", state: "NSW" },
-  { id: 2, name: "North Quay", address: "8 North Quay", state: "NSW" },
+  { id: 1, name: "Digipark Sydney", address: "1 Harbour Esplanade", state: "NSW" },
 ] as const;
 
 const SEED_AREAS = [

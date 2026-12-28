@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, expect } from "@playwright/test";
 import {
+  createTemporaryLocation,
+  deleteLocationQuietly,
   employeeClient,
   loadDirectory,
   managerClient,
@@ -56,7 +58,10 @@ test("AC-19 / AC-20 API: scheduled & unscheduled clock lifecycles, single active
   const tessa = await employeeClient("tessa@kestrel.test");
   const snapshot = snapshotPhase3();
   const createdShiftIds: Array<number | string> = [];
+  let tempLocationId: number | null = null;
   try {
+    const tempLocation = await createTemporaryLocation(manager, "AC19 Temp Location");
+    tempLocationId = Number(tempLocation.id);
     const owenId = dir.staffId("owen@kestrel.test");
     const tessaId = dir.staffId("tessa@kestrel.test");
     const shift = await createTodayShift(manager, dir, "owen@kestrel.test", {
@@ -75,6 +80,10 @@ test("AC-19 / AC-20 API: scheduled & unscheduled clock lifecycles, single active
       Number(shift.id),
     );
     expect((clockBefore.locations as Array<any>).length).toBeGreaterThanOrEqual(2);
+    expect(
+      (clockBefore.locations as Array<any>).some((l) => Number(l.id) === Number(tempLocationId)),
+      "clock context must include manager-created temporary locations",
+    ).toBe(true);
     expect((clockBefore.areas as Array<any>).length).toBeGreaterThanOrEqual(4);
 
     // Scheduled clock-in uses server time and ignores/rejects client timestamp fields.
@@ -297,6 +306,7 @@ test("AC-19 / AC-20 API: scheduled & unscheduled clock lifecycles, single active
     expect(Number(unscheduledEntry.payableMinutes)).toBeLessThanOrEqual(96);
   } finally {
     await cleanupPhase3(snapshot, { shiftIds: createdShiftIds, manager });
+    await deleteLocationQuietly(manager, tempLocationId);
   }
 });
 

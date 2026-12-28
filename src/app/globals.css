@@ -6577,7 +6577,7 @@ textarea {
 
 .hl-sched-layout {
   display: grid;
-  grid-template-columns: 176px minmax(0, 1fr);
+  grid-template-columns: 200px minmax(0, 1fr);
   gap: 8px;
   align-items: start;
   min-width: 0;
@@ -6611,6 +6611,8 @@ textarea {
 .hl-sched-employee-item {
   display: flex;
   align-items: center;
+  justify-content: space-between;
+  gap: 6px;
   min-height: 38px;
   padding: 6px 8px;
   border: 1px solid #e0dfe5;
@@ -6623,6 +6625,22 @@ textarea {
   overflow-wrap: anywhere;
   cursor: grab;
   user-select: none;
+}
+
+.hl-sched-employee-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.hl-sched-employee-hours {
+  flex: 0 0 auto;
+  color: #4b4763;
+  font-size: 11px;
+  line-height: 16px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
 }
 
 .hl-sched-employee-item:active {

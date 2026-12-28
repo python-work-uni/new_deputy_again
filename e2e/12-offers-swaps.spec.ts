@@ -3,6 +3,8 @@ import { test, expect } from "@playwright/test";
 import {
   cleanupShifts,
   createShift,
+  createTemporaryLocation,
+  deleteLocationQuietly,
   employeeClient,
   gotoWithQuery,
   loadDirectory,
@@ -11,6 +13,7 @@ import {
 import { expectJsonContent, expectJsonError } from "./support/assertions";
 import { SEED_PASSWORD } from "./support/env";
 import { expectNoHorizontalOverflow, signIn } from "./support/ui";
+import { execSql, queryOne } from "./support/db";
 
 // AC-16 shift offers/coverage and AC-17 shift swaps: API state machines,
 // conflict re-validation with no partial changes, notifications and UI dialogs.
@@ -50,7 +53,18 @@ test("AC-16 API: shift offer named/location flows, accept/approve/withdraw/decli
   const guestDesk = dir.areaId("Guest Experience");
   const createdShifts: Array<number | string> = [];
   let liamDeactivated = false;
+  const tempLocation = await createTemporaryLocation(manager, "AC16 Temp Location");
+  const soraId = dir.staffId("sora@kestrel.test");
+  let soraMoved = false;
+  const notificationMaxId = Number(
+    queryOne("SELECT COALESCE(MAX(id), 0) AS max_id FROM notifications")?.max_id ?? 0,
+  );
   try {
+    const moveSora = await manager.patch(`/api/staff/${soraId}`, {
+      data: { primaryLocationId: tempLocation.id },
+    });
+    expectJsonContent(moveSora, 200);
+    soraMoved = true;
     const shiftA = await createShift(manager, dir, "owen@kestrel.test", {
       date: "2027-08-02",
       startTime: "09:00",
@@ -267,7 +281,18 @@ test("AC-16 API: shift offer named/location flows, accept/approve/withdraw/decli
         // cleanup best-effort
       }
     }
+    if (soraMoved) {
+      try {
+        await manager.patch(`/api/staff/${soraId}`, {
+          data: { primaryLocationId: locationKp },
+        });
+      } catch {
+        // cleanup best-effort
+      }
+    }
     await cleanupShifts(manager, createdShifts);
+    await deleteLocationQuietly(manager, tempLocation.id);
+    execSql("DELETE FROM notifications WHERE id > ?", notificationMaxId);
   }
 });
 

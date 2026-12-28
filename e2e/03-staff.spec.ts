@@ -9,6 +9,7 @@ import {
 import { SEED_MANAGER_EMAIL, SEED_PASSWORD } from "./support/env";
 import { signIn, signOutViaUi } from "./support/ui";
 import { execSql, queryAll, queryOne } from "./support/db";
+import { createTemporaryLocation, deleteLocationQuietly } from "./support/phase2";
 
 test.afterAll(() => {
   const rows = queryAll("SELECT id FROM users WHERE email LIKE 'e2e.%@kestrel.test'");
@@ -67,6 +68,7 @@ async function staffList(manager: HttpClient): Promise<Array<Record<string, any>
 
 test("AC-4: manager staff API lists, searches and filters staff", async () => {
   const manager = await loginClient(SEED_MANAGER_EMAIL, SEED_PASSWORD);
+  const tempLocation = await createTemporaryLocation(manager, "AC4 Temp Location");
   const { payload, res, locations, areas } = await createStaff(manager);
   expect(res.status, res.text).toBe(201);
   const created = expectJsonContent(res, 201).staff ?? expectJsonContent(res, 201);
@@ -124,10 +126,13 @@ test("AC-4: manager staff API lists, searches and filters staff", async () => {
   // Keep references used so both locations/areas are exercised for cleanup expectations.
   expect(secondLocation.id).not.toBeUndefined();
   expect(secondArea.id).not.toBeUndefined();
+  expect(secondLocation.id).toBe(tempLocation.id);
+  await deleteLocationQuietly(manager, tempLocation.id);
 });
 
 test("AC-4: create/edit staff validates all fields, uses integer cents and writes nothing on invalid payloads", async () => {
   const manager = await loginClient(SEED_MANAGER_EMAIL, SEED_PASSWORD);
+  const tempLocation = await createTemporaryLocation(manager, "AC4 Edit Temp Location");
   const { locations, areas } = await managerRefs(manager);
   const before = await staffList(manager);
   const valid = {
@@ -243,6 +248,11 @@ test("AC-4: create/edit staff validates all fields, uses integer cents and write
 
   expectJsonError(await manager.get("/api/staff/999999"), 404);
   expectJsonError(await manager.patch("/api/staff/999999", { data: { preferredName: "Ghost" } }), 404);
+  const restore = await manager.patch(`/api/staff/${createdId}`, {
+    data: { primaryLocationId: Number(valid.primaryLocationId) },
+  });
+  expectJsonContent(restore, 200);
+  await deleteLocationQuietly(manager, tempLocation.id);
 });
 
 test("AC-4: deactivate/reactivate staff works and the last active manager cannot be deactivated", async () => {

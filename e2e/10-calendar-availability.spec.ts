@@ -19,6 +19,7 @@ import {
 import { expectJsonContent, expectJsonError } from "./support/assertions";
 import { SEED_PASSWORD } from "./support/env";
 import { expectNoHorizontalOverflow, signIn } from "./support/ui";
+import { execSql, queryOne } from "./support/db";
 
 // AC-12, AC-14 (and AC-11 soft warnings): employee calendar/Home/read-only
 // team schedule, availability editor + markers + warnings + own-only RBAC.
@@ -187,6 +188,9 @@ test("AC-12: calendar shows pending offer/swap status and mobile 390px day list 
   const createdIds: Array<number | string> = [];
   let offerId: number | null = null;
   let swapId: number | null = null;
+  const notificationMaxId = Number(
+    queryOne("SELECT COALESCE(MAX(id), 0) AS max_id FROM notifications")?.max_id ?? 0,
+  );
   try {
     const owenShift = await createShift(manager, dir, "owen@kestrel.test", {
       date: "2027-05-10",
@@ -283,6 +287,7 @@ test("AC-12: calendar shows pending offer/swap status and mobile 390px day list 
       }
     }
     await cleanupShifts(manager, createdIds);
+    execSql("DELETE FROM notifications WHERE id > ?", notificationMaxId);
   }
 });
 

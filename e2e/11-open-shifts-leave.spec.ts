@@ -4,6 +4,8 @@ import {
   cleanupShifts,
   createShift,
   createShiftRaw,
+  createTemporaryLocation,
+  deleteLocationQuietly,
   employeeClient,
   gotoWithQuery,
   loadDirectory,
@@ -45,7 +47,15 @@ test("AC-13 API: open shift visibility, requests, approve requester, direct assi
   const guestDesk = dir.areaId("Guest Experience");
   const createdShifts: Array<number | string> = [];
   const deactivateEmails: string[] = [];
+  const tempLocation = await createTemporaryLocation(manager, "AC13 Temp Location");
+  const soraId = dir.staffId("sora@kestrel.test");
+  let soraMoved = false;
   try {
+    const moveSora = await manager.patch(`/api/staff/${soraId}`, {
+      data: { primaryLocationId: tempLocation.id },
+    });
+    expectJsonContent(moveSora, 200);
+    soraMoved = true;
     const openShift = await createShift(manager, dir, null, {
       date: "2027-05-17",
       startTime: "09:00",
@@ -220,7 +230,17 @@ test("AC-13 API: open shift visibility, requests, approve requester, direct assi
         // cleanup best-effort
       }
     }
+    if (soraMoved) {
+      try {
+        await manager.patch(`/api/staff/${soraId}`, {
+          data: { primaryLocationId: locationKp },
+        });
+      } catch {
+        // cleanup best-effort
+      }
+    }
     await cleanupShifts(manager, createdShifts);
+    await deleteLocationQuietly(manager, tempLocation.id);
   }
 });
 

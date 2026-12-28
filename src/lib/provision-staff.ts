@@ -32,7 +32,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "manager",
     active: true,
     employmentType: "full-time",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Manager/Supervisor",
     hourlyRateCents: 0,
     annualLeaveDays: 20,
@@ -48,7 +48,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "manager",
     active: true,
     employmentType: "full-time",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Manager/Supervisor",
     hourlyRateCents: 0,
     annualLeaveDays: 20,
@@ -64,7 +64,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "manager",
     active: true,
     employmentType: "full-time",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Manager/Supervisor",
     hourlyRateCents: 0,
     annualLeaveDays: 20,
@@ -80,7 +80,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "manager",
     active: true,
     employmentType: "full-time",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Manager/Supervisor",
     hourlyRateCents: 0,
     annualLeaveDays: 20,
@@ -96,7 +96,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "manager",
     active: true,
     employmentType: "full-time",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Manager/Supervisor",
     hourlyRateCents: 0,
     annualLeaveDays: 20,
@@ -112,7 +112,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -128,7 +128,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -144,7 +144,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -160,7 +160,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -176,7 +176,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -192,7 +192,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -208,7 +208,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -224,7 +224,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -240,7 +240,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -256,7 +256,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -272,7 +272,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -288,7 +288,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -304,7 +304,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -320,7 +320,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -336,7 +336,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -352,7 +352,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -368,7 +368,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 3305,
     annualLeaveDays: 0,
@@ -384,7 +384,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -400,7 +400,7 @@ export const PROVISION_STAFF_MANIFEST: ProvisionStaffManifestEntry[] = [
     role: "employee",
     active: true,
     employmentType: "casual",
-    location: "Kestrel Pavilion",
+    location: "Digipark Sydney",
     area: "Reception and 7D Cinema",
     hourlyRateCents: 0,
     annualLeaveDays: 0,
@@ -427,7 +427,7 @@ export interface ProvisionStaffResult {
 
 type Row = Record<string, unknown>;
 
-const REQUIRED_LOCATIONS = ["Kestrel Pavilion", "North Quay"];
+const REQUIRED_LOCATIONS = ["Digipark Sydney"];
 const REQUIRED_AREAS = [
   "Manager/Supervisor",
   "Retail",
@@ -519,7 +519,7 @@ async function preflightBaseline(
     String(managerRow.role ?? "") === "manager" &&
     rowHasProfile(managerRow) &&
     String(managerRow.employment_type ?? "") === "full-time" &&
-    String(managerRow.location_name ?? "") === "Kestrel Pavilion" &&
+    String(managerRow.location_name ?? "") === "Digipark Sydney" &&
     String(managerRow.area_name ?? "") === "Manager/Supervisor" &&
     Number(managerRow.hourly_rate_cents) === 0 &&
     Number(managerRow.annual_leave_days) === 20 &&
@@ -527,7 +527,7 @@ async function preflightBaseline(
     String(managerRow.start_date ?? "") === "2026-12-25";
   if (!managerBaselineOk) {
     throw new Error(
-      `Provision refused: baseline manager account ${MANAGER_BASELINE_EMAIL} does not match the expected full-time Kestrel Pavilion Manager/Supervisor profile starting 2026-12-25 with 0 rate and 20/10 leave`,
+      `Provision refused: baseline manager account ${MANAGER_BASELINE_EMAIL} does not match the expected full-time Digipark Sydney Manager/Supervisor profile starting 2026-12-25 with 0 rate and 20/10 leave`,
     );
   }
 
@@ -539,7 +539,7 @@ async function preflightBaseline(
     String(ryanRow.last_name ?? "") === "Liang" &&
     String(ryanRow.preferred_name ?? "") === "Ryan" &&
     String(ryanRow.employment_type ?? "") === "casual" &&
-    String(ryanRow.location_name ?? "") === "Kestrel Pavilion" &&
+    String(ryanRow.location_name ?? "") === "Digipark Sydney" &&
     String(ryanRow.area_name ?? "") === "Reception and 7D Cinema" &&
     Number(ryanRow.hourly_rate_cents) === 3305 &&
     Number(ryanRow.annual_leave_days) === 0 &&
