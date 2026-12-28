@@ -3,15 +3,18 @@
 ## Current phase
 
 **Phase 12 — Manager schedule cost, configurable shift areas and drag-and-drop
-assignment (RYA-84)** — IN PROGRESS (Zone 2). Branch
-`factory/phase-12-schedule-areas-cost-dragdrop` from `main` `1185135` + the
-RYA-84 planning commit `1578498` + this Board-approval record. Board answered
-all seven clarification questions on 2026-12-28 (interaction
-`5a93b57d-e798-4779-9a19-c3f9ab9dce2d`, recorded in `ANSWERS.md` Q-015) and
+assignment (RYA-84)** — implementation independently verified PASS at
+`029caa6`; awaiting Board release gate for merge/push, Cloudflare deploy
+(migration 006) and live verification. Branch
+`factory/phase-12-schedule-areas-cost-dragdrop` from `main` `1185135` +
+planning commits `1578498`/`2f0fa29`; acceptance contract + red tests
+`c75dd42`, implementation `029caa6`; RYA-85 → RYA-86 → RYA-87 Independent
+Verifier PASS + PR-readiness merge-ready (`.pipeline/verify-029caa6.md`,
+0 open findings, 2 non-blocking advisories A1–A2, 0 verify ⇄ fix rounds
+used of 3). Board answered all seven clarification questions on 2026-12-28
+(interaction `5a93b57d-e798-4779-9a19-c3f9ab9dce2d`, `ANSWERS.md` Q-015) and
 approved the Zone 1 plan (interaction `0458b0e1-930c-4bc4-9587-40e670f5a7e5`,
-accepted 2026-12-28). Zone 2 chain: Acceptance → Implement → Independent
-Verifier on the phase branch with the max-3 verify ⇄ fix cap; release remains
-behind a separate Board gate.
+accepted 2026-12-28).
 
 **Phase 11 — Production staff onboarding and confirmed self-service account
 changes (RYA-78)** — COMPLETE. Branch
@@ -5944,7 +5947,7 @@ Lead inspected possible legacy area references across seed, bootstrap,
    prefilled with employee/date/area (location = viewed location or default);
    no shift written until Save.
 
-## Phase 12 tasks (Board-approved 2026-12-28)
+## Phase 12 tasks (verified PASS at 029caa6 — pending Board release gate)
 
 Phase 12 implements AC-51–AC-55 on branch
 `factory/phase-12-schedule-areas-cost-dragdrop` from `main` `1185135` + the
@@ -6569,3 +6572,55 @@ drag-over/confirmation feedback, mobile cost strip and keyboard/screen-reader
 focus behavior; release-gate evidence (`db:reset`, lint, typecheck, test,
 build, gate, test:e2e, build:worker, `git diff --check`, clean status) on the
 exact Phase 12 HEAD.
+
+### Phase 12 — Manager schedule cost, configurable shift areas and drag-and-drop assignment (VERIFIED PASS)
+
+- **Verified commit:** `029caa6591ed85fd1256c921f65fcba23d2ec120` on
+  `factory/phase-12-schedule-areas-cost-dragdrop` (base `main` `1185135`;
+  planning commits `1578498`/`2f0fa29`, acceptance contract + red tests
+  `c75dd42`, implementation `029caa6`).
+- **Independent Verifier evidence:** `.pipeline/verify-029caa6.md` (verify
+  round 1) — Verdict `PASS`, 0 blocking/material findings, 0 open findings,
+  2 non-blocking advisories A1–A2. Commands passed at exact HEAD: `git diff
+  --check` (worktree and `1185135..HEAD`), `npm run db:reset`, `npm run gate`
+  (lint, typecheck, 88/88 Node tests, Next build), `npm run build:worker`,
+  `npm run test:e2e` (169/169 Chromium incl. all 7 `e2e/35-phase12-schedule`
+  tests and updated legacy-area regressions), targeted Phase 12 Node specs
+  (15/15), hygiene scan, and independent migration/HTTP/UI probes.
+- **ACs verified:** AC-51 fixed six default areas/colours + deterministic
+  staff remap, migration `006_phase12_schedule_areas.sql` in-place upgrade
+  preserving ids/references/custom areas and fresh-empty safety, fresh
+  bootstrap six areas, `provision:staff` baseline alignment with exact 24
+  accounts/refusal/atomicity/secret-free behavior; AC-52 manager area usage
+  counts, validation/duplicate 409, unused delete, in-use delete with atomic
+  four-table reassignment, invalid/same/nonexistent/last-area refusals, RBAC
+  and inline Schedule + Settings "Manage shift areas" add/delete flows;
+  AC-53 manager-only `costs` (`Math.round(durationMinutes *
+  hourlyRateCents / 60)`, draft+published assigned, open excluded, location
+  scoped, search ignored) with desktop day/weekly and manager mobile
+  selected-day/weekly AUD display and employee privacy; AC-54 desktop active
+  employee list, drag-and-drop onto open/draft/filled/empty targets with
+  overwrite confirmation and prefilled Add shift, plus accessible Assign
+  fallback on desktop and manager mobile; AC-55 docs and cumulative AC-1..AC-50
+  regression.
+- **Tasks complete:** P12-T1, P12-T2, P12-T3, P12-T4, and the
+  acceptance/implementation/verification portions of P12-T5 (verified through
+  RYA-85 → RYA-86 → RYA-87 PASS). Release portion of P12-T5 remains pending
+  Board release gate.
+- **Verify ⇄ fix rounds used:** 0 of max 3 (round 1 passed).
+- **Non-blocking advisories carried forward:** A1 — desktop grid drop-target
+  emptiness is derived from search-filtered shifts, so an active employee
+  search can make an occupied cell appear empty and open Add shift (no data
+  corruption; Save still validates server-side); A2 — area delete dialogs use
+  usage counts captured at render time, so concurrent changes by another
+  manager can show stale counts until post-delete refresh (server remains
+  authoritative).
+- **Release (pending Board release gate):** verified HEAD plus this docs PASS
+  record to be merged/pushed to `main`; GitHub Actions gate → remote D1
+  migration `006_phase12_schedule_areas.sql` → build/deploy `digipark` →
+  `smoke:live` run to be watched; read-only D1 verification that the six
+  default areas exist with intact staff/shift/clock/timesheet references and
+  the 24 provisioned accounts' baseline areas; live health and manager
+  schedule/cost/area add-delete-move and drag/drop + fallback smoke on
+  `https://digipark.digipark.workers.dev`; live evidence to be recorded after
+  execution.

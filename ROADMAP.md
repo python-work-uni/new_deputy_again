@@ -952,10 +952,19 @@ and manager mobile Deputy behavior preserved).
 
 ## Phase 12: Manager schedule cost, configurable shift areas and drag-and-drop assignment (RYA-84)
 
-**Status:** IN PROGRESS (Zone 2) — Board approved SPEC AC-51–AC-55 and this
-Phase 12 plan (interaction `0458b0e1-930c-4bc4-9587-40e670f5a7e5`, accepted
-2026-12-28; clarification answers recorded in `ANSWERS.md` Q-015,
-interaction `5a93b57d-e798-4779-9a19-c3f9ab9dce2d`).
+**Status:** COMPLETE (implementation independently verified) — Independent
+Verifier PASS at `029caa6` (verify round 1; `.pipeline/verify-029caa6.md`;
+AC-51–AC-55 + cumulative regression AC-1..AC-50 met; 0 open
+blocking/material findings; 2 non-blocking advisories A1–A2; 0 verify ⇄ fix
+rounds used of 3). PR-readiness: merge-ready from independent verification
+evidence at `029caa6`. Board approved the Zone 1 plan via interaction
+`0458b0e1-930c-4bc4-9587-40e670f5a7e5` (accepted 2026-12-28; clarification
+answers recorded in `ANSWERS.md` Q-015, interaction
+`5a93b57d-e798-4779-9a19-c3f9ab9dce2d`). Acceptance contract + red tests
+`c75dd42`, implementation `029caa6` (32 files, +2168/-316); execution chain
+RYA-85 → RYA-86 → RYA-87 PASS. Docs PASS record committed on the phase
+branch; merge/push to `main`, Cloudflare production deploy (migration 006)
+and live verification pending Board release gate.
 
 **Branch:** `factory/phase-12-schedule-areas-cost-dragdrop` (from `main`
 `1185135` + the RYA-84 planning commit)

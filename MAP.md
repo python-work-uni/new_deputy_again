@@ -10,21 +10,20 @@ available as a desktop website and installable mobile PWA.
 ## Frontier
 
 Phase 12 manager schedule cost, configurable shift areas and drag-and-drop
-assignment (RYA-84): Board answered the seven clarification questions
-(`ANSWERS.md` Q-015, interaction
-`5a93b57d-e798-4779-9a19-c3f9ab9dce2d`) and approved the Zone 1 plan
-(`SPEC.md` AC-51–AC-55, `ROADMAP.md` Phase 12, `TASKS.md` P12-T1..P12-T5;
-interaction `0458b0e1-930c-4bc4-9587-40e670f5a7e5`, accepted 2026-12-28).
-Zone 2 execution is under way on branch
-`factory/phase-12-schedule-areas-cost-dragdrop` (Acceptance → Implement →
-Independent Verifier; release behind a separate Board gate). Phase 11
-(RYA-78) is released and the 24 production accounts are provisioned
-(main `1185135`).
+assignment (RYA-84): Board approved the Zone 1 plan (`0458b0e1-930c-4bc4-
+9587-40e670f5a7e5`, accepted 2026-12-28) after the seven clarification
+answers (`ANSWERS.md` Q-015, interaction
+`5a93b57d-e798-4779-9a19-c3f9ab9dce2d`). Independent Verifier PASS at
+`029caa6` (`.pipeline/verify-029caa6.md`, AC-51–AC-55 + cumulative regression
+AC-1..AC-50, 0 open findings, advisories A1–A2 non-blocking); RYA-85 →
+RYA-86 → RYA-87 chain complete, PR-readiness merge-ready. Awaiting Board
+release gate for merge/push to `main`, Cloudflare production deploy with
+migration 006 and live verification. Phase 11 (RYA-78) is released and the
+24 production accounts are provisioned (main `1185135`).
 
 ## Blocked
 
-None. (Zone 2 runs the phase chain; release remains gated on Independent
-Verifier PASS and explicit Board approval.)
+None. (Board release gate confirmation is a waiting gate, not a blocker.)
 
 ## Fog
 
