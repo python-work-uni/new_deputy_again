@@ -4,6 +4,8 @@ import {
   addDays,
   cleanupShifts,
   createShift,
+  createTemporaryLocation,
+  deleteLocationQuietly,
   employeeClient,
   gotoWithQuery,
   loadDirectory,
@@ -583,7 +585,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         startTime: "16:00",
         endTime: "19:00",
         breakMinutes: 0,
-        locationId: dir.locationId("Kestrel Pavilion"),
+        locationId: dir.locationId("Digipark Sydney"),
         areaId: dir.areaId("Guest Experience"),
         notes: "Phase 9 manager later shift",
         status: "published",
@@ -594,7 +596,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         startTime: "11:00",
         endTime: "15:00",
         breakMinutes: 0,
-        locationId: dir.locationId("Kestrel Pavilion"),
+        locationId: dir.locationId("Digipark Sydney"),
         areaId: dir.areaId("Manager/Supervisor"),
         notes: "Phase 9 manager earliest shift",
         status: "published",
@@ -868,7 +870,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         await expect(clockIn).toBeDisabled();
       }
 
-      await locationSelect.selectOption({ label: "Kestrel Pavilion" });
+      await locationSelect.selectOption({ label: "Digipark Sydney" });
       await areaSelect.selectOption({ label: "Manager/Supervisor" });
       await expectTouchTarget(clockIn, "Manager unscheduled Clock in");
       const [clockInRequest] = await Promise.all([
@@ -878,7 +880,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         clockIn.click(),
       ]);
       const clockInBody = clockInRequest.postDataJSON() as Record<string, unknown>;
-      expect(Number(clockInBody.locationId)).toBe(dir.locationId("Kestrel Pavilion"));
+      expect(Number(clockInBody.locationId)).toBe(dir.locationId("Digipark Sydney"));
       expect(Number(clockInBody.areaId)).toBe(dir.areaId("Manager/Supervisor"));
       expect(clockInBody, "unscheduled clock-in omits shiftId").not.toHaveProperty("shiftId");
       expect(clockInBody, "unscheduled clock-in omits notes").not.toHaveProperty("notes");
@@ -898,7 +900,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       expect(activeClock.activeSession, "unscheduled clock-in creates active session").toBeTruthy();
       expect(activeClock.activeSession.shiftId).toBeNull();
       expect(activeClock.activeSession.notes).toBe("");
-      expect(Number(activeClock.activeSession.locationId)).toBe(dir.locationId("Kestrel Pavilion"));
+      expect(Number(activeClock.activeSession.locationId)).toBe(dir.locationId("Digipark Sydney"));
       expect(Number(activeClock.activeSession.areaId)).toBe(dir.areaId("Manager/Supervisor"));
 
       const sessionId = Number(activeClock.activeSession.id);
@@ -957,9 +959,12 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
     const day2 = addDays(weekStart, 1);
     const day3 = addDays(weekStart, 2);
     const day4 = addDays(weekStart, 3);
-    const locationKp = dir.locationId("Kestrel Pavilion");
+    const locationKp = dir.locationId("Digipark Sydney");
     const createdShiftIds: Array<number | string> = [];
+    let tempLocationId: number | null = null;
     try {
+      const tempLocation = await createTemporaryLocation(manager, "Phase9 Temp Location");
+      tempLocationId = Number(tempLocation.id);
       await putAvailability(owen, {
         thursday: { available: true, startTime: "09:00", endTime: "10:00" },
       });
@@ -1109,9 +1114,9 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       await expect(tessaRow).toBeVisible();
       const locationSelect = toolbar.getByLabel(/^location$/i);
       await expectTouchTarget(locationSelect, "Schedule location filter");
-      await locationSelect.selectOption({ label: "North Quay" });
+      await locationSelect.selectOption({ label: tempLocation.name });
       await expect(owenRow).toBeHidden();
-      await locationSelect.selectOption({ label: "Kestrel Pavilion" });
+      await locationSelect.selectOption({ label: "Digipark Sydney" });
       await expect(owenRow).toBeVisible();
 
       // Add shift conflict validation in the Deputy mobile dialog.
@@ -1125,7 +1130,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       const addDialog = page.getByRole("dialog", { name: /^add shift$/i });
       await expectDialogFits(page, addDialog, "mobile schedule Add shift dialog");
       await addDialog.getByLabel(/^employee$/i).selectOption({ label: "Owen Patel" });
-      await addDialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
+      await addDialog.getByLabel(/^location$/i).selectOption({ label: "Digipark Sydney" });
       await addDialog.getByLabel(/^area$/i).selectOption({ label: "Manager/Supervisor" });
       await addDialog.getByLabel(/^date$/i).fill(day1);
       await addDialog.getByLabel(/^start time$/i).fill("12:00");
@@ -1190,6 +1195,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
     } finally {
       await resetAvailability(owen);
       await cleanupShifts(manager, createdShiftIds);
+      await deleteLocationQuietly(manager, tempLocationId);
     }
   });
 
@@ -1202,7 +1208,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
     const day1 = weekStart;
     const day2 = addDays(weekStart, 1);
     const day3 = addDays(weekStart, 2);
-    const locationKp = dir.locationId("Kestrel Pavilion");
+    const locationKp = dir.locationId("Digipark Sydney");
     const createdShiftIds: Array<number | string> = [];
     try {
       await signIn(page, "maya@kestrel.test", SEED_PASSWORD);
@@ -1216,7 +1222,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       const addDialog = page.getByRole("dialog", { name: /^add shift$/i });
       await expectDialogFits(page, addDialog, "mobile schedule Add shift dialog");
       await addDialog.getByLabel(/^employee$/i).selectOption({ label: "Owen Patel" });
-      await addDialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
+      await addDialog.getByLabel(/^location$/i).selectOption({ label: "Digipark Sydney" });
       await addDialog.getByLabel(/^area$/i).selectOption({ label: "Manager/Supervisor" });
       await addDialog.getByLabel(/^date$/i).fill(day1);
       await addDialog.getByLabel(/^start time$/i).fill("09:00");
@@ -1384,7 +1390,10 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
     const dir = await loadDirectory(manager);
     const weekStart = weekStartOf("2028-10-02");
     const snapshot = snapshotPhase3();
+    let tempLocationId: number | null = null;
     try {
+      const tempLocation = await createTemporaryLocation(manager, "Phase9 Timesheet Temp Location");
+      tempLocationId = Number(tempLocation.id);
       const p1 = await createManualEntryFor(
         manager,
         dir,
@@ -1404,7 +1413,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         {
           breakMinutes: 0,
           notes: "Phase 9 pending tessa bulk",
-          locationName: "North Quay",
+          locationName: tempLocation.name,
         },
       );
       const approved = await createManualEntryFor(
@@ -1486,7 +1495,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       await expect(row(approved.id)).toBeVisible();
       await expect(row(p1.id)).toHaveCount(0);
       await filters.getByLabel(/^status$/i).selectOption({ label: "All statuses" });
-      await filters.getByLabel(/^location$/i).selectOption({ label: "North Quay" });
+      await filters.getByLabel(/^location$/i).selectOption({ label: tempLocation.name });
       await expect(row(p2.id)).toBeVisible();
       await expect(row(p1.id)).toHaveCount(0);
       await filters.getByRole("button", { name: /^clear filters$/i }).click();
@@ -1555,7 +1564,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       const manualDialog = page.getByRole("dialog", { name: /^add manual entry$/i });
       await expectDialogFits(page, manualDialog, "mobile manager add manual dialog from topbar");
       await manualDialog.getByLabel(/^employee$/i).selectOption({ label: "Tessa Brooks" });
-      await manualDialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
+      await manualDialog.getByLabel(/^location$/i).selectOption({ label: "Digipark Sydney" });
       await manualDialog.getByLabel(/^area$/i).selectOption({ label: "Guest Experience" });
       const manualDate = addDays(weekStart, 5);
       await manualDialog.getByLabel(/^date$/i).fill(manualDate);
@@ -1604,6 +1613,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       await expectNoHorizontalOverflow(page, "manager mobile timesheets after review actions");
     } finally {
       await cleanupPhase3(snapshot, { manager });
+      await deleteLocationQuietly(manager, tempLocationId);
     }
   });
 
@@ -1755,7 +1765,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         startTime: "09:00",
         endTime: "17:00",
         breakMinutes: 30,
-        locationId: dir.locationId("Kestrel Pavilion"),
+        locationId: dir.locationId("Digipark Sydney"),
         areaId: dir.areaId("Guest Experience"),
         notes: "Phase 9 shift details note",
         status: "published",
@@ -1766,7 +1776,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
         startTime: "10:00",
         endTime: "14:00",
         breakMinutes: 0,
-        locationId: dir.locationId("Kestrel Pavilion"),
+        locationId: dir.locationId("Digipark Sydney"),
         areaId: dir.areaId("Guest Experience"),
         notes: "Phase 9 manager draft detail",
         status: "draft",
@@ -1788,7 +1798,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       await expect(pageRoot).toContainText(/Monday, 4 September 2028/i);
       await expect(pageRoot).toContainText(`9:00 am ${EN_DASH} 5:00 pm`);
       await expect(pageRoot).toContainText(/7h 30m/i);
-      await expect(pageRoot).toContainText(/Kestrel Pavilion/);
+      await expect(pageRoot).toContainText(/Digipark Sydney/);
       await expect(pageRoot).toContainText(/Guest Experience/);
       await expect(pageRoot).toContainText(/Meal Break \(unpaid\)/i);
       await expect(pageRoot).toContainText(/30 min/);
@@ -1853,7 +1863,7 @@ test.describe("Phase 9 desktop manager regression", () => {
         startTime: "09:00",
         endTime: "17:00",
         breakMinutes: 30,
-        locationId: dir.locationId("Kestrel Pavilion"),
+        locationId: dir.locationId("Digipark Sydney"),
         areaId: dir.areaId("Manager/Supervisor"),
         notes: "Phase 9 desktop regression",
         status: "published",

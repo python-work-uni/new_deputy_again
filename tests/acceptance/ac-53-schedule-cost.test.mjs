@@ -104,6 +104,7 @@ test("AC-53: listSchedule manager costs cover all seven dates, drafts/published 
     const code = `
       import assert from "node:assert/strict";
       const { getDb } = await import("./src/lib/db.ts");
+      const store = await import("./src/lib/store.ts");
       const { listSchedule, getShiftById } = await import("./src/lib/schedule-store.ts");
       const { listCalendar } = await import("./src/lib/schedule-store.ts");
       const db = await getDb();
@@ -153,8 +154,11 @@ test("AC-53: listSchedule manager costs cover all seven dates, drafts/published 
       await insertShift({ employeeId: null, locationId: 1, areaId: managerArea, date: "2027-03-01", startTime: "09:00", endTime: "12:00", breakMinutes: 0, status: "published" });
       // Sora (2900): 09-13 = 240m => 11600, location 1.
       const soraShift = await insertShift({ employeeId: soraId, locationId: 1, areaId: guestArea, date: "2027-03-03", startTime: "09:00", endTime: "13:00", breakMinutes: 0, status: "published" });
-      // Nadia (2850): overnight 22:00-06:00 = 480m => 22800 on work_date, location 2.
-      const nadiaShift = await insertShift({ employeeId: nadiaId, locationId: 2, areaId: receptionArea, date: "2027-03-02", startTime: "22:00", endTime: "06:00", breakMinutes: 0, status: "published" });
+      // Nadia (2850): overnight 22:00-06:00 = 480m => 22800 on work_date, at a temporary second location.
+      const tempLocation = await store.createLocation({ name: "AC53 Temporary Site", address: "9 Test Way", state: "NSW" });
+      const tempLocationId = Number(tempLocation.id);
+      assert.notEqual(tempLocationId, 1, "temporary location must be separate from Digipark Sydney");
+      const nadiaShift = await insertShift({ employeeId: nadiaId, locationId: tempLocationId, areaId: receptionArea, date: "2027-03-02", startTime: "22:00", endTime: "06:00", breakMinutes: 0, status: "published" });
       // Outside viewed week excluded (fixture date kept outside the following week too).
       await insertShift({ employeeId: owenId, locationId: 1, areaId: managerArea, date: "2027-03-15", startTime: "09:00", endTime: "17:00", breakMinutes: 0, status: "published" });
 
@@ -182,7 +186,7 @@ test("AC-53: listSchedule manager costs cover all seven dates, drafts/published 
       assert.ok(locationScoped.costs);
       assertSevenDates(locationScoped.costs);
       assert.equal(locationScoped.costs.dailyCents["2027-03-01"], 42375);
-      assert.equal(locationScoped.costs.dailyCents["2027-03-02"], 0, "North Quay shift excluded by location");
+      assert.equal(locationScoped.costs.dailyCents["2027-03-02"], 0, "temporary second-location shift excluded by location");
       assert.equal(locationScoped.costs.dailyCents["2027-03-03"], 11600);
       assert.equal(locationScoped.costs.weeklyCents, 53975);
 

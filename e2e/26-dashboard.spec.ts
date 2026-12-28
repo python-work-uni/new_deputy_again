@@ -150,7 +150,7 @@ test("AC-31 / AC-35 UI desktop 1280px manager: dashboard counts/cost match DB + 
       endTime: "16:00",
       breakMinutes: 0,
       status: "published",
-      locationId: dir.locationId("Kestrel Pavilion"),
+      locationId: dir.locationId("Digipark Sydney"),
       areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC31 open today",
     });
@@ -161,7 +161,7 @@ test("AC-31 / AC-35 UI desktop 1280px manager: dashboard counts/cost match DB + 
       endTime: "16:00",
       breakMinutes: 0,
       status: "published",
-      locationId: dir.locationId("Kestrel Pavilion"),
+      locationId: dir.locationId("Digipark Sydney"),
       areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC31 open future",
     });
@@ -426,7 +426,7 @@ test("AC-31 / AC-35 UI desktop + mobile employee: own weekly totals/pending acti
 
     // Clock in + backdate + clock out creates another own pending timesheet entry.
     const session = await clockIn(owen, {
-      locationId: dir.locationId("Kestrel Pavilion"),
+      locationId: dir.locationId("Digipark Sydney"),
       areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC31 clock for dashboard",
     });

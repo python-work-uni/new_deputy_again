@@ -41,7 +41,7 @@ test("AC-13 API: open shift visibility, requests, approve requester, direct assi
   const tessa = await employeeClient("tessa@kestrel.test");
   const sora = await employeeClient("sora@kestrel.test");
   const weekStart = "2027-05-17";
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const guestDesk = dir.areaId("Guest Experience");
   const createdShifts: Array<number | string> = [];
   const deactivateEmails: string[] = [];
@@ -230,7 +230,7 @@ test("AC-13 UI: employee requests an open shift from calendar and manager approv
   const manager = await managerClient();
   const dir = await loadDirectory(manager);
   const weekStart = "2027-05-31";
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const createdIds: Array<number | string> = [];
   try {
     const openShift = await createShift(manager, dir, null, {
@@ -312,7 +312,7 @@ test("AC-15 API: leave request/approval/decline/cancel lifecycle, balances, over
   const dir = await loadDirectory(manager);
   const tessa = await employeeClient("tessa@kestrel.test");
   const liam = await employeeClient("liam@kestrel.test");
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const createdShifts: Array<number | string> = [];
   const approvedLeaveIds: Array<{ client: any; id: number }> = [];
   let seededOverlapId: number | null = null;
@@ -561,7 +561,7 @@ test("AC-15 UI: employee requests/cancels leave, manager approves with note, bal
   const manager = await managerClient();
   const dir = await loadDirectory(manager);
   const nadia = await employeeClient("nadia@kestrel.test");
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const nadiaId = dir.staffId("nadia@kestrel.test");
   let approvedLeaveId: number | null = null;
   try {

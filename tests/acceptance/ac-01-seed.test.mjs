@@ -17,11 +17,12 @@ import {
   tableRows,
 } from "./helpers.mjs";
 
-// AC-1: single business seed (Kestrel Pavilion, 2 locations, areas, 1 manager + 8 employees),
+// AC-1 / AC-57: single business seed (Kestrel Pavilion business name,
+// single Digipark Sydney baseline location, areas, 1 manager + 8 employees),
 // reproducible/idempotent `npm run db:reset`, salted password hashes, leave balances.
 
 const SEED_PASSWORD = "demo1234";
-const SEED_LOCATIONS = ["Kestrel Pavilion", "North Quay"];
+const SEED_LOCATIONS = ["Digipark Sydney"];
 const SEED_AREAS = [
   { name: "Manager/Supervisor", colour: "#40406d" },
   { name: "Retail", colour: "#ba4993" },
@@ -69,7 +70,7 @@ test("AC-1: package defines db:reset and it creates an isolated seeded SQLite da
   }
 });
 
-test("AC-1: seed contains one business, two locations and the six Phase 12 areas/colours in order", () => {
+test("AC-1 / AC-57: seed contains one business, one Digipark Sydney location and the six Phase 12 areas/colours in order", () => {
   const { dir, dbPath } = createSeededDatabase();
   try {
     const db = openDb(dbPath);
@@ -96,13 +97,24 @@ test("AC-1: seed contains one business, two locations and the six Phase 12 areas
         `week start must be Monday (got ${business[weekStartCol]})`,
       );
 
-      const locations = tableRows(db, "locations");
+      const locations = tableRows(db, "locations").sort((a, b) => Number(a.id) - Number(b.id));
       const locationNames = locations.map((l) => l.name).sort();
       assert.deepEqual(
         locationNames,
         [...SEED_LOCATIONS].sort(),
-        "seeded locations must be exactly Kestrel Pavilion and North Quay",
+        "seeded locations must be exactly Digipark Sydney",
       );
+      assert.equal(locations.length, 1, "seed must create exactly one location");
+      assert.equal(Number(locations[0].id), 1, "Digipark Sydney baseline location must have id 1");
+      assert.equal(locations[0].name, "Digipark Sydney");
+      assert.equal(locations[0].address, "1 Harbour Esplanade", "baseline location address must be preserved");
+      assert.equal(locations[0].state, "NSW", "baseline location state must be preserved");
+      for (const legacy of ["Kestrel Pavilion", "North Quay"]) {
+        assert.ok(
+          !locationNames.includes(legacy),
+          `legacy location ${legacy} must not be seeded as a location`,
+        );
+      }
 
       const areas = tableRows(db, "areas").sort((a, b) => Number(a.id) - Number(b.id));
       assert.equal(areas.length, 6, "exactly six areas must be seeded");
@@ -154,7 +166,7 @@ test("AC-1: seed contains Maya (manager) plus the eight specified employees with
         .prepare(
           `SELECT u.id, u.email, u.role, u.active,
                   p.first_name, p.last_name, p.employment_type, p.start_date,
-                  p.hourly_rate_cents, p.annual_leave_days, p.sick_leave_days,
+                  p.primary_location_id, p.hourly_rate_cents, p.annual_leave_days, p.sick_leave_days,
                   a.name AS area_name, l.name AS location_name
            FROM users u
            JOIN employee_profiles p ON p.user_id = u.id
@@ -172,6 +184,8 @@ test("AC-1: seed contains Maya (manager) plus the eight specified employees with
       assert.equal(manager.first_name, SEED_MANAGER.firstName);
       assert.equal(manager.last_name, SEED_MANAGER.lastName);
       assert.equal(manager.area_name, SEED_MANAGER.area);
+      assert.equal(manager.location_name, "Digipark Sydney");
+      assert.equal(Number(manager.primary_location_id), 1);
       assert.equal(Number(manager.hourly_rate_cents), SEED_MANAGER.rate);
 
       const managerCount = rows.filter((r) => r.role === "manager" && r.email.endsWith("@kestrel.test")).length;
@@ -194,7 +208,8 @@ test("AC-1: seed contains Maya (manager) plus the eight specified employees with
         assert.equal(Number(row.annual_leave_days), expected.annual, `${expected.email} annual leave days`);
         assert.equal(Number(row.sick_leave_days), expected.sick, `${expected.email} sick leave days`);
         assert.match(String(row.start_date ?? ""), /^\d{4}-\d{2}-\d{2}$/, `${expected.email} start date format`);
-        assert.ok(SEED_LOCATIONS.includes(row.location_name), `${expected.email} primary location must be seeded`);
+        assert.equal(row.location_name, "Digipark Sydney", `${expected.email} primary location must be Digipark Sydney`);
+        assert.equal(Number(row.primary_location_id), 1, `${expected.email} primary_location_id must be 1`);
       }
     } finally {
       db.close();
@@ -261,7 +276,7 @@ test("AC-1: db:reset is reproducible/deterministic and data persists across reco
 
     assert.deepEqual(snapshot2, snapshot1, "repeated db:reset must yield the same deterministic baseline");
     assert.equal(snapshot2.business.length, 1);
-    assert.equal(snapshot2.locations.length, 2);
+    assert.equal(snapshot2.locations.length, 1);
     assert.equal(snapshot2.areas.length, 6);
     assert.equal(snapshot2.users.length, 9);
     assert.equal(snapshot2.employee_profiles.length, 9);

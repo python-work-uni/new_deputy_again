@@ -364,7 +364,7 @@ test("AC-52: store refuses deleting the sole remaining area without changes", ()
       const now = "2026-12-28T00:00:00.000Z";
       raw.exec("PRAGMA foreign_keys = ON;");
       raw.prepare("INSERT INTO business (id, name, timezone, currency, week_start) VALUES (1, 'Kestrel Pavilion', 'Australia/Sydney', 'AUD', 'monday')").run();
-      raw.prepare("INSERT INTO locations (id, name, address, state) VALUES (1, 'Kestrel Pavilion', '1 Harbour Esplanade', 'NSW')").run();
+      raw.prepare("INSERT INTO locations (id, name, address, state) VALUES (1, 'Digipark Sydney', '1 Harbour Esplanade', 'NSW')").run();
       raw.prepare("INSERT INTO areas (id, name, colour) VALUES (1, 'Only Area', '#40406d')").run();
       raw.prepare("INSERT INTO users (id, email, password_hash, role, active, created_at, updated_at) VALUES (1, 'manager@last.test', 'scrypt$fixture', 'manager', 1, ?, ?)").run(now, now);
       raw.prepare("INSERT INTO users (id, email, password_hash, role, active, created_at, updated_at) VALUES (2, 'worker@last.test', 'scrypt$fixture', 'employee', 1, ?, ?)").run(now, now);

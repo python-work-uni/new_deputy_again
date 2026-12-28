@@ -112,7 +112,7 @@ export function buildShiftPayload(
   const employee = employeeEmail ? directory.staffByEmail(employeeEmail) : null;
   const payload: Record<string, unknown> = {
     employeeId: employee ? Number(employee.id) : null,
-    locationId: employee ? Number(employee.primaryLocationId) : directory.locationId("Kestrel Pavilion"),
+    locationId: employee ? Number(employee.primaryLocationId) : directory.locationId("Digipark Sydney"),
     areaId: employee ? Number(employee.areaId) : directory.areaId("Manager/Supervisor"),
     date: "2027-03-01",
     startTime: "09:00",
@@ -303,4 +303,29 @@ export async function openAndExpectDialog(page: Page, triggerName: string, dialo
 export async function expectIdleApiReady(client: HttpClient): Promise<void> {
   const res = await client.get("/api/notifications");
   expect(res.status, `Phase 2 API not ready: GET /api/notifications returned ${res.status}: ${res.text.slice(0, 200)}`).toBe(200);
+}
+
+export async function createTemporaryLocation(
+  manager: HttpClient,
+  label: string,
+): Promise<{ id: number; name: string; address: string; state: string }> {
+  const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+  const name = `${label} ${suffix}`;
+  const res = await manager.post("/api/locations", {
+    data: { name, address: "1 Temporary Way", state: "NSW" },
+  });
+  const body = expectJsonContent(res, 201);
+  return body.location as { id: number; name: string; address: string; state: string };
+}
+
+export async function deleteLocationQuietly(
+  manager: HttpClient,
+  id: number | string | null | undefined,
+): Promise<void> {
+  if (id === undefined || id === null) return;
+  try {
+    await manager.delete(`/api/locations/${id}`);
+  } catch {
+    // cleanup is best-effort
+  }
 }

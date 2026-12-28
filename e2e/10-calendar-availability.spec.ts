@@ -29,7 +29,7 @@ test("AC-12: employee calendar week grid, totals, Home upcoming and read-only te
   const manager = await managerClient();
   const dir = await loadDirectory(manager);
   const weekStart = "2027-05-03";
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const createdIds: Array<number | string> = [];
   try {
     const owenMonday = await createShift(manager, dir, "owen@kestrel.test", {
@@ -108,7 +108,7 @@ test("AC-12: employee calendar week grid, totals, Home upcoming and read-only te
     await expect(mondayCard).toBeVisible();
     await expect(mondayCard).toContainText(/9:00\s*am\s*[–-]\s*5:00\s*pm/i);
     await expect(mondayCard).toContainText(/Manager\/Supervisor/i);
-    await expect(mondayCard).toContainText(/Kestrel Pavilion/i);
+    await expect(mondayCard).toContainText(/Digipark Sydney/i);
     await expect(mondayCard).toContainText(/Break:\s*30\s*min/i);
     await expect(mondayCard).toContainText(/Duration:\s*7\.5\s*h/i);
     await expect(mondayCard).toContainText(/Published/i);
@@ -183,7 +183,7 @@ test("AC-12: calendar shows pending offer/swap status and mobile 390px day list 
   const dir = await loadDirectory(manager);
   const owen = await employeeClient("owen@kestrel.test");
   const weekStart = "2027-05-10";
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const createdIds: Array<number | string> = [];
   let offerId: number | null = null;
   let swapId: number | null = null;
@@ -293,7 +293,7 @@ test("AC-14: employee edits weekly availability and date blocks via UI; persists
   const dir = await loadDirectory(manager);
   const nadia = await employeeClient("nadia@kestrel.test");
   const weekStart = "2027-06-14";
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const createdIds: Array<number | string> = [];
   try {
     await signIn(page, "nadia@kestrel.test", SEED_PASSWORD);

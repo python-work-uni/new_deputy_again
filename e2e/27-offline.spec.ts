@@ -271,7 +271,7 @@ test("AC-32 online-only writes: offline clock-in and payroll settings save fail 
     await expect(card.getByLabel(/^clock location$/i)).toBeHidden();
     await card.getByRole("button", { name: /^start unscheduled shift$/i }).click();
     await expect(card.getByLabel(/^clock location$/i)).toBeVisible();
-    await card.getByLabel(/^clock location$/i).selectOption({ label: "Kestrel Pavilion" });
+    await card.getByLabel(/^clock location$/i).selectOption({ label: "Digipark Sydney" });
     await card.getByLabel(/^clock area$/i).selectOption({ label: "Manager/Supervisor" });
 
     await context.setOffline(true);

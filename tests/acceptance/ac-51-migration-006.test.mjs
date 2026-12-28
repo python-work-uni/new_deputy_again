@@ -266,8 +266,10 @@ test("AC-51 migration 006 leaves a fresh empty schema with 0 areas and safely ad
     const fresh = openDb(freshPath);
     try {
       assert.equal(tableRows(fresh, "areas").length, 0, "fresh migrated empty DB must have 0 areas before seed/bootstrap");
+      assert.equal(tableRows(fresh, "locations").length, 0, "fresh migrated empty DB must have 0 locations before seed/bootstrap (migration 007 inserts nothing)");
       const names = tableRows(fresh, "migrations").map((row) => String(row.name));
       assert.ok(names.includes("006_phase12_schedule_areas"), "fresh migration run must record 006_phase12_schedule_areas");
+      assert.ok(names.includes("007_phase13_location"), "fresh migration run must record 007_phase13_location");
       const sql = readRepoText(`migrations/${MIGRATION_FILE}`);
       fresh.exec(sql);
       assert.equal(tableRows(fresh, "areas").length, 0, "re-applying 006 on an empty areas table must insert nothing");

@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, expect } from "@playwright/test";
 import {
+  createTemporaryLocation,
+  deleteLocationQuietly,
   employeeClient,
   loadDirectory,
   managerClient,
@@ -49,8 +51,11 @@ test("AC-21 / AC-22 / AC-18 / AC-33 API: manual entries, filters, edit, approve/
   const tessa = await employeeClient("tessa@kestrel.test");
   const snapshot = snapshotPhase3();
   let liamDeactivated = false;
+  let tempLocationId: number | null = null;
   try {
     const managerId = dir.staffId("maya@kestrel.test");
+    const tempLocation = await createTemporaryLocation(manager, "AC22 Temp Location");
+    tempLocationId = Number(tempLocation.id);
     const owenId = dir.staffId("owen@kestrel.test");
     const tessaId = dir.staffId("tessa@kestrel.test");
     const liamId = dir.staffId("liam@kestrel.test");
@@ -93,7 +98,7 @@ test("AC-21 / AC-22 / AC-18 / AC-33 API: manual entries, filters, edit, approve/
       "2028-04-03",
       "10:00",
       "14:00",
-      { breakMinutes: 0, notes: "AC22 manual tessa", locationName: "North Quay", areaName: "Guest Experience" },
+      { breakMinutes: 0, notes: "AC22 manual tessa", locationName: tempLocation.name, areaName: "Guest Experience" },
     );
     const m3 = await createManualEntryFor(
       manager,
@@ -104,7 +109,7 @@ test("AC-21 / AC-22 / AC-18 / AC-33 API: manual entries, filters, edit, approve/
       "13:00",
       { breakMinutes: 0, notes: "AC22 reject flow" },
     );
-    expect(m2.locationName).toBe("North Quay");
+    expect(m2.locationName).toBe(tempLocation.name);
     expect(Number(m2.employeeId)).toBe(tessaId);
 
     // Manual entry validation matches clock-out and writes nothing on failure.
@@ -164,9 +169,7 @@ test("AC-21 / AC-22 / AC-18 / AC-33 API: manual entries, filters, edit, approve/
     const byEmployeeIds = (byEmployee.entries as Array<any>).map((entry) => Number(entry.id));
     expect(byEmployeeIds).toEqual(expect.arrayContaining([Number(m1.id), Number(m3.id)]));
     expect(byEmployeeIds).not.toContain(Number(m2.id));
-    const byLocation = await listTimesheets(manager, {
-      locationId: dir.locationId("North Quay"),
-    });
+    const byLocation = await listTimesheets(manager, { locationId: tempLocationId });
     const byLocationIds = (byLocation.entries as Array<any>).map((entry) => Number(entry.id));
     expect(byLocationIds).toContain(Number(m2.id));
     expect(byLocationIds).not.toContain(Number(m1.id));
@@ -420,8 +423,11 @@ test("AC-21 / AC-22 / AC-18 / AC-35 UI desktop: manager /timesheets filters, edi
   const tessa = await employeeClient("tessa@kestrel.test");
   const snapshot = snapshotPhase3();
   const createdShiftIds: Array<number | string> = [];
+  let tempLocationId: number | null = null;
   try {
     const managerId = dir.staffId("maya@kestrel.test");
+    const tempLocation = await createTemporaryLocation(manager, "AC22 UI Temp Location");
+    tempLocationId = Number(tempLocation.id);
     const e1 = await createManualEntryFor(
       manager,
       dir,
@@ -536,7 +542,7 @@ test("AC-21 / AC-22 / AC-18 / AC-35 UI desktop: manager /timesheets filters, edi
     await expect(row(e1.id)).toHaveCount(0);
     await statusSelect.selectOption({ label: "All statuses" });
 
-    await locationSelect.selectOption({ label: "North Quay" });
+    await locationSelect.selectOption({ label: tempLocation.name });
     await expect(row(e1.id)).toHaveCount(0);
     await locationSelect.selectOption({ label: "All locations" });
 
@@ -654,7 +660,7 @@ test("AC-21 / AC-22 / AC-18 / AC-35 UI desktop: manager /timesheets filters, edi
     const manualDialog = page.getByRole("dialog", { name: /^add manual entry$/i });
     await expect(manualDialog).toBeVisible();
     await manualDialog.getByLabel(/^employee$/i).selectOption({ label: "Tessa Brooks" });
-    await manualDialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
+    await manualDialog.getByLabel(/^location$/i).selectOption({ label: "Digipark Sydney" });
     await manualDialog.getByLabel(/^area$/i).selectOption({ label: "Guest Experience" });
     await manualDialog.getByLabel(/^date$/i).fill("2028-05-08");
     await manualDialog.getByLabel(/^start time$/i).fill("10:00");
@@ -706,6 +712,7 @@ test("AC-21 / AC-22 / AC-18 / AC-35 UI desktop: manager /timesheets filters, edi
     await expect(addTrigger).toBeFocused();
   } finally {
     await cleanupPhase3(snapshot, { shiftIds: createdShiftIds, manager });
+    await deleteLocationQuietly(manager, tempLocationId);
   }
 });
 
@@ -769,7 +776,7 @@ test("AC-22 / AC-35 UI mobile: manager /timesheets review actions, reject dialog
     expect(manualBox!.x + manualBox!.width).toBeLessThanOrEqual(391);
     await expectNoHorizontalOverflow(page, "mobile manager manual entry dialog");
     await manualDialog.getByLabel(/^employee$/i).selectOption({ label: "Tessa Brooks" });
-    await manualDialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
+    await manualDialog.getByLabel(/^location$/i).selectOption({ label: "Digipark Sydney" });
     await manualDialog.getByLabel(/^area$/i).selectOption({ label: "Guest Experience" });
     await manualDialog.getByLabel(/^date$/i).fill("2028-06-06");
     await manualDialog.getByLabel(/^start time$/i).fill("09:00");

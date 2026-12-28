@@ -738,7 +738,7 @@ async function runBlankLastNameUi(
     await page.getByLabel(/^phone$/i).fill("0400 555 777");
     await page.getByLabel(/employment type/i).selectOption("casual");
     await page.getByLabel(/start date/i).fill("2026-12-27");
-    await page.getByLabel(/primary location/i).selectOption({ label: "Kestrel Pavilion" });
+    await page.getByLabel(/primary location/i).selectOption({ label: "Digipark Sydney" });
     await page.getByLabel(/^area$/i).selectOption({ label: "Reception and 7D Cinema" });
     await page.getByLabel(/hourly rate/i).fill("0");
     await page.getByLabel(/annual leave/i).fill("0");

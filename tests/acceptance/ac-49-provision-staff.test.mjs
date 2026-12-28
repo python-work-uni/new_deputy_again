@@ -21,30 +21,30 @@ import {
 // output and fail-closed remote credentials.
 
 const EXPECTED_MANIFEST = [
-  { email: "digipark@digipark.com.au", firstName: "DigiPark", lastName: "", preferredName: "DigiPark", role: "manager", active: true, employmentType: "full-time", location: "Kestrel Pavilion", area: "Manager/Supervisor", hourlyRateCents: 0, annualLeaveDays: 20, sickLeaveDays: 10, startDate: "2026-12-25", reuseFromEmail: "manager01@digipark.com.au" },
-  { email: "elizabeth@digipark.com.au", firstName: "Elizabeth", lastName: "Petrova", preferredName: "Elizabeth", role: "manager", active: true, employmentType: "full-time", location: "Kestrel Pavilion", area: "Manager/Supervisor", hourlyRateCents: 0, annualLeaveDays: 20, sickLeaveDays: 10, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "jing@digipark.com.au", firstName: "Jing", lastName: "", preferredName: "Jing", role: "manager", active: true, employmentType: "full-time", location: "Kestrel Pavilion", area: "Manager/Supervisor", hourlyRateCents: 0, annualLeaveDays: 20, sickLeaveDays: 10, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "mark@digipark.com.au", firstName: "Mark", lastName: "", preferredName: "Mark", role: "manager", active: true, employmentType: "full-time", location: "Kestrel Pavilion", area: "Manager/Supervisor", hourlyRateCents: 0, annualLeaveDays: 20, sickLeaveDays: 10, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "vincent@digipark.com.au", firstName: "Vincent", lastName: "", preferredName: "Vincent", role: "manager", active: true, employmentType: "full-time", location: "Kestrel Pavilion", area: "Manager/Supervisor", hourlyRateCents: 0, annualLeaveDays: 20, sickLeaveDays: 10, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "aneeza@digipark.com.au", firstName: "Aneeza", lastName: "Jhulia Sanchez Gutierrez", preferredName: "Aneeza", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "ashley@digipark.com.au", firstName: "Ashley", lastName: "Nie", preferredName: "Ashley", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "charleigh@digipark.com.au", firstName: "Charleigh", lastName: "Brennan", preferredName: "Charleigh", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "ching@digipark.com.au", firstName: "Ching", lastName: "Yan Wong", preferredName: "Ching", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "daniel@digipark.com.au", firstName: "Daniel", lastName: "Jessup", preferredName: "Daniel", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "elle@digipark.com.au", firstName: "Elle", lastName: "", preferredName: "Elle", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "gevin@digipark.com.au", firstName: "Gevin", lastName: "Chithiraanjan", preferredName: "Gevin", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "jessica@digipark.com.au", firstName: "Jessica", lastName: "Near", preferredName: "Jessica", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "kashan@digipark.com.au", firstName: "Kashan", lastName: "Ali", preferredName: "Kashan", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "khushi@digipark.com.au", firstName: "Khushi", lastName: "Bhandari", preferredName: "Khushi", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "nina@digipark.com.au", firstName: "Nina", lastName: "Ng", preferredName: "Nina", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "nycie@digipark.com.au", firstName: "Nycie", lastName: "Gracia Dushime", preferredName: "Nycie", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "pau@digipark.com.au", firstName: "Pau", lastName: "Matabang", preferredName: "Pau", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "qingru@digipark.com.au", firstName: "Qingru", lastName: "Xu", preferredName: "Qingru", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "raksha@digipark.com.au", firstName: "Raksha", lastName: "", preferredName: "Raksha", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "rianna@digipark.com.au", firstName: "Rianna", lastName: "Pereira", preferredName: "Rianna", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "ryan@digipark.com.au", firstName: "Ryan", lastName: "Liang", preferredName: "Ryan", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 3305, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-21", reuseFromEmail: "ryan@digipark.com.au" },
-  { email: "suhaina@digipark.com.au", firstName: "Suhaina", lastName: "", preferredName: "Suhaina", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
-  { email: "zyra@digipark.com.au", firstName: "Zyra", lastName: "", preferredName: "Zyra", role: "employee", active: true, employmentType: "casual", location: "Kestrel Pavilion", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "digipark@digipark.com.au", firstName: "DigiPark", lastName: "", preferredName: "DigiPark", role: "manager", active: true, employmentType: "full-time", location: "Digipark Sydney", area: "Manager/Supervisor", hourlyRateCents: 0, annualLeaveDays: 20, sickLeaveDays: 10, startDate: "2026-12-25", reuseFromEmail: "manager01@digipark.com.au" },
+  { email: "elizabeth@digipark.com.au", firstName: "Elizabeth", lastName: "Petrova", preferredName: "Elizabeth", role: "manager", active: true, employmentType: "full-time", location: "Digipark Sydney", area: "Manager/Supervisor", hourlyRateCents: 0, annualLeaveDays: 20, sickLeaveDays: 10, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "jing@digipark.com.au", firstName: "Jing", lastName: "", preferredName: "Jing", role: "manager", active: true, employmentType: "full-time", location: "Digipark Sydney", area: "Manager/Supervisor", hourlyRateCents: 0, annualLeaveDays: 20, sickLeaveDays: 10, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "mark@digipark.com.au", firstName: "Mark", lastName: "", preferredName: "Mark", role: "manager", active: true, employmentType: "full-time", location: "Digipark Sydney", area: "Manager/Supervisor", hourlyRateCents: 0, annualLeaveDays: 20, sickLeaveDays: 10, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "vincent@digipark.com.au", firstName: "Vincent", lastName: "", preferredName: "Vincent", role: "manager", active: true, employmentType: "full-time", location: "Digipark Sydney", area: "Manager/Supervisor", hourlyRateCents: 0, annualLeaveDays: 20, sickLeaveDays: 10, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "aneeza@digipark.com.au", firstName: "Aneeza", lastName: "Jhulia Sanchez Gutierrez", preferredName: "Aneeza", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "ashley@digipark.com.au", firstName: "Ashley", lastName: "Nie", preferredName: "Ashley", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "charleigh@digipark.com.au", firstName: "Charleigh", lastName: "Brennan", preferredName: "Charleigh", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "ching@digipark.com.au", firstName: "Ching", lastName: "Yan Wong", preferredName: "Ching", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "daniel@digipark.com.au", firstName: "Daniel", lastName: "Jessup", preferredName: "Daniel", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "elle@digipark.com.au", firstName: "Elle", lastName: "", preferredName: "Elle", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "gevin@digipark.com.au", firstName: "Gevin", lastName: "Chithiraanjan", preferredName: "Gevin", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "jessica@digipark.com.au", firstName: "Jessica", lastName: "Near", preferredName: "Jessica", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "kashan@digipark.com.au", firstName: "Kashan", lastName: "Ali", preferredName: "Kashan", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "khushi@digipark.com.au", firstName: "Khushi", lastName: "Bhandari", preferredName: "Khushi", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "nina@digipark.com.au", firstName: "Nina", lastName: "Ng", preferredName: "Nina", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "nycie@digipark.com.au", firstName: "Nycie", lastName: "Gracia Dushime", preferredName: "Nycie", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "pau@digipark.com.au", firstName: "Pau", lastName: "Matabang", preferredName: "Pau", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "qingru@digipark.com.au", firstName: "Qingru", lastName: "Xu", preferredName: "Qingru", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "raksha@digipark.com.au", firstName: "Raksha", lastName: "", preferredName: "Raksha", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "rianna@digipark.com.au", firstName: "Rianna", lastName: "Pereira", preferredName: "Rianna", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "ryan@digipark.com.au", firstName: "Ryan", lastName: "Liang", preferredName: "Ryan", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 3305, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-21", reuseFromEmail: "ryan@digipark.com.au" },
+  { email: "suhaina@digipark.com.au", firstName: "Suhaina", lastName: "", preferredName: "Suhaina", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
+  { email: "zyra@digipark.com.au", firstName: "Zyra", lastName: "", preferredName: "Zyra", role: "employee", active: true, employmentType: "casual", location: "Digipark Sydney", area: "Reception and 7D Cinema", hourlyRateCents: 0, annualLeaveDays: 0, sickLeaveDays: 0, startDate: "2026-12-27", reuseFromEmail: null },
 ];
 
 const BASELINE_HASH = `scrypt$${"1".repeat(32)}$${"2".repeat(128)}`;
@@ -63,7 +63,7 @@ function createBaselineDb(dir, name, options = {}) {
       "AUD",
       "monday",
     );
-    const locationNames = options.locationNames ?? ["Kestrel Pavilion", "North Quay"];
+    const locationNames = options.locationNames ?? ["Digipark Sydney"];
     const locationIds = {};
     for (const nameValue of locationNames) {
       const res = db
@@ -79,7 +79,11 @@ function createBaselineDb(dir, name, options = {}) {
         .run(nameValue, "#40406d");
       areaIds[nameValue] = Number(res.lastInsertRowid);
     }
-    const kestrelId = locationIds["Kestrel Pavilion"];
+    const primaryLocationName =
+      options.primaryLocationName ??
+      (locationIds["Digipark Sydney"] !== undefined ? "Digipark Sydney" : "Kestrel Pavilion");
+    const primaryLocationId = locationIds[primaryLocationName];
+    assert.ok(primaryLocationId, `baseline fixture primary location ${primaryLocationName} must exist`);
     const floorLeadId = areaIds["Manager/Supervisor"];
     const receptionId = areaIds["Reception and 7D Cinema"];
 
@@ -105,7 +109,7 @@ function createBaselineDb(dir, name, options = {}) {
       "Manager",
       "full-time",
       options.managerStartDate ?? "2026-12-25",
-      kestrelId,
+      primaryLocationId,
       floorLeadId,
       0,
       20,
@@ -120,7 +124,7 @@ function createBaselineDb(dir, name, options = {}) {
       options.ryanPreferredName ?? "Ryan",
       "casual",
       options.ryanStartDate ?? "2026-12-21",
-      kestrelId,
+      primaryLocationId,
       receptionId,
       options.ryanRate ?? 3305,
       0,
@@ -133,7 +137,7 @@ function createBaselineDb(dir, name, options = {}) {
     if (options.extraUserEmail) {
       const extraResult = insertUser.run(options.extraUserEmail, BASELINE_HASH, "employee", now, now);
       const extraId = Number(extraResult.lastInsertRowid);
-      insertProfile.run(extraId, "Extra", "Account", "Extra", "casual", "2026-12-27", kestrelId, receptionId, 0, 0, 0);
+      insertProfile.run(extraId, "Extra", "Account", "Extra", "casual", "2026-12-27", primaryLocationId, receptionId, 0, 0, 0);
     }
     if (options.failInsertEmail) {
       db.prepare(
@@ -375,6 +379,14 @@ test("AC-49: preflight rejects drifted baselines and conflicting target emails w
       { name: "drifted-business.sqlite", options: { businessName: "Other Business" }, pattern: /provision|refus|baseline|expected|invalid|business|kestrel|preflight/i },
       { name: "missing-area.sqlite", options: { areaNames: ["Manager/Supervisor", "Retail", "Birthday Party", "Reception and 7D Cinema", "Guest Experience"] }, pattern: /provision|refus|baseline|expected|invalid|area|7d|missing|preflight/i },
       { name: "drifted-ryan.sqlite", options: { ryanFirstName: "NotRyan" }, pattern: /provision|refus|baseline|expected|invalid|ryan|profile|preflight/i },
+      {
+        name: "legacy-two-location-baseline.sqlite",
+        options: {
+          locationNames: ["Kestrel Pavilion", "North Quay"],
+          primaryLocationName: "Kestrel Pavilion",
+        },
+        pattern: /provision|refus|baseline|expected|invalid|location|digipark|missing|preflight/i,
+      },
     ];
     for (const scenario of scenarios) {
       const dbPath = createBaselineDb(dir, scenario.name, scenario.options);
@@ -503,8 +515,7 @@ test("AC-49: provisioning CLI validates target args, fails closed on remote cred
       await withLocalD1Database(async (db) => {
         await db.batch([
           db.prepare("INSERT INTO business (id, name, timezone, currency, week_start) VALUES (1, ?, ?, ?, ?)").bind("Kestrel Pavilion", "Australia/Sydney", "AUD", "monday"),
-          db.prepare("INSERT INTO locations (id, name, address, state) VALUES (1, ?, ?, ?)").bind("Kestrel Pavilion", "1 Harbour Esplanade", "NSW"),
-          db.prepare("INSERT INTO locations (id, name, address, state) VALUES (2, ?, ?, ?)").bind("North Quay", "8 North Quay", "NSW"),
+          db.prepare("INSERT INTO locations (id, name, address, state) VALUES (1, ?, ?, ?)").bind("Digipark Sydney", "1 Harbour Esplanade", "NSW"),
           db.prepare("INSERT INTO areas (id, name, colour) VALUES (1, ?, ?)").bind("Manager/Supervisor", "#40406d"),
           db.prepare("INSERT INTO areas (id, name, colour) VALUES (2, ?, ?)").bind("Retail", "#ba4993"),
           db.prepare("INSERT INTO areas (id, name, colour) VALUES (3, ?, ?)").bind("Birthday Party", "#d97706"),
@@ -548,6 +559,17 @@ test("AC-49: provisioning CLI validates target args, fails closed on remote cred
         assert.ok(rows.every((row) => Number(row.active) === 1));
         assert.ok(!rows.some((row) => String(row.email).toLowerCase() === "manager01@digipark.com.au"));
         assert.ok(rows.some((row) => row.email === "digipark@digipark.com.au" && row.first_name === "DigiPark" && row.last_name === ""));
+        const locationRows = await db.prepare("SELECT id, name FROM locations ORDER BY id").all();
+        assert.deepEqual(
+          locationRows.map((row) => ({ id: Number(row.id), name: String(row.name) })),
+          [{ id: 1, name: "Digipark Sydney" }],
+          "local D1 provisioning must attach all 24 accounts to the single Digipark Sydney baseline location",
+        );
+        const locationCounts = await db.prepare("SELECT primary_location_id, COUNT(*) AS count FROM employee_profiles GROUP BY primary_location_id").all();
+        assert.deepEqual(
+          locationCounts.map((row) => ({ locationId: Number(row.primary_location_id), count: Number(row.count) })),
+          [{ locationId: 1, count: 24 }],
+        );
         const hashes = rows.map((row) => String(row.password_hash));
         assert.equal(new Set(hashes).size, 24);
         for (const hash of hashes) assert.equal(verifyPassword("Demo1234", hash), true);

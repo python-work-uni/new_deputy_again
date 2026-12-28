@@ -90,8 +90,8 @@ test("AC-5: manager can view/edit business settings; invalid values are rejected
 test("AC-5: locations CRUD validates input and rejects deleting a location in use without orphans", async () => {
   const manager = await loginClient(SEED_MANAGER_EMAIL, SEED_PASSWORD);
   const baseline = await getLocations(manager);
-  expect(baseline.map((l) => l.name).sort()).toEqual(["Kestrel Pavilion", "North Quay"]);
-  const seeded = baseline.find((l) => l.name === "Kestrel Pavilion")!;
+  expect(baseline.map((l) => l.name).sort()).toEqual(["Digipark Sydney"]);
+  const seeded = baseline.find((l) => l.name === "Digipark Sydney")!;
   const seededId = Number(seeded.id);
   const referencesBefore = queryOne(
     "SELECT COUNT(*) AS count FROM employee_profiles WHERE primary_location_id = ?",

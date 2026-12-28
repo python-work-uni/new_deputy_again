@@ -95,7 +95,7 @@ test("AC-19 / AC-20 API: scheduled & unscheduled clock lifecycles, single active
     // Only one active session at a time; second clock-in is 409 and creates nothing.
     expectJsonError(
       await clockInRaw(owen, {
-        locationId: dir.locationId("Kestrel Pavilion"),
+        locationId: dir.locationId("Digipark Sydney"),
         areaId: dir.areaId("Manager/Supervisor"),
         notes: "AC19 duplicate active",
       }),
@@ -243,7 +243,7 @@ test("AC-19 / AC-20 API: scheduled & unscheduled clock lifecycles, single active
     expectJsonError(await clockInRaw(tessa, {}), 400);
     expectJsonError(
       await clockInRaw(tessa, {
-        locationId: dir.locationId("Kestrel Pavilion"),
+        locationId: dir.locationId("Digipark Sydney"),
         areaId: dir.areaId("Guest Experience"),
         startedAt: new Date().toISOString(),
       }),
@@ -259,7 +259,7 @@ test("AC-19 / AC-20 API: scheduled & unscheduled clock lifecycles, single active
     expectJsonError(
       await clockInRaw(tessa, {
         shiftId: shift.id,
-        locationId: dir.locationId("Kestrel Pavilion"),
+        locationId: dir.locationId("Digipark Sydney"),
         areaId: dir.areaId("Guest Experience"),
       }),
       400,
@@ -268,13 +268,13 @@ test("AC-19 / AC-20 API: scheduled & unscheduled clock lifecycles, single active
 
     const beforeUnscheduled = new Date();
     const unscheduled = await clockIn(tessa, {
-      locationId: dir.locationId("Kestrel Pavilion"),
+      locationId: dir.locationId("Digipark Sydney"),
       areaId: dir.areaId("Guest Experience"),
       notes: "AC19 unscheduled",
     });
     const afterUnscheduled = new Date();
     expect(unscheduled.shiftId).toBeNull();
-    expect(Number(unscheduled.locationId)).toBe(dir.locationId("Kestrel Pavilion"));
+    expect(Number(unscheduled.locationId)).toBe(dir.locationId("Digipark Sydney"));
     expect(Number(unscheduled.areaId)).toBe(dir.areaId("Guest Experience"));
     expectIsoWithin(unscheduled.startedAt, beforeUnscheduled, afterUnscheduled, "unscheduled clock-in");
     setClockSessionStartedMinutesAgo(unscheduled.id, 95);
@@ -462,7 +462,7 @@ test("AC-19 / AC-20 / AC-40 UI desktop: Home clock card unscheduled reveal, note
     await expect(card.getByLabel(/^clock location$/i)).toBeVisible();
     await expect(card.getByLabel(/^clock area$/i)).toBeVisible();
     await expect(card.getByRole("button", { name: /^clock in$/i })).toBeVisible();
-    await card.getByLabel(/^clock location$/i).selectOption({ label: "Kestrel Pavilion" });
+    await card.getByLabel(/^clock location$/i).selectOption({ label: "Digipark Sydney" });
     await card.getByLabel(/^clock area$/i).selectOption({ label: "Guest Experience" });
     await card.getByRole("button", { name: /^clock in$/i }).click();
 
@@ -579,7 +579,7 @@ test("AC-19 / AC-33 API: clock-in shift validation, own-session isolation and ma
 
     // Manager Maya has a staff profile and may clock her own unscheduled session.
     const managerSession = await clockIn(manager, {
-      locationId: dir.locationId("Kestrel Pavilion"),
+      locationId: dir.locationId("Digipark Sydney"),
       areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC19 manager clock",
     });

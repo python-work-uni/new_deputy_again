@@ -78,7 +78,7 @@ test("AC-20 / AC-21 / AC-33 API regression: sub-minute/zero-payable and break-co
   const snapshot = snapshotPhase3();
   try {
     const owenId = dir.staffId("owen@kestrel.test");
-    const locationId = dir.locationId("Kestrel Pavilion");
+    const locationId = dir.locationId("Digipark Sydney");
     const floorLeadId = dir.areaId("Manager/Supervisor");
     const guestDeskId = dir.areaId("Guest Experience");
 
@@ -532,7 +532,7 @@ test("AC-21 / AC-22 / AC-35 UI desktop 1280px: manager Add manual entry defaults
     const dialog = page.getByRole("dialog", { name: /^add manual entry$/i });
     await expectDialogFits(dialog, 1280, "desktop manager add manual dialog");
     await dialog.getByLabel(/^employee$/i).selectOption({ label: "Tessa Brooks" });
-    await dialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
+    await dialog.getByLabel(/^location$/i).selectOption({ label: "Digipark Sydney" });
     await dialog.getByLabel(/^area$/i).selectOption({ label: "Guest Experience" });
     await dialog.getByLabel(/^date$/i).fill("2028-06-20");
     await expect(dialog.getByLabel(/^end date$/i)).toHaveValue("2028-06-20");
@@ -764,7 +764,7 @@ test("AC-21 / AC-22 / AC-35 UI mobile 390px: manager Add manual entry dialog def
     await expectDialogFits(dialog, 390, "mobile manager add manual dialog");
     await expectNoHorizontalOverflow(page, "mobile manager add manual dialog open");
     await dialog.getByLabel(/^employee$/i).selectOption({ label: "Tessa Brooks" });
-    await dialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
+    await dialog.getByLabel(/^location$/i).selectOption({ label: "Digipark Sydney" });
     await dialog.getByLabel(/^area$/i).selectOption({ label: "Guest Experience" });
     await dialog.getByLabel(/^date$/i).fill("2028-07-18");
     await expect(dialog.getByLabel(/^end date$/i)).toHaveValue("2028-07-18");

@@ -158,9 +158,10 @@ test("AC-24..AC-28 schema: migration 004_phase4_payroll creates payroll tables a
         }
       }
 
-      // Phase 1-3 baseline intact.
+      // Phase 1-3 baseline intact (AC-57: single Digipark Sydney baseline location).
       assert.equal(tableRows(db, "business").length, 1);
-      assert.equal(tableRows(db, "locations").length, 2);
+      assert.equal(tableRows(db, "locations").length, 1);
+      assert.equal(tableRows(db, "locations")[0].name, "Digipark Sydney");
       assert.equal(tableRows(db, "areas").length, 6);
       assert.equal(tableRows(db, "users").length, 9);
       assert.equal(tableRows(db, "employee_profiles").length, 9);
@@ -378,7 +379,8 @@ test("AC-24..AC-28 schema: db:reset is additive/idempotent on fresh and existing
         assert.ok(migrations.includes(name), `db:reset must apply ${name}`);
       }
       assert.equal(tableRows(db, "business").length, 1);
-      assert.equal(tableRows(db, "locations").length, 2);
+      assert.equal(tableRows(db, "locations").length, 1);
+      assert.equal(tableRows(db, "locations")[0].name, "Digipark Sydney");
       assert.equal(tableRows(db, "areas").length, 6);
       assert.equal(tableRows(db, "users").length, 9);
       assert.equal(tableRows(db, "employee_profiles").length, 9);

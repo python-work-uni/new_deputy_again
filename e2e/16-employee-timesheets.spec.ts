@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { test, expect } from "@playwright/test";
 import {
+  createTemporaryLocation,
+  deleteLocationQuietly,
   employeeClient,
   loadDirectory,
   managerClient,
@@ -45,6 +47,7 @@ test("AC-23 / AC-3 / AC-33 API: employee own-only timesheet list/filters/detail,
   const owen = await employeeClient("owen@kestrel.test");
   const tessa = await employeeClient("tessa@kestrel.test");
   const snapshot = snapshotPhase3();
+  let tempLocationId: number | null = null;
   try {
     const owenId = dir.staffId("owen@kestrel.test");
     const tessaId = dir.staffId("tessa@kestrel.test");
@@ -70,7 +73,7 @@ test("AC-23 / AC-3 / AC-33 API: employee own-only timesheet list/filters/detail,
     expect(Number(e1.breakMinutes)).toBe(30);
     expect(Number(e1.payableMinutes)).toBe(450);
     expect(Number(e1.payableHours)).toBeCloseTo(7.5, 2);
-    expect(e1.locationName).toBe("Kestrel Pavilion");
+    expect(e1.locationName).toBe("Digipark Sydney");
     expect(e1.areaName).toBe("Manager/Supervisor");
     expect(e1.shiftId).toBeNull();
     expect(e1.scheduledStartAt).toBeNull();
@@ -172,9 +175,9 @@ test("AC-23 / AC-3 / AC-33 API: employee own-only timesheet list/filters/detail,
     expectJsonError(await owen.get("/api/timesheets?locationId=999999"), 400);
     const ownEmployeeFilter = await listTimesheets(owen, { employeeId: owenId });
     expect((ownEmployeeFilter.entries as Array<any>).length).toBeGreaterThanOrEqual(3);
-    const otherLocation = await listTimesheets(owen, {
-      locationId: dir.locationId("North Quay"),
-    });
+    const tempLocation = await createTemporaryLocation(manager, "AC23 Temp Location");
+    tempLocationId = Number(tempLocation.id);
+    const otherLocation = await listTimesheets(owen, { locationId: tempLocationId });
     expect((otherLocation.entries as Array<any>).map((item) => Number(item.id))).not.toContain(
       Number(e1.id),
     );
@@ -316,6 +319,7 @@ test("AC-23 / AC-3 / AC-33 API: employee own-only timesheet list/filters/detail,
     );
   } finally {
     await cleanupPhase3(snapshot, { manager });
+    await deleteLocationQuietly(manager, tempLocationId);
   }
 });
 

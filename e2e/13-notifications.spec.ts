@@ -42,7 +42,7 @@ async function publishAssignedShift(
     startTime: "09:00",
     endTime: "13:00",
     breakMinutes: 0,
-    locationId: dir.locationId("Kestrel Pavilion"),
+    locationId: dir.locationId("Digipark Sydney"),
     areaId: dir.areaId("Manager/Supervisor"),
     notes: note,
     status: "draft",

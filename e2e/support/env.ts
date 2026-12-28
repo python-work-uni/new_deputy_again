@@ -23,7 +23,7 @@ export const SEED_EMPLOYEES = [
 
 export const ALL_SEED_EMAILS = [SEED_MANAGER_EMAIL, ...SEED_EMPLOYEES.map((e) => e.email)];
 
-export const SEED_LOCATIONS = ["Kestrel Pavilion", "North Quay"] as const;
+export const SEED_LOCATIONS = ["Digipark Sydney"] as const;
 export const SEED_AREAS = [
   { name: "Manager/Supervisor", colour: "#40406d" },
   { name: "Retail", colour: "#ba4993" },

@@ -98,8 +98,7 @@ test("AC-47: profile email/password helpers validate, update atomically, revoke 
       const oldHash = hashPassword("OldPass123");
       await db.batch([
         db.prepare("INSERT INTO business (id, name, timezone, currency, week_start) VALUES (1, ?, ?, ?, ?)").bind("Kestrel Pavilion", "Australia/Sydney", "AUD", "monday"),
-        db.prepare("INSERT INTO locations (id, name, address, state) VALUES (1, ?, ?, ?)").bind("Kestrel Pavilion", "1 Harbour Esplanade", "NSW"),
-        db.prepare("INSERT INTO locations (id, name, address, state) VALUES (2, ?, ?, ?)").bind("North Quay", "8 North Quay", "NSW"),
+        db.prepare("INSERT INTO locations (id, name, address, state) VALUES (1, ?, ?, ?)").bind("Digipark Sydney", "1 Harbour Esplanade", "NSW"),
         db.prepare("INSERT INTO areas (id, name, colour) VALUES (1, ?, ?)").bind("Manager/Supervisor", "#40406d"),
         db.prepare("INSERT INTO areas (id, name, colour) VALUES (2, ?, ?)").bind("Guest Experience", "#1f77bc"),
         db.prepare("INSERT INTO areas (id, name, colour) VALUES (3, ?, ?)").bind("Reception and 7D Cinema", "#108f6e"),

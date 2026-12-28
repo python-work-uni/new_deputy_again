@@ -143,7 +143,8 @@ test("AC-9..AC-18 schema: Phase 2 migration preserves Phase 1 baseline and db:re
     const db = openDb(dbPath);
     try {
       assert.equal(tableRows(db, "business").length, 1);
-      assert.equal(tableRows(db, "locations").length, 2);
+      assert.equal(tableRows(db, "locations").length, 1);
+      assert.equal(tableRows(db, "locations")[0].name, "Digipark Sydney");
       assert.equal(tableRows(db, "areas").length, 6);
       assert.equal(tableRows(db, "users").length, 9);
       assert.equal(tableRows(db, "employee_profiles").length, 9);

@@ -45,7 +45,7 @@ test("AC-16 API: shift offer named/location flows, accept/approve/withdraw/decli
   const tessa = await employeeClient("tessa@kestrel.test");
   const sora = await employeeClient("sora@kestrel.test");
   const weekStart = "2027-08-02";
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const floorLead = dir.areaId("Manager/Supervisor");
   const guestDesk = dir.areaId("Guest Experience");
   const createdShifts: Array<number | string> = [];
@@ -277,7 +277,7 @@ test("AC-17 API: swap request/accept/atomic approval, conflict rollback, decline
   const owen = await employeeClient("owen@kestrel.test");
   const tessa = await employeeClient("tessa@kestrel.test");
   const sora = await employeeClient("sora@kestrel.test");
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const floorLead = dir.areaId("Manager/Supervisor");
   const guestDesk = dir.areaId("Guest Experience");
   const createdShifts: Array<number | string> = [];
@@ -502,7 +502,7 @@ test("AC-16 UI: employee sends offer, coworker accepts, manager approves in revi
   const manager = await managerClient();
   const dir = await loadDirectory(manager);
   const weekStart = "2027-08-23";
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const createdShifts: Array<number | string> = [];
   try {
     const shift = await createShift(manager, dir, "owen@kestrel.test", {
@@ -589,7 +589,7 @@ test("AC-17 UI: swap request/accept, manager review compares slots, conflict ale
   const manager = await managerClient();
   const dir = await loadDirectory(manager);
   const weekStart = "2027-08-30";
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const floorLead = dir.areaId("Manager/Supervisor");
   const guestDesk = dir.areaId("Guest Experience");
   const createdShifts: Array<number | string> = [];
@@ -672,10 +672,10 @@ test("AC-17 UI: swap request/accept, manager review compares slots, conflict ale
     await expect(reviewDialog).toBeVisible();
     await expect(reviewDialog.locator('[data-testid="requester-slot"]')).toContainText(/Owen/i);
     await expect(reviewDialog.locator('[data-testid="requester-slot"]')).toContainText(/Manager\/Supervisor/i);
-    await expect(reviewDialog.locator('[data-testid="requester-slot"]')).toContainText(/Kestrel Pavilion/i);
+    await expect(reviewDialog.locator('[data-testid="requester-slot"]')).toContainText(/Digipark Sydney/i);
     await expect(reviewDialog.locator('[data-testid="target-slot"]')).toContainText(/Tessa/i);
     await expect(reviewDialog.locator('[data-testid="target-slot"]')).toContainText(/Guest Experience/i);
-    await expect(reviewDialog.locator('[data-testid="target-slot"]')).toContainText(/Kestrel Pavilion/i);
+    await expect(reviewDialog.locator('[data-testid="target-slot"]')).toContainText(/Digipark Sydney/i);
     await reviewDialog.getByRole("button", { name: /^approve$/i }).click();
     const alert = reviewDialog.getByRole("alert");
     await expect(alert).toBeVisible();
@@ -736,7 +736,7 @@ test("AC-16/AC-17 regression: unpublishing shifts masks draft details from emplo
   const owen = await employeeClient("owen@kestrel.test");
   const tessa = await employeeClient("tessa@kestrel.test");
   const weekStart = "2027-10-04";
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const floorLead = dir.areaId("Manager/Supervisor");
   const guestDesk = dir.areaId("Guest Experience");
   const offerSecret = "AC-SECRET-OFFER-DRAFT-NOTE";

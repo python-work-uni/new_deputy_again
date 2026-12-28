@@ -398,7 +398,7 @@ export function manualEntryPayload(
   const employee = directory.staffByEmail(employeeEmail);
   const defaultLocation =
     directory.locations.find((location) => Number(location.id) === Number(employee.primaryLocationId))
-      ?.name ?? "Kestrel Pavilion";
+      ?.name ?? "Digipark Sydney";
   const defaultArea =
     directory.areas.find((area) => Number(area.id) === Number(employee.areaId))?.name ??
     "Manager/Supervisor";

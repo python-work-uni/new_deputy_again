@@ -141,7 +141,7 @@ test("AC-3 / AC-19..AC-23 / AC-33: own-resource and role guards block cross-user
     // Clock sessions/branches are own-only: owen active is invisible to manager/tessa,
     // and tessa ending a break cannot affect owen's session.
     const session = await clockIn(owen, {
-      locationId: dir.locationId("Kestrel Pavilion"),
+      locationId: dir.locationId("Digipark Sydney"),
       areaId: dir.areaId("Manager/Supervisor"),
       notes: "AC3 owen active clock",
     });

@@ -8,6 +8,8 @@ import {
   addDays,
   cleanupShifts,
   createShift,
+  createTemporaryLocation,
+  deleteLocationQuietly,
   employeeClient,
   gotoWithQuery,
   loadDirectory,
@@ -558,7 +560,16 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
     const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const email = `ac45.mobile.${suffix}@kestrel.test`;
     let createdId: number | null = null;
+    let tempLocationId: number | null = null;
+    const baselineLocationId = dir.locationId("Digipark Sydney");
+    const soraId = dir.staffId("sora@kestrel.test");
     try {
+      const tempLocation = await createTemporaryLocation(manager, "AC45 Staff Temp Location");
+      tempLocationId = Number(tempLocation.id);
+      const moveSora = await manager.patch(`/api/staff/${soraId}`, {
+        data: { primaryLocationId: tempLocationId },
+      });
+      expectJsonContent(moveSora, 200);
       await page.context().clearCookies();
       await signIn(page, "maya@kestrel.test", SEED_PASSWORD);
       await page.goto("/staff");
@@ -588,7 +599,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await expect(owenCard).toContainText("owen@kestrel.test");
       await expect(owenCard).toContainText(/Employee/);
       await expect(owenCard).toContainText(/Manager\/Supervisor/);
-      await expect(owenCard).toContainText(/Kestrel Pavilion/);
+      await expect(owenCard).toContainText(/Digipark Sydney/);
       await expect(owenCard).toContainText("A$32.50");
       await expectDeputyPill(owenCard.locator(".dep-status-pill"), "staff active pill", /^active$/i);
       await expectTouchTarget(owenCard.getByRole("button", { name: /^edit$/i }), "staff Edit");
@@ -603,13 +614,17 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await expect(owenCard).toBeVisible();
 
       const locationFilter = page.getByLabel(/^filter by location$/i);
-      await locationFilter.selectOption({ label: "North Quay" });
+      await locationFilter.selectOption({ label: tempLocation.name });
       await expect(
-        root.locator(`[data-testid="staff-card"][data-staff-id="${dir.staffId("sora@kestrel.test")}"]`),
+        root.locator(`[data-testid="staff-card"][data-staff-id="${soraId}"]`),
       ).toBeVisible();
       await expect(owenCard).toHaveCount(0);
       await locationFilter.selectOption("");
       await expect(owenCard).toBeVisible();
+      const restoreSoraEarly = await manager.patch(`/api/staff/${soraId}`, {
+        data: { primaryLocationId: baselineLocationId },
+      });
+      expectJsonContent(restoreSoraEarly, 200);
 
       const areaFilter = page.getByLabel(/^filter by area$/i);
       await areaFilter.selectOption({ label: "Retail" });
@@ -634,7 +649,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await page.getByLabel(/^phone$/i).fill("0411 222 333");
       await page.getByLabel(/employment type/i).selectOption("part-time");
       await page.getByLabel(/start date/i).fill("2030-01-15");
-      await page.getByLabel(/primary location/i).selectOption({ label: "North Quay" });
+      await page.getByLabel(/primary location/i).selectOption({ label: tempLocation.name });
       await page.getByLabel(/^area$/i).selectOption({ label: "Guest Experience" });
       await page.getByLabel(/hourly rate/i).fill("31.25");
       await page.getByLabel(/annual leave/i).fill("10");
@@ -659,7 +674,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await expect(card).toBeVisible();
       await expectDeputyCard(card, "created staff card");
       await expect(card).toContainText("A$31.25");
-      await expect(card).toContainText("North Quay");
+      await expect(card).toContainText(tempLocation.name);
       await expect(card).toContainText("Guest Experience");
       await expect(card).toHaveAttribute("data-active", "true");
 
@@ -727,6 +742,10 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
         }
         deleteStaffFixture(createdId);
       }
+      await manager
+        .patch(`/api/staff/${soraId}`, { data: { primaryLocationId: baselineLocationId } })
+        .catch(() => null);
+      await deleteLocationQuietly(manager, tempLocationId);
     }
   });
 
@@ -1240,7 +1259,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
         startTime: "09:00",
         endTime: "17:00",
         breakMinutes: 30,
-        locationId: dir.locationId("Kestrel Pavilion"),
+        locationId: dir.locationId("Digipark Sydney"),
         areaId: dir.areaId("Manager/Supervisor"),
         notes: "AC45 manager calendar Monday",
         status: "published",
@@ -1251,7 +1270,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
         startTime: "10:00",
         endTime: "14:00",
         breakMinutes: 0,
-        locationId: dir.locationId("Kestrel Pavilion"),
+        locationId: dir.locationId("Digipark Sydney"),
         areaId: dir.areaId("Guest Experience"),
         notes: "AC45 manager calendar Tuesday",
         status: "published",
@@ -1294,7 +1313,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await expectDeputyCard(mondayCard, "manager calendar shift card");
       await expect(mondayCard).toContainText(/9:00 am\s*–\s*5:00 pm/i);
       await expect(mondayCard).toContainText(/Manager\/Supervisor/);
-      await expect(mondayCard).toContainText(/Kestrel Pavilion/);
+      await expect(mondayCard).toContainText(/Digipark Sydney/);
 
       const tuesdayChip = strip.locator(
         `[data-testid="calendar-day-chip"][data-date="${tuesday}"]`,
@@ -1551,7 +1570,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
         startTime: "09:00",
         endTime: "17:00",
         breakMinutes: 30,
-        locationId: dir.locationId("Kestrel Pavilion"),
+        locationId: dir.locationId("Digipark Sydney"),
         areaId: dir.areaId("Manager/Supervisor"),
         notes: "AC45 upcoming shift",
         status: "published",
@@ -1562,7 +1581,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
         startTime: "12:00",
         endTime: "16:00",
         breakMinutes: 0,
-        locationId: dir.locationId("Kestrel Pavilion"),
+        locationId: dir.locationId("Digipark Sydney"),
         areaId: dir.areaId("Guest Experience"),
         notes: "AC45 available shift",
         status: "published",
@@ -1584,7 +1603,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await expect(upcomingRow).toHaveAttribute("href", `/shifts/${ownShift.id}`);
       await expect(upcomingRow).toContainText(/9:00 am\s*–\s*5:00 pm/i);
       await expect(upcomingRow).toContainText(/Manager\/Supervisor/);
-      await expect(upcomingRow).toContainText(/Kestrel Pavilion/);
+      await expect(upcomingRow).toContainText(/Digipark Sydney/);
       await expectTouchTarget(upcomingRow, "upcoming shift row");
 
       await page.goto("/available");
@@ -1599,7 +1618,7 @@ test.describe("Phase 10 manager mobile admin routes in Deputy style", () => {
       await expect(openCard).toHaveAttribute("href", `/shifts/${openShift.id}`);
       await expect(openCard).toContainText(/12:00 pm\s*–\s*4:00 pm/i);
       await expect(openCard).toContainText(/Guest Experience/);
-      await expect(openCard).toContainText(/Kestrel Pavilion/);
+      await expect(openCard).toContainText(/Digipark Sydney/);
       await expectDeputyPill(openCard.locator(".dep-status-pill"), "available shift pill", /available/i);
       await expectTouchTarget(openCard, "available shift card");
     } finally {

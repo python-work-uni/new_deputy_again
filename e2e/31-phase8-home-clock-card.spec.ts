@@ -99,7 +99,7 @@ async function runScheduledScenario(
       startTime: "16:00",
       endTime: "19:00",
       breakMinutes: 0,
-      locationId: dir.locationId("Kestrel Pavilion"),
+      locationId: dir.locationId("Digipark Sydney"),
       areaId: dir.areaId(options.laterArea),
       notes: "Phase 8 later shift",
       status: "published",
@@ -109,7 +109,7 @@ async function runScheduledScenario(
       startTime: "11:00",
       endTime: "15:00",
       breakMinutes: 0,
-      locationId: dir.locationId("Kestrel Pavilion"),
+      locationId: dir.locationId("Digipark Sydney"),
       areaId: dir.areaId(options.earlierArea),
       notes: "Phase 8 earliest shift",
       status: "published",
@@ -312,7 +312,7 @@ async function runNoShiftScenario(
       await expect(clockInButton).toBeDisabled();
     }
 
-    await locationSelect.selectOption({ label: "Kestrel Pavilion" });
+    await locationSelect.selectOption({ label: "Digipark Sydney" });
     await areaSelect.selectOption({ label: options.areaName });
     await expectMobileTouchTarget(viewport, clockInButton, "Clock in (unscheduled)");
 
@@ -323,7 +323,7 @@ async function runNoShiftScenario(
       clockInButton.click(),
     ]);
     const clockInBody = clockInRequest.postDataJSON() as Record<string, unknown>;
-    expect(Number(clockInBody.locationId)).toBe(dir.locationId("Kestrel Pavilion"));
+    expect(Number(clockInBody.locationId)).toBe(dir.locationId("Digipark Sydney"));
     expect(Number(clockInBody.areaId)).toBe(dir.areaId(options.areaName));
     expect(clockInBody, "unscheduled Clock in must not send shiftId").not.toHaveProperty("shiftId");
     expect(clockInBody, "employee unscheduled Clock in must omit any notes payload").not.toHaveProperty(
@@ -348,7 +348,7 @@ async function runNoShiftScenario(
     const sessionId = Number(activeClock.activeSession.id);
     expect(activeClock.activeSession.shiftId).toBeNull();
     expect(activeClock.activeSession.notes).toBe("");
-    expect(Number(activeClock.activeSession.locationId)).toBe(dir.locationId("Kestrel Pavilion"));
+    expect(Number(activeClock.activeSession.locationId)).toBe(dir.locationId("Digipark Sydney"));
     expect(Number(activeClock.activeSession.areaId)).toBe(dir.areaId(options.areaName));
 
     setClockSessionStartedMinutesAgo(sessionId, 30);
@@ -417,7 +417,7 @@ async function runManagerLegacyScenario(page: Page, viewport: ViewportCase): Pro
     await unscheduledRadio.check();
     await expect(card.getByLabel(/^clock location$/i)).toBeVisible();
     await expect(card.getByLabel(/^clock area$/i)).toBeVisible();
-    await card.getByLabel(/^clock location$/i).selectOption({ label: "Kestrel Pavilion" });
+    await card.getByLabel(/^clock location$/i).selectOption({ label: "Digipark Sydney" });
     await card.getByLabel(/^clock area$/i).selectOption({ label: "Manager/Supervisor" });
     await card.getByLabel(/^clock notes$/i).fill("Manager pre-clock-in note");
     await expectNoHorizontalOverflow(page, `${viewport.label} manager unscheduled form`);

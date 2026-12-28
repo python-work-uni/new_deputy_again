@@ -146,7 +146,7 @@ test.describe("Deputy employee mobile UI/UX", () => {
         endTime: "18:00",
         breakMinutes: 0,
         status: "published",
-        locationId: dir.locationId("Kestrel Pavilion"),
+        locationId: dir.locationId("Digipark Sydney"),
         areaId: dir.areaId("Manager/Supervisor"),
       });
       created.push(open.id);

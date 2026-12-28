@@ -6838,3 +6838,277 @@ assertions) before implementation.
   read-only D1 verification shows one `Digipark Sydney` location, 24 intact
   profiles, 0 orphans; live desktop hours counter and manager temporary
   location add/delete smoke pass and clean up.
+
+## Phase 13 acceptance contract (adopted at /acceptance, 2026-12-28)
+
+Phase 13 implements `SPEC.md` AC-56–AC-58 on branch
+`factory/phase-13-hours-counter-digipark-sydney` (base `main` `b4091a3` +
+RYA-95 planning commits `66e4cfe`/`31c9fa6`). The Acceptance Engineer authored
+the red tests before implementation; `src/**`, `migrations/**` and the docs
+below are owned by the Implementer (P13-T1..P13-T4). This contract pins exact
+observable behaviour, selectors/data attributes, formatting/rounding, migration
+007 semantics/fixtures, API schemas/statuses/error shapes, test inventory and
+every superseded legacy two-location assertion. All API errors use the
+consistent `{ "error": string }` JSON shape (`400`/`401`/`403`/`404`/`409`)
+with no hashes, tokens, secrets or stack traces. No `.skip`/`.only`; do not
+weaken assertions.
+
+### AC-56 — desktop manager employee-strip assigned-hours counter
+
+- **Pure helper `src/lib/schedule-hours.ts`** (required exports):
+  - `computeAssignedPaidMinutes({ weekStart, shifts, locationId? })`:
+    returns a plain object keyed by string employee id (`String(employeeId)`)
+    for every employee with positive finite assigned paid minutes in the
+    viewed week; absent key means `0`. Each shift record may expose
+    `{ employeeId, date, durationMinutes, locationId, status }`.
+    - includes only assigned shifts (`employeeId !== null` and not
+      `undefined`), `date` within `weekStart..weekStart+6` inclusive
+      (Monday–Sunday, string `YYYY-MM-DD`), and both draft and published
+      statuses (caller supplies schedule shifts; open/unassigned excluded by
+      `employeeId`), with finite `durationMinutes > 0`; `NaN`, `±Infinity`,
+      `0`, negative or missing durations contribute zero and do not create a
+      key;
+    - when `locationId` is a non-null/non-undefined value, only shifts whose
+      `locationId` equals it count; `null`/`undefined` means `All locations`
+      (all locations);
+    - sums paid minutes per employee over the week (including multiple shifts
+      in the week) and does not round per shift; ignores any `q`/search text
+      passed in the input;
+    - leave/unavailable entries (no positive shift duration) contribute zero.
+  - `formatAssignedHours(minutes)`: formats the employee's **total** paid
+    minutes to hours rounded to the nearest `0.01` half-up
+    (`Math.round(minutes * 100 / 60)` or equivalent) as
+    `${(hundredths / 100).toFixed(2)} hrs`; non-finite/non-positive/non-number
+    input formats as `0.00 hrs`.
+  - Pinned exact examples: `0m → "0.00 hrs"`, `1m → "0.02 hrs"`,
+    `2m → "0.03 hrs"`, `30m → "0.50 hrs"`, `40m → "0.67 hrs"`,
+    `60m → "1.00 hrs"`, `450m → "7.50 hrs"`, `460m → "7.67 hrs"`,
+    `540m → "9.00 hrs"`, `1000m → "16.67 hrs"`; two 1-minute shifts total
+    `2m → "0.03 hrs"` (round total paid minutes, not per-shift).
+  - Duration basis is the existing `ShiftRecord.durationMinutes`
+    (`start-to-end span minus unpaid break`, matching schedule cost); no new
+    cross-midnight/week-splitting logic; a shift belongs wholly to its
+    `shifts.work_date`.
+- **Desktop manager UI (`src/components/ScheduleClient.tsx`,
+  `src/app/globals.css`):**
+  - In the desktop manager left employee strip (≥768px, tested at 1280px),
+    each active staff `[data-testid="employee-list-item"]` (inactive staff
+    absent; drag-and-drop, full name and `data-employee-id` preserved) renders
+    a visible counter inside that same item, inline right of the employee name
+    on the same row:
+    - `data-testid="employee-hours"` (exactly one render site in the desktop
+      strip; optional `data-hours="<X.XX>"` numeric attribute allowed);
+    - visible text exactly `<X.XX> hrs` (two decimals + `hrs` suffix), e.g.
+      `0.00 hrs`, `1.00 hrs`, `7.50 hrs`, `7.67 hrs`, for **every** active
+      employee including zero-hour employees;
+    - `globals.css` styles the employee strip/counter with
+      `font-variant-numeric: tabular-nums`; no horizontal overflow at 1280px.
+  - Counters derive from the loaded schedule shifts and current `weekStart` /
+    location filter, refresh via the existing schedule reload path immediately
+    after drag/drop assignment, open-shift assignment, reassignment,
+    edit/delete, publish, previous/next/today week navigation, week URL load
+    and location filter change; employee search text does not change values.
+  - Counters are consistent with weekly cost scope: draft + published assigned,
+    location-scoped, open excluded; no new API response fields (manager or
+    employee) and no new employee data/UI.
+  - Employees (desktop/mobile) and manager mobile (day/week and accessible
+    Assign employee dialog/pickers) show no `employee-hours` element/counter.
+- **Acceptance test inventory AC-56:**
+  - `tests/acceptance/ac-56-schedule-hours.test.mjs` (new): helper exports,
+    formatting/rounding examples, zero/partial/multiple/out-of-week/draft+
+    published/open/unassigned/leave/invalid-duration/location/search cases;
+    schedule API no new fields + employee privacy; static `ScheduleClient` /
+    `globals.css` render-site/tabular-nums checks.
+  - `e2e/36-phase13-hours-counter.spec.ts` (new): desktop 1280px strip
+    placement/same-row/right-of-name for all active staff including `0.00 hrs`,
+    exact `0.00`/`1.00`/`7.50`/`7.67 hrs`, draft+published included,
+    open/out-of-week/leave/unavailable excluded, temporary second location
+    scoping (`All locations` vs selected), search ignored, week navigation,
+    live drag assign/reassign/edit/delete/publish refresh, reload persistence,
+    no overflow at 1280px, no counter on employee view/manager mobile/Assign
+    dialog.
+
+### AC-57 — single `Digipark Sydney` baseline, migration 007 and manager locations
+
+- **Fresh local seed (`src/lib/seed.ts`, `npm run db:reset`):** exactly one
+  `locations` row `{ id: 1, name: "Digipark Sydney", address: "1 Harbour
+  Esplanade", state: "NSW" }`; no `Kestrel Pavilion`/`North Quay` location
+  rows; business row remains `Kestrel Pavilion`, `Australia/Sydney`, `AUD`,
+  `monday` (business name editable in Settings → Business); all 9 seeded staff
+  profiles (Maya manager + 8 employees) have `primary_location_id = 1` and
+  unchanged emails/roles/rates/areas/leave/employment types/start dates; six
+  areas unchanged; `seedDatabaseIfEmpty` deterministic/idempotent (re-running
+  no duplicates, no North Quay mention/legacy location assignments in
+  `src/lib/seed.ts`).
+- **Fresh production bootstrap (`src/lib/bootstrap.ts`):** creates business
+  `Kestrel Pavilion` (`Australia/Sydney`, `AUD`, `monday`), exactly one
+  `Digipark Sydney` location id 1 (`1 Harbour Esplanade`, `NSW`), the six areas
+  in seed order/colours, and the single private manager attached to
+  `primary_location_id = 1`/`area_id = 1`; no `North Quay`/second location;
+  existing refusal/secret behavior unchanged.
+- **Provisioning (`src/lib/provision-staff.ts`):** `REQUIRED_LOCATIONS` and
+  `PROVISION_STAFF_MANIFEST` require `Digipark Sydney` for all 24 accounts (no
+  `Kestrel Pavilion`/`North Quay` location requirements); preflight requires
+  the business `Kestrel Pavilion`, `Digipark Sydney` baseline location and all
+  six areas, accepts pre-existing custom locations, refuses legacy
+  two-location baselines without `Digipark Sydney` with zero writes, attaches
+  all 24 accounts to `Digipark Sydney` preserving exact emails/roles/names/
+  areas/rates/dates/employment types, reuse, atomic batch/rollback, second-run
+  conflict refusal and secret-free output.
+- **Migration `migrations/007_phase13_location.sql`:** D1-compatible
+  forward-only SQL (no `BEGIN`/`COMMIT`/`ROLLBACK`/`VACUUM`/`ATTACH`/`DETACH`/
+  `PRAGMA`); contains no `INSERT` (inserts zero rows on fresh empty schema);
+  identifies legacy `North Quay` and primary baseline (`Kestrel Pavilion` or
+  already `Digipark Sydney`) by name; moves all references from legacy
+  `North Quay` to the primary location across all five tables
+  (`employee_profiles.primary_location_id`, `shifts.location_id`,
+  `clock_sessions.location_id`, `timesheet_entries.location_id`,
+  `shift_offers.target_location_id`); renames primary in place to
+  `Digipark Sydney` preserving its id/address/state; deletes only legacy
+  `North Quay` after refs move; preserves manager-created custom locations
+  (id/name/address/state) and custom/baseline areas untouched; leaves
+  non-location offer fields/employee targets intact; preserves row counts and
+  FK integrity (`PRAGMA foreign_key_check` empty, zero orphan refs across all
+  five tables); safe idempotent re-apply; applies cleanly via both raw
+  `db.exec` and `splitSqlStatements` + D1 `batch` with identical state.
+  - **Fixture matrix (`tests/acceptance/ac-57-migration-007.test.mjs`):**
+    1. legacy DB built from migrations `001`–`006` with business, primary
+       `Kestrel Pavilion` id 1 (non-default address `17 Legacy Esplanade`/
+       state `WA` to prove preservation), `North Quay` id 2, custom location
+       id 3 `Custom Venue`, custom area id 7 `Custom Area`, and rows in all
+       five referencing tables referencing both primary (1), North Quay (2)
+       and custom (3) where applicable; expects id 1 renamed `Digipark Sydney`
+       with id/address/state preserved, id 2 deleted, custom id 3/area 7 and
+       all refs moved to 1 or preserved at 3, counts/FKs intact, idempotent
+       re-apply;
+    2. same legacy fixture applied via split-statement D1 batch (≥2 statements)
+       yields identical state;
+    3. fresh DB (`001`–`006` only, 0 locations/areas) applying 007 inserts 0
+       rows; fresh all-migrations DB records `007_phase13_location` and has 0
+       locations/areas before seed/bootstrap;
+    4. already-consolidated DB (`Digipark Sydney` id 1 `11 Existing
+       Esplanade`/`NSW` + custom `Custom Venue` id 2 + custom area +
+       references) is an unchanged safe no-op.
+- **Manager location management regression (existing Settings → Locations,
+  desktop + manager mobile 390px, no new UI required):**
+  - **API contract unchanged:**
+    - `GET /api/locations` — authenticated (`401 { error }` unauthenticated);
+      `200 { "locations": [{ "id": int, "name": string, "address": string,
+      "state": string }, ...] }` ordered by id; employee allowed (needed by
+      pages).
+    - `POST /api/locations` — manager only (`401` unauth, `403` employee);
+      body exactly `{ name, address?, state? }` (unknown keys `400`); `name`
+      trimmed non-empty max 120 (`400 { error }`), address/state optional
+      trimmed strings max 200/50; success `201 { "location": { "id", "name",
+      "address", "state" } }`; persists and appears in Schedule location
+      filter and Staff primary-location select.
+    - `PATCH /api/locations/{id}` — manager only; `id` positive integer
+      (`400` invalid), missing location `404 { error }`; body any of
+      `{ name, address, state }` (unknown keys `400`); invalid values `400`;
+      success `200 { "location": { "id", "name", "address", "state" } }`.
+    - `DELETE /api/locations/{id}` — manager only; invalid id `400`, missing
+      `404`; unused location → `200 { "ok": true }`; in-use location (any
+      `employee_profiles.primary_location_id` reference) → `409 { "error":
+      string }` with no row/reference changes/orphans.
+  - **Tests:** `tests/acceptance/ac-57-location-management.test.mjs` (new)
+    route source/contract + store create/update/delete unused/refuse in-use
+    without orphans, Settings UI wiring and Schedule/Staff `listLocations`
+    consumers; `e2e/04-settings.spec.ts` updated baseline + existing CRUD;
+    `e2e/36-phase13-hours-counter.spec.ts` new desktop + mobile manager
+    Settings → Locations add/edit/delete, temporary location selectable in
+    Schedule filter and Staff primary-location select, in-use delete rejected,
+    cleanup restoring single `Digipark Sydney`; API RBAC 401/403 and `{ error }`
+    shape verified in E2E.
+- **Baseline test updates (no weakened/skipped assertions):**
+  - `tests/acceptance/ac-01-seed.test.mjs`: `SEED_LOCATIONS` →
+    `["Digipark Sydney"]`, location count 2→1, id 1/address/state/name and no
+    legacy rows, all staff `location_name="Digipark Sydney"` +
+    `primary_location_id=1`, repeated reset snapshot locations 1.
+  - `tests/acceptance/ac-09-to-18-schema.test.mjs`,
+    `ac-19-to-23-schema.test.mjs`, `ac-29-to-32-schema.test.mjs`: seeded
+    locations count 2→1 plus `Digipark Sydney` name; upgrade snapshot
+    locations 1.
+  - `tests/acceptance/ac-24-to-28-schema.test.mjs`: seeded locations count
+    2→1 plus `Digipark Sydney` name in both schema baseline and repeated
+    `db:reset` determinism tests.
+  - `tests/acceptance/ac-34-gate.test.mjs`: unchanged assertion
+    `README`/business `Kestrel Pavilion` remains valid (business name
+    unchanged); no location assertion superseded.
+  - `tests/acceptance/ac-38-bootstrap-health.test.mjs`: bootstrap location
+    count 2→1 and exact single `Digipark Sydney` id1/address/state + manager
+    attached to location 1.
+  - `tests/acceptance/ac-47-profile-security.test.mjs`: fixture two locations
+    → single `Digipark Sydney` id 1 (profile security coverage unchanged).
+  - `tests/acceptance/ac-49-provision-staff.test.mjs`: manifest all 24
+    locations `Digipark Sydney`; baseline fixture default single `Digipark
+    Sydney`; legacy two-location preflight refusal scenario added; local D1
+    baseline single `Digipark Sydney` and after provisioning exactly one
+    location with all 24 profiles on location 1. All existing reuse/rollback/
+    conflict/secret assertions retained.
+  - `tests/acceptance/ac-51-migration-006.test.mjs`: fresh DB assertions add
+    0 locations and `007_phase13_location` recorded; legacy 001–005 fixture
+    intentionally remains two-location legacy data for migrating 006 only.
+  - `tests/acceptance/ac-52-area-management.test.mjs`: fixture location name
+    → `Digipark Sydney` (store area coverage unchanged).
+  - `tests/acceptance/ac-53-schedule-cost.test.mjs`: hardcoded location 2
+    `North Quay` replaced by manager-created temporary second location
+    `AC53 Temporary Site` via `store.createLocation`; location-scope cost
+    assertions unchanged (message updated).
+  - E2E fixtures/specs updated to single `Digipark Sydney` baseline:
+    `e2e/support/env.ts` (`SEED_LOCATIONS`), `e2e/support/phase2.ts`
+    (payload default `Digipark Sydney` + new temporary-location helpers),
+    `e2e/support/phase3.ts` (manual entry default fallback `Digipark Sydney`),
+    `e2e/01-seed-auth.spec.ts` (via `SEED_LOCATIONS`), `02-rbac.spec.ts`,
+    `03-staff.spec.ts`, `04-settings.spec.ts` (baseline exact
+    `["Digipark Sydney"]`), `09-schedule.spec.ts`, `10-calendar-availability`,
+    `11-open-shifts-leave`, `12-offers-swaps`, `13-notifications`,
+    `15-clock`, `16-employee-timesheets`, `17-manager-timesheets`,
+    `18-phase3-rbac`, `19-phase3-contract-fix`, `26-dashboard`, `27-offline`,
+    `29-deputy-ui-ux`, `31-phase8-home-clock-card`,
+    `32-phase9-manager-mobile`, `33-phase10-manager-mobile-admin`,
+    `34-phase11-account-security`, `35-phase12-schedule`. Every simple seeded
+    location reference becomes `Digipark Sydney`; tests that genuinely need a
+    second location (location filters/scoping: `09`, `16`, `17`, `32`, `33`,
+    `35`) create a temporary location via manager API/UI using the new helper
+    and clean it up afterward. Business-name prose/assertions `Kestrel
+    Pavilion` (e.g. `e2e/support/phase5.ts` seeded news title) stay unchanged.
+    New Playwright spec `e2e/36-phase13-hours-counter.spec.ts` added.
+
+### AC-58 — docs, regression and release
+
+- **Docs assertions (`tests/acceptance/ac-58-phase13-docs.test.mjs`, new):**
+  README documents the desktop manager employee-strip assigned-hours counter
+  (viewed Monday–Sunday week, paid start-to-end minus unpaid break, draft +
+  published assigned, open/unassigned/leave excluded, location filter
+  `All locations` vs selected, rounding nearest 0.01, two-decimal `X.XX hrs`
+  with `hrs` suffix and `0.00`/`7.67 hrs` examples), single `Digipark Sydney`
+  baseline (business remains `Kestrel Pavilion`) and managers adding locations
+  in Settings → Locations, plus migration 007 note; `docs/CLOUDFLARE_DEPLOYMENT.md`
+  documents migration `007_phase13_location.sql` behavior (legacy
+  Kestrel Pavilion/North Quay consolidation, references moved across the five
+  referencing tables, in-place rename preserving id/address/state, custom
+  locations/areas preserved, safe fresh/already-migrated/idempotent, forward-
+  only rollback guidance), updated fresh bootstrap and `provision:staff`
+  `Digipark Sydney` baseline and live verification; `AGENTS.md` layout/
+  migrations note mentions `007_phase13_location`; planning docs (SPEC AC-56..58,
+  ROADMAP Phase 13, TASKS plan/contract, ANSWERS Q-016, MAP RYA-95) consistent;
+  no secrets/credentials/scrypt hashes committed.
+- New Node tests inventory: `ac-56-schedule-hours.test.mjs`,
+  `ac-57-location-baseline.test.mjs` (seed, idempotent seed, fresh bootstrap,
+  provisioning manifest/24-account attach/legacy refusal),
+  `ac-57-migration-007.test.mjs`, `ac-57-location-management.test.mjs`,
+  `ac-58-phase13-docs.test.mjs`; new Playwright spec
+  `e2e/36-phase13-hours-counter.spec.ts` covers AC-56 UI + AC-57 UI; all
+  existing updated baseline tests above remain covered.
+- Manual/post-release checks (not automatable locally): read-only production
+  D1 verification after Board-approved release migration 007 (one `Digipark
+  Sydney` location, 24 intact profiles, zero orphaned location references),
+  live manager 1280px hours counter/week/location smoke and live temporary
+  location add/delete cleanup; subjective visual review of counter alignment/
+  legibility.
+- At the exact Phase 13 HEAD after implementation: `npm run db:reset`,
+  `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`,
+  `npm run gate`, `npm run test:e2e`, `npm run build:worker`,
+  `git diff --check`, `git status --short` pass; Independent Verifier PASS and
+  assessment-only PR-readiness PASS; release only after explicit Board release
+  approval per current policy.

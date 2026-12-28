@@ -9,6 +9,8 @@ import {
   addDays,
   cleanupShifts,
   createShift,
+  createTemporaryLocation,
+  deleteLocationQuietly,
   employeeClient,
   loadDirectory,
   managerClient,
@@ -378,7 +380,7 @@ test("AC-51/AC-52 API: six seeded areas and usage counts, manager area CRUD/vali
     const locations = expectJsonContent(await manager.get("/api/locations"), 200).locations as Array<
       Record<string, any>
     >;
-    const kpId = Number(locations.find((location) => location.name === "Kestrel Pavilion")!.id);
+    const kpId = Number(locations.find((location) => location.name === "Digipark Sydney")!.id);
     fixture = insertAreaFixture({
       areaId: areaAId,
       locationId: kpId,
@@ -474,7 +476,7 @@ test("AC-51/AC-52 UI desktop 1280: six bands in order, inline Manage shift areas
   await assertSeededAreasApi(manager);
   const dir = await loadDirectory(manager);
   const weekStart = weekStartOf("2030-01-09");
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
 
   const suffix = uniqueSuffix();
   const addedAreaName = `Phase12 UI Area ${suffix}`;
@@ -745,7 +747,7 @@ test("AC-52 UI mobile 390: Manage shift areas add/duplicate alert/delete unused 
   await assertSeededAreasApi(manager);
   const dir = await loadDirectory(manager);
   const weekStart = weekStartOf("2030-02-06");
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const suffix = uniqueSuffix();
   const newAreaName = `Phase12 Mobile Area ${suffix}`;
   const areaAName = `Phase12 Mobile A ${suffix}`;
@@ -908,11 +910,14 @@ test("AC-53 API: manager GET /api/schedule costs exact seven dates/weekly, locat
   const dir = await loadDirectory(manager);
   const weekStart = weekStartOf("2030-02-06");
   const dates = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
-  const locationKp = dir.locationId("Kestrel Pavilion");
-  const locationNq = dir.locationId("North Quay");
+  const locationKp = dir.locationId("Digipark Sydney");
   const owenId = dir.staffId("owen@kestrel.test");
   const createdIds: Array<number | string> = [];
+  let tempLocationId: number | null = null;
   try {
+    const tempLocation = await createTemporaryLocation(manager, "AC53 API Temp Location");
+    tempLocationId = Number(tempLocation.id);
+    const locationNq = tempLocationId;
     const owenShift = await createShift(manager, dir, "owen@kestrel.test", {
       date: dates[0],
       startTime: "09:00",
@@ -1104,6 +1109,7 @@ test("AC-53 API: manager GET /api/schedule costs exact seven dates/weekly, locat
     ).toBe(200);
   } finally {
     await cleanupShifts(manager, createdIds);
+    await deleteLocationQuietly(manager, tempLocationId);
   }
 });
 
@@ -1115,11 +1121,14 @@ test("AC-53 UI desktop 1280: day-cost/weekly-cost values update on location/sear
   const dir = await loadDirectory(manager);
   const weekStart = weekStartOf("2030-03-06");
   const dates = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
-  const locationKp = dir.locationId("Kestrel Pavilion");
-  const locationNq = dir.locationId("North Quay");
+  const locationKp = dir.locationId("Digipark Sydney");
   const liamId = dir.staffId("liam@kestrel.test");
   const createdIds: Array<number | string> = [];
+  let tempLocationId: number | null = null;
   try {
+    const tempLocation = await createTemporaryLocation(manager, "AC53 UI Temp Location");
+    tempLocationId = Number(tempLocation.id);
+    const locationNq = tempLocationId;
     const owenShift = await createShift(manager, dir, "owen@kestrel.test", {
       date: dates[0],
       startTime: "09:00",
@@ -1197,11 +1206,11 @@ test("AC-53 UI desktop 1280: day-cost/weekly-cost values update on location/sear
       await expect(weekly).toContainText(formatAud(cents));
     };
 
-    // Kestrel filter: Monday 42375, Wednesday 11600 => weekly 53975.
+    // Digipark Sydney filter: Monday 42375, Wednesday 11600 => weekly 53975.
     await expectDayCosts({ [dates[0]]: 42375, [dates[2]]: 11600 });
     await expectWeekly(53975);
 
-    // All locations adds Nadia's overnight North Quay shift Tuesday 22800 => weekly 76775.
+    // All locations adds Nadia's overnight temporary-location shift Tuesday 22800 => weekly 76775.
     await page.getByLabel(/^location$/i).selectOption({ label: "All locations" });
     await expectDayCosts({ [dates[0]]: 42375, [dates[1]]: 22800, [dates[2]]: 11600 });
     await expectWeekly(76775);
@@ -1213,7 +1222,7 @@ test("AC-53 UI desktop 1280: day-cost/weekly-cost values update on location/sear
     await expectWeekly(76775);
     await search.fill("");
 
-    // Reassign Owen draft Monday to Liam (2950): 450m => 22125; Monday 40125; Kestrel weekly 40125+11600=51725.
+    // Reassign Owen draft Monday to Liam (2950): 450m => 22125; Monday 40125; Digipark Sydney weekly 40125+11600=51725.
     expect(
       (await manager.patch(`/api/shifts/${owenShift.id}`, { data: { employeeId: liamId } })).status,
     ).toBe(200);
@@ -1273,6 +1282,7 @@ test("AC-53 UI desktop 1280: day-cost/weekly-cost values update on location/sear
     await expectNoHorizontalOverflow(page, "desktop manager schedule cost UI");
   } finally {
     await cleanupShifts(manager, createdIds);
+    await deleteLocationQuietly(manager, tempLocationId);
   }
 });
 
@@ -1287,7 +1297,7 @@ test("AC-53/AC-54 UI mobile 390: weekly + selected-day cost in day/week views, A
   const dateTue = addDays(weekStart, 1);
   const dateWed = addDays(weekStart, 2);
   const dateThu = addDays(weekStart, 3);
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const createdIds: Array<number | string> = [];
   try {
     const owenShift = await createShift(manager, dir, "owen@kestrel.test", {
@@ -1658,7 +1668,7 @@ test("AC-54 UI desktop 1280: left active employee list, drag-and-drop assign ope
   const dir = await loadDirectory(manager);
   const weekStart = weekStartOf("2030-05-08");
   const dates = Array.from({ length: 7 }, (_, index) => addDays(weekStart, index));
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const area7d = areaId(dir, "7D");
   const owenId = dir.staffId("owen@kestrel.test");
   const tessaId = dir.staffId("tessa@kestrel.test");
@@ -2014,7 +2024,7 @@ test("AC-54 UI desktop 1280: left active employee list, drag-and-drop assign ope
     addDialog = page.getByRole("dialog", { name: /^add shift$/i });
     await expect(addDialog).toBeVisible();
     await expect(addDialog.getByLabel(/^location$/i)).toHaveValue(
-      String(dir.locationId("Kestrel Pavilion")),
+      String(dir.locationId("Digipark Sydney")),
     );
     await addDialog.getByRole("button", { name: /^cancel$/i }).click();
     await expect(addDialog).toHaveCount(0);

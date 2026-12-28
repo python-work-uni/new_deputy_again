@@ -4,6 +4,8 @@ import {
   addDays,
   cleanupShifts,
   createShift,
+  createTemporaryLocation,
+  deleteLocationQuietly,
   createShiftRaw,
   deleteTimesheetEntry,
   employeeClient,
@@ -32,10 +34,13 @@ test("AC-9: manager Week-by-Area schedule shows Mon-Sun grid, navigation, locati
   const manager = await managerClient();
   const dir = await loadDirectory(manager);
   const weekStart = "2027-03-01";
-  const locationKp = dir.locationId("Kestrel Pavilion");
-  const locationNq = dir.locationId("North Quay");
+  const locationKp = dir.locationId("Digipark Sydney");
   const createdIds: Array<number | string> = [];
+  let tempLocationId: number | null = null;
   try {
+    const tempLocation = await createTemporaryLocation(manager, "AC9 Temporary Location");
+    tempLocationId = Number(tempLocation.id);
+    const locationNq = tempLocationId;
     const owenShift = await createShift(manager, dir, "owen@kestrel.test", {
       date: "2027-03-01",
       startTime: "09:00",
@@ -74,7 +79,7 @@ test("AC-9: manager Week-by-Area schedule shows Mon-Sun grid, navigation, locati
       startTime: "12:00",
       endTime: "16:00",
       breakMinutes: 0,
-      notes: "AC9 North Quay shift",
+      notes: "AC9 temporary location shift",
       locationId: locationNq,
       areaId: dir.areaId("Guest Experience"),
       status: "published",
@@ -149,10 +154,10 @@ test("AC-9: manager Week-by-Area schedule shows Mon-Sun grid, navigation, locati
     // Location switcher filters the grid.
     const locationSelect = page.locator('[data-testid="schedule-toolbar"]').getByLabel(/^location$/i);
     await expect(locationSelect).toBeVisible();
-    await locationSelect.selectOption({ label: "North Quay" });
+    await locationSelect.selectOption({ label: tempLocation.name });
     await expect(page.locator(`[data-testid="shift-block"][data-shift-id="${northShift.id}"]`)).toBeVisible();
     await expect(owenBlock).toBeHidden();
-    await locationSelect.selectOption({ label: "Kestrel Pavilion" });
+    await locationSelect.selectOption({ label: "Digipark Sydney" });
     await expect(owenBlock).toBeVisible();
 
     // Next/Previous/Today navigation updates the displayed week.
@@ -171,6 +176,7 @@ test("AC-9: manager Week-by-Area schedule shows Mon-Sun grid, navigation, locati
     await expect(page.locator(`[data-testid="shift-block"][data-shift-id="${tessaDraft.id}"]`)).toBeVisible();
   } finally {
     await cleanupShifts(manager, createdIds);
+    await deleteLocationQuietly(manager, tempLocationId);
   }
 });
 
@@ -181,7 +187,7 @@ test("AC-10: manager shift create/edit/duplicate/delete, draft publish/unpublish
   const dir = await loadDirectory(manager);
   const employee = await (await import("./support/phase2")).employeeClient("owen@kestrel.test");
   const weekStart = "2027-03-15";
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const createdIds: Array<number | string> = [];
   try {
     await signIn(page, "maya@kestrel.test", SEED_PASSWORD);
@@ -192,7 +198,7 @@ test("AC-10: manager shift create/edit/duplicate/delete, draft publish/unpublish
     const addDialog = page.getByRole("dialog", { name: /^add shift$/i });
     await expect(addDialog).toBeVisible();
     await addDialog.getByLabel(/^employee$/i).selectOption({ label: "Owen Patel" });
-    await addDialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
+    await addDialog.getByLabel(/^location$/i).selectOption({ label: "Digipark Sydney" });
     await addDialog.getByLabel(/^area$/i).selectOption({ label: "Manager/Supervisor" });
     await addDialog.getByLabel(/^date$/i).fill("2027-03-15");
     await addDialog.getByLabel(/^start time$/i).fill("09:00");
@@ -319,7 +325,7 @@ test("AC-10: published shift delete is blocked once a linked timesheet entry exi
     endTime: "17:00",
     breakMinutes: 30,
     notes: "AC10 linked timesheet guard",
-    locationId: dir.locationId("Kestrel Pavilion"),
+    locationId: dir.locationId("Digipark Sydney"),
     status: "published",
   });
   const { insertLinkedTimesheetEntry, deleteTimesheetEntry } = await import("./support/phase2");
@@ -349,7 +355,7 @@ test("AC-11 UI: availability warning is visible on the shift and in legend count
   const dir = await loadDirectory(manager);
   const owen = await (await import("./support/phase2")).employeeClient("owen@kestrel.test");
   const weekStart = "2027-04-19";
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const createdIds: Array<number | string> = [];
   try {
     const put = await putAvailability(owen, { monday: { available: true, startTime: "09:00", endTime: "17:00" } });
@@ -362,7 +368,7 @@ test("AC-11 UI: availability warning is visible on the shift and in legend count
     const dialog = page.getByRole("dialog", { name: /^add shift$/i });
     await expect(dialog).toBeVisible();
     await dialog.getByLabel(/^employee$/i).selectOption({ label: "Owen Patel" });
-    await dialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
+    await dialog.getByLabel(/^location$/i).selectOption({ label: "Digipark Sydney" });
     await dialog.getByLabel(/^area$/i).selectOption({ label: "Manager/Supervisor" });
     await dialog.getByLabel(/^date$/i).fill("2027-04-19");
     await dialog.getByLabel(/^start time$/i).fill("18:00");
@@ -387,7 +393,7 @@ test("AC-11 UI: availability warning is visible on the shift and in legend count
     const conflictDialog = page.getByRole("dialog", { name: /^add shift$/i });
     await expect(conflictDialog).toBeVisible();
     await conflictDialog.getByLabel(/^employee$/i).selectOption({ label: "Owen Patel" });
-    await conflictDialog.getByLabel(/^location$/i).selectOption({ label: "Kestrel Pavilion" });
+    await conflictDialog.getByLabel(/^location$/i).selectOption({ label: "Digipark Sydney" });
     await conflictDialog.getByLabel(/^area$/i).selectOption({ label: "Manager/Supervisor" });
     await conflictDialog.getByLabel(/^date$/i).fill("2027-04-19");
     await conflictDialog.getByLabel(/^start time$/i).fill("19:00");
@@ -415,7 +421,7 @@ test("AC-9 mobile: manager Deputy schedule day list works at 390px without overf
   const manager = await managerClient();
   const dir = await loadDirectory(manager);
   const weekStart = "2027-03-08";
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const createdIds: Array<number | string> = [];
   try {
     const shift = await createShift(manager, dir, "owen@kestrel.test", {
@@ -471,7 +477,7 @@ test("AC-10/AC-11 API: validation, overlap/leave conflicts and schedule visibili
   const dir = await loadDirectory(manager);
   const owen = await (await import("./support/phase2")).employeeClient("owen@kestrel.test");
   const tessa = await (await import("./support/phase2")).employeeClient("tessa@kestrel.test");
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const floorLead = dir.areaId("Manager/Supervisor");
   const weekStart = "2027-04-05";
   const createdShifts: Array<number | string> = [];
@@ -721,7 +727,7 @@ test("AC-11 regression: duplicate enforces overlap/leave conflicts and checks pu
   const manager = await managerClient();
   const dir = await loadDirectory(manager);
   const owen = await employeeClient("owen@kestrel.test");
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const floorLead = dir.areaId("Manager/Supervisor");
   const weekStart = "2027-05-03";
   const sourceNotes = "AC11 regression duplicate source";
@@ -872,7 +878,7 @@ test("AC-11 regression: publish-all validates drafts pairwise and fails all-or-n
   const dir = await loadDirectory(manager);
   const owen = await employeeClient("owen@kestrel.test");
   const tessa = await employeeClient("tessa@kestrel.test");
-  const locationKp = dir.locationId("Kestrel Pavilion");
+  const locationKp = dir.locationId("Digipark Sydney");
   const floorLead = dir.areaId("Manager/Supervisor");
   const guestDesk = dir.areaId("Guest Experience");
   const weekStart = "2027-05-17";
@@ -987,7 +993,7 @@ test("AC-10 regression: linked timesheet blocks delete across status trick paths
     endTime: "17:00",
     breakMinutes: 30,
     notes: "AC10 linked timesheet status trick guard",
-    locationId: dir.locationId("Kestrel Pavilion"),
+    locationId: dir.locationId("Digipark Sydney"),
     areaId: dir.areaId("Manager/Supervisor"),
     status: "published",
   });
@@ -1043,7 +1049,7 @@ test("AC-35 UI: shared modal closes on backdrop click but not inside and restore
   await signIn(page, "maya@kestrel.test", SEED_PASSWORD);
   await gotoWithQuery(page, "/schedule", {
     weekStart: "2027-06-14",
-    locationId: dir.locationId("Kestrel Pavilion"),
+    locationId: dir.locationId("Digipark Sydney"),
   });
   const trigger = page.getByRole("button", { name: /^add shift$/i });
   await trigger.click();

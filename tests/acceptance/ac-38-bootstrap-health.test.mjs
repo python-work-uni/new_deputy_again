@@ -107,6 +107,24 @@ test("AC-38: production bootstrap creates one scrypt-hashed manager with baselin
         .first();
       assert.equal(profileArea.area_name, "Manager/Supervisor", "bootstrap manager profile area must be Manager/Supervisor");
 
+      const locationRows = await valid.prepare("SELECT id, name, address, state FROM locations ORDER BY id").all();
+      assert.deepEqual(
+        locationRows.map((row) => ({
+          id: Number(row.id),
+          name: String(row.name),
+          address: String(row.address),
+          state: String(row.state),
+        })),
+        [{ id: 1, name: "Digipark Sydney", address: "1 Harbour Esplanade", state: "NSW" }],
+        "production bootstrap must create exactly one Digipark Sydney baseline location (id 1) with preserved address/state and no North Quay/second location",
+      );
+      const managerLocation = await valid
+        .prepare("SELECT l.name AS location_name, p.primary_location_id FROM employee_profiles p JOIN locations l ON l.id = p.primary_location_id WHERE p.user_id = ?")
+        .bind(Number(manager.id))
+        .first();
+      assert.equal(managerLocation.location_name, "Digipark Sydney", "bootstrap manager must attach to Digipark Sydney");
+      assert.equal(Number(managerLocation.primary_location_id), 1, "bootstrap manager primary_location_id must be 1");
+
       const areaRows = await valid.prepare("SELECT id, name, colour FROM areas ORDER BY id").all();
       assert.deepEqual(
         areaRows.map((row) => ({ name: String(row.name), colour: String(row.colour).toLowerCase() })),
@@ -146,7 +164,7 @@ test("AC-38: production bootstrap creates one scrypt-hashed manager with baselin
       }
       assert.deepEqual(counts, {
         business: 1,
-        locations: 2,
+        locations: 1,
         areas: 6,
         users: 1,
         employee_profiles: 1,
