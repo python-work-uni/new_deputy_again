@@ -10,17 +10,19 @@ available as a desktop website and installable mobile PWA.
 ## Frontier
 
 Phase 13 — employee strip assigned-hours counter and single baseline
-`Digipark Sydney` location (RYA-95) — is PLANNED in Zone 1 and awaiting Board
-approval of SPEC AC-56–AC-58 and the Phase 13 plan. Board answers to all seven
-clarification questions are recorded in `ANSWERS.md` Q-016 (interaction
-`14b1437e-c8fb-4e5e-8d69-8e788621eee3`, answered 2026-12-28): viewed Schedule
-week; paid time minus unpaid break; draft + published assigned shifts;
-counter follows location filter; desktop drag-and-drop strip only; nearest
-0.01 hrs with two decimals + `hrs`; no special overnight handling; one
+`Digipark Sydney` location (RYA-95) — is IN PROGRESS in Zone 2. Board answers
+to all seven clarification questions are recorded in `ANSWERS.md` Q-016
+(interaction `14b1437e-c8fb-4e5e-8d69-8e788621eee3`, answered 2026-12-28):
+viewed Schedule week; paid time minus unpaid break; draft + published assigned
+shifts; counter follows location filter; desktop drag-and-drop strip only;
+nearest 0.01 hrs with two decimals + `hrs`; no special overnight handling; one
 baseline location named `Digipark Sydney` with manager add-location flow
-retained. Planning branch target is
-`factory/phase-13-hours-counter-digipark-sydney` from `main` `b4091a3`; no
-Zone 2 sub-issues exist until the Board approves the plan.
+retained. Board approved the Zone 1 plan (`SPEC.md` AC-56–AC-58,
+`ROADMAP.md` Phase 13, `TASKS.md` P13-T1..P13-T4; interaction
+`e7184633-c0c2-4d6e-ada4-cd7351fa0f04`, accepted 2026-12-28T11:20:13Z). Zone 2
+execution is under way on branch
+`factory/phase-13-hours-counter-digipark-sydney` (Acceptance → Implement →
+Independent Verifier; release behind a separate Board gate).
 
 Phase 12 manager schedule cost, configurable shift areas and drag-and-drop
 assignment (RYA-84) is COMPLETE and released (main deploy of `69c6073`;
@@ -41,7 +43,8 @@ accounts are provisioned (main `1185135`).
 
 ## Blocked
 
-None.
+None. (Zone 2 runs the phase chain; release remains gated on Independent
+Verifier PASS and explicit Board approval.)
 
 ## Fog
 

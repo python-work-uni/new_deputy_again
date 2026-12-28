@@ -3,16 +3,17 @@
 ## Current phase
 
 **Phase 13 — Employee strip assigned-hours counter and single Digipark Sydney
-baseline (RYA-95)** — PLANNED (Zone 1) — awaiting Board approval of SPEC
-AC-56–AC-58 and the Phase 13 plan. Branch
+baseline (RYA-95)** — IN PROGRESS (Zone 2). Branch
 `factory/phase-13-hours-counter-digipark-sydney` from `main` `b4091a3` + the
-RYA-95 planning commit. Board answered all seven clarification questions on
-2026-12-28 (interaction `14b1437e-c8fb-4e5e-8d69-8e788621eee3`, recorded in
-`ANSWERS.md` Q-016); the location-filter answer additionally directed one
-baseline location `Digipark Sydney` with manager-addable locations retained.
-No Phase 13 execution sub-issues exist yet; after plan approval the chain is
-Acceptance → Implement → Independent Verifier on the phase branch with the
-max-3 verify ⇄ fix cap. Unverified side-branch commit `b57c57c` on
+RYA-95 planning commit `66e4cfe` + this Board-approval record. Board answered
+all seven clarification questions on 2026-12-28 (interaction
+`14b1437e-c8fb-4e5e-8d69-8e788621eee3`, recorded in `ANSWERS.md` Q-016); the
+location-filter answer additionally directed one baseline location
+`Digipark Sydney` with manager-addable locations retained. Board approved the
+Zone 1 plan (interaction `e7184633-c0c2-4d6e-ada4-cd7351fa0f04`, accepted
+2026-12-28T11:20:13Z). Zone 2 chain: Acceptance → Implement → Independent
+Verifier on the phase branch with the max-3 verify ⇄ fix cap; release remains
+behind a separate Board gate. Unverified side-branch commit `b57c57c` on
 `factory/phase-13-employee-hours-counter` (hours counter only, tests labelled
 RYA-93) is preserved but excluded from this branch/plan base.
 
@@ -6714,7 +6715,7 @@ id 2 `North Quay` unreferenced; 0 shifts/clock/timesheets).
 7. **Partial-hour rounding (`nearest_hundredth`):** nearest 0.01 hrs, exactly
    two decimals with `hrs` suffix (`0.00 hrs`, `1.00 hrs`, `7.67 hrs`).
 
-## Phase 13 tasks (planned — awaiting Board approval)
+## Phase 13 tasks (Board-approved 2026-12-28)
 
 Phase 13 implements AC-56–AC-58 on branch
 `factory/phase-13-hours-counter-digipark-sydney` from `main` `b4091a3` + the

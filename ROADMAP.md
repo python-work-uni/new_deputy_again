@@ -1110,12 +1110,13 @@ AC-51, AC-52, AC-53, AC-54, AC-55; cumulative regression of AC-1–AC-50.
 
 ## Phase 13: Employee strip assigned-hours counter and single Digipark Sydney baseline (RYA-95)
 
-**Status:** PLANNED (Zone 1) — awaiting Board approval of SPEC AC-56–AC-58 and
-this Phase 13 plan (clarification answers recorded in `ANSWERS.md` Q-016,
-interaction `14b1437e-c8fb-4e5e-8d69-8e788621eee3`).
+**Status:** IN PROGRESS (Zone 2) — Board approved SPEC AC-56–AC-58 and this
+Phase 13 plan (clarification answers recorded in `ANSWERS.md` Q-016,
+interaction `14b1437e-c8fb-4e5e-8d69-8e788621eee3`; plan approval interaction
+`e7184633-c0c2-4d6e-ada4-cd7351fa0f04`, accepted 2026-12-28T11:20:13Z).
 
 **Branch:** `factory/phase-13-hours-counter-digipark-sydney` (from `main`
-`b4091a3` + the RYA-95 planning commit)
+`b4091a3` + the RYA-95 planning commit `66e4cfe` + Board-approval record)
 
 ### Outcome
 
