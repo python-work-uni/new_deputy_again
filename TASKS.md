@@ -3,17 +3,20 @@
 ## Current phase
 
 **Phase 13 — Employee strip assigned-hours counter and single Digipark Sydney
-baseline (RYA-95)** — IN PROGRESS (Zone 2). Branch
-`factory/phase-13-hours-counter-digipark-sydney` from `main` `b4091a3` + the
-RYA-95 planning commit `66e4cfe` + this Board-approval record. Board answered
-all seven clarification questions on 2026-12-28 (interaction
-`14b1437e-c8fb-4e5e-8d69-8e788621eee3`, recorded in `ANSWERS.md` Q-016); the
+baseline (RYA-95)** — implementation independently verified PASS at `8dfaaff`;
+awaiting Board release gate for merge/push, Cloudflare deploy (migration 007)
+and live verification. Branch
+`factory/phase-13-hours-counter-digipark-sydney` from `main` `b4091a3` +
+planning commits `66e4cfe`/`31c9fa6`; acceptance contract + red tests
+`1b63b03`, implementation `8dfaaff`; RYA-96 → RYA-97 → RYA-98 Independent
+Verifier PASS + PR-readiness merge-ready (`.pipeline/verify-8dfaaff.md`,
+0 open findings, 2 non-blocking advisories A1–A2, 0 verify ⇄ fix rounds
+used of 3). Board answered all seven clarification questions on 2026-12-28
+(interaction `14b1437e-c8fb-4e5e-8d69-8e788621eee3`, `ANSWERS.md` Q-016); the
 location-filter answer additionally directed one baseline location
 `Digipark Sydney` with manager-addable locations retained. Board approved the
 Zone 1 plan (interaction `e7184633-c0c2-4d6e-ada4-cd7351fa0f04`, accepted
-2026-12-28T11:20:13Z). Zone 2 chain: Acceptance → Implement → Independent
-Verifier on the phase branch with the max-3 verify ⇄ fix cap; release remains
-behind a separate Board gate. Unverified side-branch commit `b57c57c` on
+2026-12-28T11:20:13Z). Unverified side-branch commit `b57c57c` on
 `factory/phase-13-employee-hours-counter` (hours counter only, tests labelled
 RYA-93) is preserved but excluded from this branch/plan base.
 
@@ -6715,7 +6718,7 @@ id 2 `North Quay` unreferenced; 0 shifts/clock/timesheets).
 7. **Partial-hour rounding (`nearest_hundredth`):** nearest 0.01 hrs, exactly
    two decimals with `hrs` suffix (`0.00 hrs`, `1.00 hrs`, `7.67 hrs`).
 
-## Phase 13 tasks (Board-approved 2026-12-28)
+## Phase 13 tasks (verified PASS at 8dfaaff — pending Board release gate)
 
 Phase 13 implements AC-56–AC-58 on branch
 `factory/phase-13-hours-counter-digipark-sydney` from `main` `b4091a3` + the
@@ -7112,3 +7115,61 @@ weaken assertions.
   `git diff --check`, `git status --short` pass; Independent Verifier PASS and
   assessment-only PR-readiness PASS; release only after explicit Board release
   approval per current policy.
+
+### Phase 13 — Employee strip assigned-hours counter and single Digipark Sydney baseline (VERIFIED PASS)
+
+- **Verified commit:** `8dfaaff994f3170c9938190d6e95b37afbe360b6` on
+  `factory/phase-13-hours-counter-digipark-sydney` (base `main` `b4091a3`;
+  planning commits `66e4cfe`/`31c9fa6`, acceptance contract + red tests
+  `1b63b03`, implementation `8dfaaff`).
+- **Independent Verifier evidence:** `.pipeline/verify-8dfaaff.md` (verify
+  round 1) — Verdict `PASS`, 0 blocking/material findings, 0 open findings,
+  2 non-blocking advisories A1–A2. Commands passed at exact HEAD: `git diff
+  --check` (worktree and `31c9fa6..HEAD`), `npm run db:reset`, `npm run lint`,
+  `npm run typecheck`, `npm test` (103/103), `npm run build`, `npm run gate`
+  (103/103), `npm run build:worker`, `npm run test:e2e` (173/173 Chromium
+  incl. all 4 `e2e/36-phase13-hours-counter.spec.ts` tests), targeted Phase 13
+  Node specs (15/15), hygiene scan, and independent helper/seed/migration 007
+  probes.
+- **ACs verified:** AC-56 desktop manager employee-strip assigned-hours
+  counter (`src/lib/schedule-hours.ts` + inline `employee-hours` right of each
+  active employee name; viewed Monday–Sunday week, paid start-to-end minus
+  unpaid break, draft + published assigned, location-filter scoped, search
+  ignored, half-up nearest 0.01 → `0.00 hrs`/`1.00 hrs`/`7.50 hrs`/`7.67 hrs`,
+  live refresh, no counter on employee/mobile/picker surfaces, no API field
+  leaks, no 1280px overflow); AC-57 single `Digipark Sydney` baseline location
+  in seed/bootstrap/`provision:staff` (business name stays `Kestrel Pavilion`,
+  exact 24 accounts/refusal/atomicity/secret-free behavior), forward-only
+  D1-compatible migration `007_phase13_location.sql` (renames primary in
+  place preserving id/address/state, moves all five referencing tables from
+  legacy `North Quay`, preserves custom locations/areas, fresh-empty zero
+  rows, already-consolidated/idempotent no-op, `db.exec` + split-batch), and
+  retained manager Settings → Locations add/edit/delete desktop + mobile
+  regression with RBAC/error shapes; AC-58 docs (`README.md`,
+  `docs/CLOUDFLARE_DEPLOYMENT.md`, `AGENTS.md`, planning docs) and cumulative
+  AC-1..AC-55 regression with superseded two-location fixtures updated
+  without weakening.
+- **Tasks complete:** P13-T1, P13-T2, P13-T3, and the
+  acceptance/implementation/verification portions of P13-T4 (verified through
+  RYA-96 → RYA-97 → RYA-98 PASS). Release portion of P13-T4 remains pending
+  Board release gate.
+- **Verify ⇄ fix rounds used:** 0 of max 3 (round 1 passed).
+- **Non-blocking advisories carried forward:** A1 — migration 007 identifies
+  the primary/legacy baseline locations by name as pinned by the AC-57
+  contract; a hypothetical production DB where the primary was renamed away
+  from `Kestrel Pavilion` or already had a `Digipark Sydney` row alongside it
+  could skip/misroute the rename (production D1 currently has the expected
+  exact names, so non-blocking; migration stays idempotent/safe). A2 —
+  `preflightBaseline` in `src/lib/provision-staff.ts` requires `Digipark
+  Sydney` but does not reject an additional legacy-name row if
+  `Digipark Sydney` is also present; the specified legacy two-location
+  baseline is correctly refused with zero writes.
+- **Release (pending Board release gate):** verified HEAD plus this docs PASS
+  record to be merged/pushed to `main`; GitHub Actions gate → remote D1
+  migration `007_phase13_location.sql` → build/deploy `digipark` →
+  `smoke:live` run to be watched; read-only D1 verification that exactly one
+  `Digipark Sydney` location exists with 24 intact profiles and zero orphaned
+  location references; live read-only + temporary manager location add/delete
+  smoke and desktop 1280px hours counter check on
+  `https://digipark.digipark.workers.dev`; live evidence to be recorded after
+  execution.

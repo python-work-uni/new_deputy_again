@@ -1110,13 +1110,23 @@ AC-51, AC-52, AC-53, AC-54, AC-55; cumulative regression of AC-1–AC-50.
 
 ## Phase 13: Employee strip assigned-hours counter and single Digipark Sydney baseline (RYA-95)
 
-**Status:** IN PROGRESS (Zone 2) — Board approved SPEC AC-56–AC-58 and this
-Phase 13 plan (clarification answers recorded in `ANSWERS.md` Q-016,
-interaction `14b1437e-c8fb-4e5e-8d69-8e788621eee3`; plan approval interaction
-`e7184633-c0c2-4d6e-ada4-cd7351fa0f04`, accepted 2026-12-28T11:20:13Z).
+**Status:** COMPLETE (implementation independently verified) — Independent
+Verifier PASS at `8dfaaff` (verify round 1; `.pipeline/verify-8dfaaff.md`;
+AC-56–AC-58 + cumulative regression AC-1..AC-55 met; 0 open blocking/material
+findings; 2 non-blocking advisories A1–A2; 0 verify ⇄ fix rounds used of 3).
+PR-readiness: merge-ready from independent verification evidence at `8dfaaff`.
+Board approved the Zone 1 plan via interaction
+`e7184633-c0c2-4d6e-ada4-cd7351fa0f04` (accepted 2026-12-28T11:20:13Z;
+clarification answers recorded in `ANSWERS.md` Q-016, interaction
+`14b1437e-c8fb-4e5e-8d69-8e788621eee3`). Acceptance contract + red tests
+`1b63b03`, implementation `8dfaaff` (18 files, +404/-78); execution chain
+RYA-96 → RYA-97 → RYA-98 PASS. Docs PASS record committed on the phase
+branch; merge/push to `main`, Cloudflare production deploy (migration 007)
+and live verification pending Board release gate.
 
 **Branch:** `factory/phase-13-hours-counter-digipark-sydney` (from `main`
-`b4091a3` + the RYA-95 planning commit `66e4cfe` + Board-approval record)
+`b4091a3` + the RYA-95 planning commit `66e4cfe` + Board-approval record
+`31c9fa6`)
 
 ### Outcome
 
