@@ -204,8 +204,8 @@ test("AC-68 publish-all store modes: omitted assigned-only safe default/legacy, 
       assert.equal(w2Result.unassignedRemaining, 0);
       assert.deepEqual(w2Result.shifts.map((s) => s.id), [b1]);
       assert.equal(String((await readShift(b1)).status), "published");
-      assert.equal(await readShift(b2), undefined, "unassigned draft U1 must be deleted");
-      assert.equal(await readShift(b3), undefined, "unassigned draft U2 must be deleted");
+      assert.equal(await readShift(b2), null, "unassigned draft U1 must be deleted");
+      assert.equal(await readShift(b3), null, "unassigned draft U2 must be deleted");
       assert.deepEqual(
         await notificationRowsFor([b1, b2, b3]),
         [{ userId: 2, type: "shift_published", entityId: b1 }],

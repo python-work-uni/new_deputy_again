@@ -472,8 +472,8 @@ test("AC-64/AC-65/AC-66/AC-68 API: RBAC, week-template CRUD/area cleanup, load-d
     createdShiftIds.push(keepSource.id);
     const existingTarget = await createShift(manager, dir, "owen@kestrel.test", {
       date: assignedWeek,
-      startTime: "14:00",
-      endTime: "18:00",
+      startTime: "10:00",
+      endTime: "14:00",
       breakMinutes: 0,
       notes: "Phase15 existing target",
       locationId: copyLocationId,
@@ -875,8 +875,8 @@ test("AC-65 UI desktop 1280: empty-week banner, Load default shifts dedupe, Copy
     createdShiftIds.push(assignedSourceKeep.id);
     const targetConflict = await createShift(manager, dir, "owen@kestrel.test", {
       date: assignedWeek,
-      startTime: "14:00",
-      endTime: "18:00",
+      startTime: "10:00",
+      endTime: "14:00",
       breakMinutes: 0,
       notes: "Phase15 UI target conflict",
       locationId,
