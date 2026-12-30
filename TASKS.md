@@ -3,9 +3,7 @@
 ## Current phase
 
 **Phase 14 — Manager-only Pay Categories page, default categories and mass
-employee assignment (RYA-99)** — implementation independently verified PASS
-at `13fdbc1`; awaiting Board release gate for merge/push, Cloudflare
-production migration 008/deploy and live verification. Branch
+employee assignment (RYA-99)** — COMPLETE. Branch
 `factory/phase-14-pay-categories` from `main` `be1fc01` + planning commits
 `bd9e9b2`/`97da1c2`; acceptance contract + red tests `a58bd2f`,
 implementation `906d6ec` (24 files, +2053/-61), Board-approved test-only
@@ -18,7 +16,26 @@ questions on 2026-12-30 (interaction `2bc7015d-7aac-4fd9-a4ed-7967243e966b`,
 `ANSWERS.md` Q-017); `SPEC.md` AC-59–AC-63, `ROADMAP.md` Phase 14 and
 `TASKS.md` P14-T1..P14-T5 are committed. Board approved the Zone 1 plan
 (interaction `2e442344-d45d-4e87-a5fd-e547110fbf46`, accepted
-2026-12-30T07:37:30Z).
+2026-12-30T07:37:30Z) and approved the release gate (interaction
+`c8599721-3272-441c-b993-9fd6cd67110e`, accepted 2026-12-30T08:54:14Z).
+Docs PASS record `ab24253` pushed to `main` (`be1fc01..ab24253`); GitHub
+Actions deploy run `52715989091` green (gate → remote D1 migration
+`008_phase14_pay_categories` applied `2026-12-30T08:57:20.459Z` →
+build/deploy `digipark` → `smoke:live`). Read-only D1 verification:
+migrations 001–008 recorded, exactly 3 default categories (`Casual`
+3305/4600/7200, `Part-time(Employees)` 0/0/0, `Part-time(Managers)`
+0/0/0), 24 profiles all unassigned (`pay_category_id` null, 0 orphaned),
+4 pre-existing `$33.05` staff rates and 3 pre-existing 2026-12-29 shifts
+preserved unchanged, 0 timesheets/pay runs/clock sessions, 2 pre-existing
+manager sessions (`33`, `71`) preserved. Live HTTP API (23 checks) and
+desktop 1280×800 + manager mobile 390×844 UI (13 checks) verification on
+`https://digipark.digipark.workers.dev` passed (CRUD/validation/RBAC/mass
+assignment/delete replacement-or-unassign, Staff derived rate, Schedule
+category weekday/PH/Sunday costs `$264.40`/`$576.00`/`$368.00` weekly
+`$1,208.40`, draft payroll preview, mobile viewport/no overflow, employee
+redirects) and cleaned up restoring the exact 3 defaults, 24 unassigned
+staff with original rates, and baseline row counts/sessions. Remaining
+human follow-up: subjective visual/keyboard/screen-reader review.
 
 **Phase 13 — Employee strip assigned-hours counter and single Digipark Sydney
 baseline (RYA-95)** — COMPLETE. Branch
@@ -7290,7 +7307,7 @@ navigation, seed/bootstrap/provisioning and migrations 001–007.
     `/pay-categories` page linked in manager desktop nav + manager mobile
     drawer/menu; employee/unauth forbidden; works at 1280px and 390px.
 
-## Phase 14 tasks (verified PASS at 13fdbc1 — pending Board release gate)
+## Phase 14 tasks (verified PASS at 13fdbc1 — released 2026-12-30)
 
 Phase 14 implements AC-59–AC-63 on branch
 `factory/phase-14-pay-categories` from `main` `be1fc01` + the RYA-99 planning
@@ -7982,27 +7999,33 @@ smoke and cleanup.
   uncategorized rate `36.10` after unassignment; D4 cleanup PATCH uses only
   the four allow-listed fields. No weakening; verified by Independent
   Verifier.
-- **Tasks complete:** P14-T1, P14-T2, P14-T3, P14-T4, and the
-  acceptance/implementation/verification portions of P14-T5 (verified through
-  RYA-100 → RYA-101 → RYA-102 PASS). Release portion of P14-T5 remains
-  pending Board release gate.
+- **Tasks complete:** P14-T1, P14-T2, P14-T3, P14-T4, and P14-T5 (verified
+  through RYA-100 → RYA-101 → RYA-102 PASS and released 2026-12-30).
 - **Verify ⇄ fix rounds used:** 0 of max 3 (round 1 passed).
 - **Non-blocking advisories carried forward:** A1 — `MAP.md` Fog section
   stale phrasing "(Phase 14 plan awaiting Board approval)"; resolved by the
-  docs PASS record commit (now records verified PASS pending Board release
-  gate). A2 — `finalisePayRun` in `src/lib/payroll-store.ts` recomputes
-  `employeeCategoryRates` after `buildDraftPreview`, so under a theoretical
-  concurrent category-rate edit/unassignment between the two DB reads frozen
-  amounts and payslip line rate metadata could disagree; local single-manager
-  usage unaffected and no spec/observed failure, optional hardening for a
-  future fix round.
-- **Release (pending Board release gate):** verified HEAD plus this docs PASS
-  record to be merged/pushed to `main`; GitHub Actions gate → remote D1
-  migration `008_phase14_pay_categories.sql` → build/deploy `digipark` →
-  `smoke:live` run to be watched; read-only D1 verification that the three
-  default categories exist with exact rates and all 24 pre-existing staff
-  remain unassigned with unchanged hourly rates; live desktop 1280px + manager
-  mobile 390px `/pay-categories` create/edit/mass-assign/delete cleanup,
-  Schedule Sunday/public-holiday cost and draft payroll preview smoke checks
-  on `https://digipark.digipark.workers.dev`; live evidence to be recorded
-  after execution.
+  docs PASS record commit. A2 — `finalisePayRun` in
+  `src/lib/payroll-store.ts` recomputes `employeeCategoryRates` after
+  `buildDraftPreview`, so under a theoretical concurrent category-rate
+  edit/unassignment between the two DB reads frozen amounts and payslip line
+  rate metadata could disagree; local single-manager usage unaffected and no
+  spec/observed failure, optional hardening for a future fix round.
+- **Release completed 2026-12-30:** Board approved release-gate interaction
+  `c8599721-3272-441c-b993-9fd6cd67110e` (accepted 2026-12-30T08:54:14Z).
+  Verified HEAD `13fdbc1` plus docs PASS record `ab24253` pushed to `main`
+  (`be1fc01..ab24253`); GitHub Actions "Deploy digipark" run `52715989091`
+  green (`gate` job 163149623891, `deploy` job 163150659202: remote D1
+  migration `008_phase14_pay_categories` applied `2026-12-30T08:57:20.459Z`,
+  Worker build/deploy `digipark`, `smoke:live`). Read-only D1 verification
+  confirmed migrations 001–008, exactly the 3 default categories with exact
+  rates, 24 profiles unassigned with 0 orphaned refs, and preserved
+  pre-existing 4 staff `$33.05` rates, 3 pre-existing 2026-12-29 shifts, 0
+  timesheets/pay runs/clock sessions and 2 pre-existing manager sessions
+  (`33`, `71`); all smoke-created categories/shifts/timesheets/holidays/pay
+  runs/sessions were cleaned up and baseline row counts restored. Live API
+  smoke on `https://digipark.digipark.workers.dev` passed **23/23** checks;
+  live desktop 1280×800 + manager mobile 390×844 UI smoke passed **13/13**
+  checks (an initial smoke-script click raced React hydration and failed
+  before any mutation; the script was hardened to wait for hydration and the
+  full run passed with no app change or defect). Remaining human follow-up:
+  subjective visual, keyboard and screen-reader review.

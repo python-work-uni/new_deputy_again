@@ -1270,20 +1270,30 @@ baseline location assertions updated (single `Digipark Sydney` location).
 
 ## Phase 14: Manager-only Pay Categories page, default categories and mass employee assignment (RYA-99)
 
-**Status:** COMPLETE (implementation independently verified) — Independent
-Verifier PASS at `13fdbc1` (verify round 1; `.pipeline/verify-13fdbc1.md`;
-AC-59–AC-63 + cumulative regression AC-1..AC-58 met; 0 open findings; 2
-non-blocking advisories A1–A2; 0 verify ⇄ fix rounds used of 3).
-PR-readiness: merge-ready from independent verification evidence at `13fdbc1`.
-Board approved the Zone 1 plan via interaction `2e442344-d45d-4e87-a5fd-e547110fbf46`
-(accepted 2026-12-30T07:37:30Z; clarification answers recorded in
-`ANSWERS.md` Q-017, interaction `2bc7015d-7aac-4fd9-a4ed-7967243e966b`,
-answered 2026-12-30). Acceptance contract + red tests `a58bd2f`, implementation
-`906d6ec` (24 files, +2053/-61), Board-approved test-only fixture corrections
-`13fdbc1`; execution chain RYA-100 → RYA-101 → RYA-102 PASS (123/123 Node
-tests, 177/177 Playwright E2E). Docs PASS record committed on the phase
-branch; merge/push to `main`, Cloudflare production migration 008/deploy and
-live verification pending Board release gate.
+**Status:** COMPLETE and released — Independent Verifier PASS at `13fdbc1`
+(verify round 1; `.pipeline/verify-13fdbc1.md`; AC-59–AC-63 + cumulative
+regression AC-1..AC-58 met; 0 open findings; 2 non-blocking advisories
+A1–A2; 0 verify ⇄ fix rounds used of 3). PR-readiness: merge-ready from
+independent verification evidence at `13fdbc1`. Board approved the Zone 1
+plan via interaction `2e442344-d45d-4e87-a5fd-e547110fbf46` (accepted
+2026-12-30T07:37:30Z; clarification answers recorded in `ANSWERS.md` Q-017,
+interaction `2bc7015d-7aac-4fd9-a4ed-7967243e966b`, answered 2026-12-30)
+and approved the release gate via interaction
+`c8599721-3272-441c-b993-9fd6cd67110e` (accepted 2026-12-30T08:54:14Z).
+Acceptance contract + red tests `a58bd2f`, implementation `906d6ec` (24
+files, +2053/-61), Board-approved test-only fixture corrections `13fdbc1`;
+execution chain RYA-100 → RYA-101 → RYA-102 PASS (123/123 Node tests,
+177/177 Playwright E2E). Docs PASS record `ab24253` pushed to `main`
+(`be1fc01..ab24253`); GitHub Actions deploy run `52715989091` green (gate →
+remote D1 migration `008_phase14_pay_categories` applied
+`2026-12-30T08:57:20.459Z` → build/deploy `digipark` → `smoke:live`).
+Read-only D1 verification confirmed migrations 001–008, exactly the three
+default categories with exact rates, 24 existing staff unassigned with
+unchanged hourly rates (4 pre-existing `$33.05` rates, 3 pre-existing
+2026-12-29 shifts and 2 pre-existing manager sessions preserved, 0 orphaned
+refs); live HTTP API (23 checks) and desktop 1280×800 + manager mobile
+390×844 UI (13 checks) passed and cleaned up restoring the baseline.
+Remaining human follow-up: subjective visual/keyboard/screen-reader review.
 
 **Branch:** `factory/phase-14-pay-categories` (from `main` `be1fc01`, which
 includes the released Phase 13 completion record; planning commits `bd9e9b2`
