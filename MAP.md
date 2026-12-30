@@ -10,11 +10,9 @@ available as a desktop website and installable mobile PWA.
 ## Frontier
 
 Phase 14 manager-only Pay Categories page, default categories and mass
-employee assignment (RYA-99) is **IN PROGRESS in Zone 2** on branch
-`factory/phase-14-pay-categories` from `main` `be1fc01`. All ten
-clarification questions were answered by the Board (interaction
-`2bc7015d-7aac-4fd9-a4ed-7967243e966b`, `ANSWERS.md` Q-017): defaults
-`Casual` ($33.05/$46.00/$72.00 Normal/Sunday/Public holiday),
+employee assignment (RYA-99): Board answered ten clarification questions
+(interaction `2bc7015d-7aac-4fd9-a4ed-7967243e966b`, `ANSWERS.md` Q-017):
+defaults `Casual` ($33.05/$46.00/$72.00 Normal/Sunday/Public holiday),
 `Part-time(Employees)` ($0/$0/$0), `Part-time(Managers)` ($0/$0/$0);
 Normal/Sunday/Public-holiday rates only; category is source of truth for
 assigned staff hourly rate and drives Schedule cost + Payroll (uncategorized
@@ -23,10 +21,16 @@ assignment; no auto-assignment on migration/seed; delete with replacement or
 unassign (last category protected); standalone manager-only `/pay-categories`
 page. Board approved the Zone 1 plan (`SPEC.md` AC-59–AC-63,
 `ROADMAP.md` Phase 14, `TASKS.md` P14-T1..T5; interaction
-`2e442344-d45d-4e87-a5fd-e547110fbf46`, accepted 2026-12-30T07:37:30Z). Zone 2
-execution is under way via linked sub-issues RYA-100 (Acceptance) → RYA-101
-(Implementer) → RYA-102 (Independent Verifier); release remains behind a
-separate Board gate.
+`2e442344-d45d-4e87-a5fd-e547110fbf46`, accepted 2026-12-30T07:37:30Z).
+Independent Verifier PASS at `13fdbc1` (round 1;
+`.pipeline/verify-13fdbc1.md`, AC-59–AC-63 + cumulative regression
+AC-1..AC-58, 0 open findings, 2 non-blocking advisories A1–A2); RYA-100 →
+RYA-101 → RYA-102 chain complete, PR-readiness merge-ready. On branch
+`factory/phase-14-pay-categories` from `main` `be1fc01` (planning commits
+`bd9e9b2`/`97da1c2`, acceptance contract + red tests `a58bd2f`,
+implementation `906d6ec`, test-only fixture corrections `13fdbc1`, docs PASS
+record). Awaiting Board release gate for merge/push to `main`, Cloudflare
+production migration 008/deploy and live verification.
 
 Phase 13 employee strip assigned-hours counter and single baseline
 `Digipark Sydney` location (RYA-95) is COMPLETE and released (main deploy of
@@ -67,13 +71,13 @@ accounts are provisioned (main `1185135`).
 
 ## Blocked
 
-None.
+None. (Board release gate confirmation is a waiting gate, not a blocker.)
 
 ## Fog
 
 None for Phase 14; planning details are pinned in `SPEC.md` (AC-1–AC-63),
 `ANSWERS.md` (Q-001–Q-017), `ROADMAP.md` (phases 1–14) and `TASKS.md`
-(Phase 14 plan awaiting Board approval).
+(Phase 14 verified PASS at `13fdbc1`, pending Board release gate).
 
 ## Completed
 

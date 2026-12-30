@@ -1270,16 +1270,25 @@ baseline location assertions updated (single `Digipark Sydney` location).
 
 ## Phase 14: Manager-only Pay Categories page, default categories and mass employee assignment (RYA-99)
 
-**Status:** IN PROGRESS (Zone 2) — Board approved `SPEC.md` AC-59–AC-63 and
-this Phase 14 plan (clarification answers recorded in `ANSWERS.md` Q-017,
-interaction `2bc7015d-7aac-4fd9-a4ed-7967243e966b`, answered 2026-12-30; plan
-approval interaction `2e442344-d45d-4e87-a5fd-e547110fbf46`, accepted
-2026-12-30T07:37:30Z). Zone 2 sub-issues: RYA-100 Acceptance → RYA-101
-Implementer → RYA-102 Independent Verifier.
+**Status:** COMPLETE (implementation independently verified) — Independent
+Verifier PASS at `13fdbc1` (verify round 1; `.pipeline/verify-13fdbc1.md`;
+AC-59–AC-63 + cumulative regression AC-1..AC-58 met; 0 open findings; 2
+non-blocking advisories A1–A2; 0 verify ⇄ fix rounds used of 3).
+PR-readiness: merge-ready from independent verification evidence at `13fdbc1`.
+Board approved the Zone 1 plan via interaction `2e442344-d45d-4e87-a5fd-e547110fbf46`
+(accepted 2026-12-30T07:37:30Z; clarification answers recorded in
+`ANSWERS.md` Q-017, interaction `2bc7015d-7aac-4fd9-a4ed-7967243e966b`,
+answered 2026-12-30). Acceptance contract + red tests `a58bd2f`, implementation
+`906d6ec` (24 files, +2053/-61), Board-approved test-only fixture corrections
+`13fdbc1`; execution chain RYA-100 → RYA-101 → RYA-102 PASS (123/123 Node
+tests, 177/177 Playwright E2E). Docs PASS record committed on the phase
+branch; merge/push to `main`, Cloudflare production migration 008/deploy and
+live verification pending Board release gate.
 
 **Branch:** `factory/phase-14-pay-categories` (from `main` `be1fc01`, which
-includes the released Phase 13 completion record; planning commit `bd9e9b2` +
-Board-approval record)
+includes the released Phase 13 completion record; planning commits `bd9e9b2`
+and `97da1c2`, acceptance `a58bd2f`, implementation `906d6ec`, test-only
+fixture corrections `13fdbc1`, docs PASS record)
 
 ### Outcome
 

@@ -3,18 +3,22 @@
 ## Current phase
 
 **Phase 14 — Manager-only Pay Categories page, default categories and mass
-employee assignment (RYA-99)** — IN PROGRESS (Zone 2). Branch
-`factory/phase-14-pay-categories` from `main` `be1fc01` + planning commit
-`bd9e9b2` + Board-approval record. Board answered all ten clarification
+employee assignment (RYA-99)** — implementation independently verified PASS
+at `13fdbc1`; awaiting Board release gate for merge/push, Cloudflare
+production migration 008/deploy and live verification. Branch
+`factory/phase-14-pay-categories` from `main` `be1fc01` + planning commits
+`bd9e9b2`/`97da1c2`; acceptance contract + red tests `a58bd2f`,
+implementation `906d6ec` (24 files, +2053/-61), Board-approved test-only
+fixture corrections `13fdbc1`; RYA-100 → RYA-101 → RYA-102 Independent
+Verifier PASS + PR-readiness merge-ready (`.pipeline/verify-13fdbc1.md`,
+AC-59–AC-63 + cumulative regression AC-1..AC-58, 0 open findings, 2
+non-blocking advisories A1–A2, 0 verify ⇄ fix rounds used of 3; 123/123 Node
+tests, 177/177 Playwright E2E). Board answered all ten clarification
 questions on 2026-12-30 (interaction `2bc7015d-7aac-4fd9-a4ed-7967243e966b`,
 `ANSWERS.md` Q-017); `SPEC.md` AC-59–AC-63, `ROADMAP.md` Phase 14 and
 `TASKS.md` P14-T1..P14-T5 are committed. Board approved the Zone 1 plan
 (interaction `2e442344-d45d-4e87-a5fd-e547110fbf46`, accepted
-2026-12-30T07:37:30Z). Zone 2 chain on the phase branch: RYA-100 Acceptance
-(red tests/contract) → RYA-101 Implementer (green + local commit) → RYA-102
-Independent Verifier (read-only exact-HEAD grading + PR-readiness
-assessment), max 3 verify ⇄ fix rounds; release remains behind a separate
-Board gate.
+2026-12-30T07:37:30Z).
 
 **Phase 13 — Employee strip assigned-hours counter and single Digipark Sydney
 baseline (RYA-95)** — COMPLETE. Branch
@@ -7286,11 +7290,12 @@ navigation, seed/bootstrap/provisioning and migrations 001–007.
     `/pay-categories` page linked in manager desktop nav + manager mobile
     drawer/menu; employee/unauth forbidden; works at 1280px and 390px.
 
-## Phase 14 tasks (Board-approved 2026-12-30)
+## Phase 14 tasks (verified PASS at 13fdbc1 — pending Board release gate)
 
 Phase 14 implements AC-59–AC-63 on branch
 `factory/phase-14-pay-categories` from `main` `be1fc01` + the RYA-99 planning
-commit. Keep all AC-1–AC-58 behavior/tests green, updating any superseded
+commits `bd9e9b2`/`97da1c2` + acceptance `a58bd2f` + implementation `906d6ec`
++ Board-approved test-only fixture corrections `13fdbc1`. Keep all AC-1–AC-58 behavior/tests green, updating any superseded
 assertions (e.g. StaffRecord key lists, nav link sets, seed table counts)
 without weakening or skipping. Acceptance Engineer adds the Phase 14
 acceptance contract (pinned selectors/testids, exact API shapes/validation,
@@ -7920,3 +7925,84 @@ focus order; post-deploy live D1 read-only verification of three default
 categories with exact rates and 24 existing staff unassigned with unchanged
 hourly rates plus live create/edit/assign/delete/Schedule cost/Payroll preview
 smoke and cleanup.
+
+### Phase 14 — Manager-only Pay Categories page, default categories and mass employee assignment (VERIFIED PASS)
+
+- **Verified commit:** `13fdbc19ce17a5795eb551a39c756067e34f5f9a` on
+  `factory/phase-14-pay-categories` (base `main` `be1fc01`; planning commits
+  `bd9e9b2`/`97da1c2`, acceptance contract + red tests `a58bd2f`,
+  implementation `906d6ec`, Board-approved test-only fixture corrections
+  `13fdbc1`).
+- **Independent Verifier evidence:** `.pipeline/verify-13fdbc1.md` (verify
+  round 1) — Verdict `PASS`, 0 blocking/material/open findings, 2
+  non-blocking advisories A1–A2. Diff range `be1fc01..HEAD`: 42 files,
+  +7057/-88 (production `src/` 20 files +1858/-45; `migrations/` 1 file +42;
+  tests/E2E 13 files +3717/-7; docs/planning/root 8 files +1440/-36). Commands
+  passed at exact HEAD: `git diff --check` (worktree and `be1fc01..HEAD`),
+  `npm run db:reset`, `npm run lint`, `npm run typecheck`, `npm test`
+  (123/123), `npm run build`, `npm run gate` (123/123), `npm run
+  build:worker`, `npm run test:e2e` (177/177 Chromium incl. all 4
+  `e2e/37-phase14-pay-categories.spec.ts` tests), targeted Phase 14 Node
+  specs (20/20), hygiene scan, and independent seed/migration probes
+  (`db.exec` vs split-statement D1 batch parity, fresh-empty zero rows,
+  legacy preservation, duplicate safety).
+- **ACs verified:** AC-59 pay category model (`pay_categories` with
+  case-insensitive unique name, three non-negative integer AUD-cent rates,
+  timestamps), nullable `employee_profiles.pay_category_id` FK + index,
+  seed/bootstrap exact three defaults in order (`Casual` 3305/4600/7200,
+  `Part-time(Employees)` 0/0/0, `Part-time(Managers)` 0/0/0) with all staff
+  unassigned and rates unchanged, forward-only D1-compatible migration
+  `008_phase14_pay_categories.sql` (baseline-guarded duplicate-safe inserts,
+  zero rows on fresh empty schema, split-batch parity), `provision:staff`
+  compatibility; AC-60 manager-only `/api/pay-categories` RBAC/CRUD/validation/
+  exact-shape list/create/partial-update with atomic Normal-rate staff sync/
+  exact-membership mass assignment (assign, move, unassign with last-synced
+  rate retention, idempotence)/delete with replacement-or-unassign, last-
+  category and in-use 409 guards, atomic zero-write failures, parameterised
+  SQL; Staff API `payCategoryId`/`payCategoryName` + derived rate, conflicting
+  PATCH rejection with no writes, `/api/profile` and employee responses omit
+  category/rate/cost data; AC-61 standalone manager-only `/pay-categories`
+  page with list/AUD rate formatting/counts/create/edit/delete confirmation
+  dialog/mass-assignment checklist/`role="alert"`/`role="status"`, manager
+  desktop nav + mobile drawer links, Staff category + read-only derived rate
+  UI vs editable uncategorized rate, accessible labels/keyboard/focus/Escape,
+  ≥40px touch targets and no overflow at 1280px/390px; AC-62 category day
+  rates in Schedule cost (PH > Sunday > weekday/Saturday Normal, per-shift
+  rounding, draft+published assigned, location scope, search ignored,
+  uncategorized fallback, privacy) and Payroll (ordinary/overtime day-rate
+  formulas, Casual goldens `$264.40`/`$368.00`/`$576.00`/`$264.40 + $49.58`,
+  Saturday Normal, super/PAYG unchanged, draft recompute vs immutable
+  finalised snapshot, uncategorized `$30/hr` goldens unchanged); AC-63 docs
+  (`README.md`, `docs/CLOUDFLARE_DEPLOYMENT.md` migration 008/rollback/
+  provisioning/live verification, `AGENTS.md` migration 008 note, planning
+  docs), new Node/Playwright coverage and superseded-assertion updates without
+  weakening, cumulative AC-1..AC-58 regression intact.
+- **Test-fixture corrections (`13fdbc1`, Board-approved):** D1 seeded shifts
+  count `=== 0`; D2 super `17674` = 12% of ordinary `147280`; D3 retained
+  uncategorized rate `36.10` after unassignment; D4 cleanup PATCH uses only
+  the four allow-listed fields. No weakening; verified by Independent
+  Verifier.
+- **Tasks complete:** P14-T1, P14-T2, P14-T3, P14-T4, and the
+  acceptance/implementation/verification portions of P14-T5 (verified through
+  RYA-100 → RYA-101 → RYA-102 PASS). Release portion of P14-T5 remains
+  pending Board release gate.
+- **Verify ⇄ fix rounds used:** 0 of max 3 (round 1 passed).
+- **Non-blocking advisories carried forward:** A1 — `MAP.md` Fog section
+  stale phrasing "(Phase 14 plan awaiting Board approval)"; resolved by the
+  docs PASS record commit (now records verified PASS pending Board release
+  gate). A2 — `finalisePayRun` in `src/lib/payroll-store.ts` recomputes
+  `employeeCategoryRates` after `buildDraftPreview`, so under a theoretical
+  concurrent category-rate edit/unassignment between the two DB reads frozen
+  amounts and payslip line rate metadata could disagree; local single-manager
+  usage unaffected and no spec/observed failure, optional hardening for a
+  future fix round.
+- **Release (pending Board release gate):** verified HEAD plus this docs PASS
+  record to be merged/pushed to `main`; GitHub Actions gate → remote D1
+  migration `008_phase14_pay_categories.sql` → build/deploy `digipark` →
+  `smoke:live` run to be watched; read-only D1 verification that the three
+  default categories exist with exact rates and all 24 pre-existing staff
+  remain unassigned with unchanged hourly rates; live desktop 1280px + manager
+  mobile 390px `/pay-categories` create/edit/mass-assign/delete cleanup,
+  Schedule Sunday/public-holiday cost and draft payroll preview smoke checks
+  on `https://digipark.digipark.workers.dev`; live evidence to be recorded
+  after execution.
