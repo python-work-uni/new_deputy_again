@@ -44,7 +44,8 @@ npm run test:e2e
   `npm run preview:worker` serves the built Worker on port 3109 against local
   D1 state (`HARBOURLINE_WORKER_STATE_DIR`, default `.tmp/worker-state`);
   `npm run db:migrate:local` / `npm run db:migrate:remote` apply the
-  D1-compatible `migrations/001`–`007` (including `007_phase13_location.sql`); `npm run bootstrap:manager -- --local`
+  D1-compatible `migrations/001`–`008` (including `007_phase13_location.sql`
+  and `008_phase14_pay_categories.sql`); `npm run bootstrap:manager -- --local`
   / `--remote` creates the one private production manager from
   `BOOTSTRAP_MANAGER_EMAIL` + `BOOTSTRAP_MANAGER_PASSWORD` or
   `BOOTSTRAP_MANAGER_PASSWORD_HASH`; `npm run provision:staff -- --local` /
@@ -63,22 +64,27 @@ npm run test:e2e
 - `src/app/` — App Router pages, route handlers (`src/app/api/**`) and the
   public PWA endpoints (`manifest.webmanifest`, `/offline`, root layout).
 - `src/app/(app)/` — authenticated application shell and routes (`/home`,
-  `/schedule`, `/calendar`, `/timesheets`, `/team`, `/payroll`, `/profile`,
-  `/staff`, `/settings`).
-- `src/components/` — client UI (shell, login, staff directory, settings,
-  profile, service-worker registration).
+  `/schedule`, `/calendar`, `/timesheets`, `/team`, `/payroll`,
+  `/pay-categories`, `/profile`, `/staff`, `/settings`).
+- `src/components/` — client UI (shell, login, staff directory, pay
+  categories, settings, profile, service-worker registration).
 - `src/lib/` — portable async SQL data layer (`sql.ts`, `node-sql.ts`, local
   `db.ts`, Worker `db-worker.ts`), migrations/seed, password hashing, sessions,
   auth guards, validation, consistent API errors, production bootstrap
   (`bootstrap.ts`), profile security (`profile-security.ts`), person-name
   formatting (`names.ts`), one-time provisioning (`provision-staff.ts`) and
-  data stores (rostering, timesheet/clock, payroll, team/dashboard).
+  data stores (rostering, timesheet/clock, payroll, pay-categories, team/
+  dashboard).
 - `scripts/` — `reset-db.ts` (`npm run db:reset`) plus Phase 7 Worker D1
   migration, production bootstrap, local preview and live smoke scripts.
-- `migrations/` — canonical D1-compatible SQL schema migrations `001`–`007`
+- `migrations/` — canonical D1-compatible SQL schema migrations `001`–`008`
   (Phase 12 adds `006_phase12_schedule_areas.sql`; Phase 13 adds
   `007_phase13_location.sql`, consolidating legacy `Kestrel Pavilion` /
-  `North Quay` locations to the single `Digipark Sydney` baseline in place).
+  `North Quay` locations to the single `Digipark Sydney` baseline in place;
+  Phase 14 adds `008_phase14_pay_categories.sql` creating `pay_categories`,
+  nullable `employee_profiles.pay_category_id` + index and baseline-guarded
+  default categories while leaving existing staff unassigned and rates
+  unchanged).
 - `docs/CLOUDFLARE_DEPLOYMENT.md` — Cloudflare Workers + D1 deployment,
   bootstrap, rollback, secret rotation and emergency lockout runbook.
 - `.github/workflows/deploy.yml` — fail-closed gate + migrate + build + deploy

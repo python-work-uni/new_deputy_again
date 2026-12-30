@@ -263,6 +263,12 @@ export function StaffClient({
     }
   }
 
+  const editingStaff =
+    editing?.mode === "edit"
+      ? staff.find((person) => person.id === editing.id) ?? null
+      : null;
+  const assignedCategoryName = editingStaff?.payCategoryName ?? null;
+
   return (
     <div className="hl-page" data-testid="deputy-staff">
       <div className="hl-page-head">
@@ -429,7 +435,20 @@ export function StaffClient({
                   className="hl-input"
                   value={form.hourlyRate}
                   onChange={(event) => updateField("hourlyRate", event.target.value)}
+                  disabled={Boolean(assignedCategoryName)}
+                  readOnly={Boolean(assignedCategoryName)}
                 />
+                {assignedCategoryName ? (
+                  <div className="hl-staff-rate-category">
+                    <span className="hl-meta hl-muted" data-testid="staff-assigned-category">
+                      Assigned pay category: <strong>{assignedCategoryName}</strong>
+                    </span>
+                    <span className="hl-meta hl-muted" data-testid="staff-rate-category-guidance">
+                      Hourly rate is controlled by category {assignedCategoryName}. Edit the pay
+                      category or unassign the employee to change this rate.
+                    </span>
+                  </div>
+                ) : null}
               </div>
               <div className="hl-field">
                 <label className="hl-label" htmlFor="staff-annual-leave">
@@ -571,6 +590,7 @@ export function StaffClient({
                 <th>Role</th>
                 <th>Area · Location</th>
                 <th>Rate</th>
+                <th>Category</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -592,6 +612,11 @@ export function StaffClient({
                       {area?.name ?? "—"} · {location?.name ?? "—"}
                     </td>
                     <td>A${(person.hourlyRateCents / 100).toFixed(2)}</td>
+                    <td>
+                      <span data-testid="staff-category">
+                        {person.payCategoryName ?? "Unassigned"}
+                      </span>
+                    </td>
                     <td>
                       <span className={`hl-pill ${person.active ? "hl-pill-approved" : "hl-pill-neutral"}`}>
                         {person.active ? "Active" : "Inactive"}
@@ -621,7 +646,7 @@ export function StaffClient({
               })}
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={7}>
+                  <td colSpan={8}>
                     <span className="hl-meta hl-muted">No staff match these filters.</span>
                   </td>
                 </tr>
@@ -664,6 +689,9 @@ export function StaffClient({
                     {area?.name ?? "—"} · {location?.name ?? "—"}
                   </span>
                   <strong>A${(person.hourlyRateCents / 100).toFixed(2)}</strong>
+                  <span data-testid="staff-category">
+                    {person.payCategoryName ?? "Unassigned"}
+                  </span>
                 </div>
                 <div className="hl-staff-card-actions">
                   <button

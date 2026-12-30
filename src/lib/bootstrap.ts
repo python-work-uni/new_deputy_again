@@ -127,6 +127,30 @@ export async function bootstrapProductionManager(
       db
         .prepare("INSERT INTO areas (id, name, colour) VALUES (?, ?, ?)")
         .bind(6, "7D", "#7c3aed"),
+      db
+        .prepare(
+          `INSERT INTO pay_categories (
+             id, name, normal_rate_cents, sunday_rate_cents, public_holiday_rate_cents,
+             created_at, updated_at
+           ) VALUES (1, 'Casual', 3305, 4600, 7200, ?, ?)`,
+        )
+        .bind(now, now),
+      db
+        .prepare(
+          `INSERT INTO pay_categories (
+             id, name, normal_rate_cents, sunday_rate_cents, public_holiday_rate_cents,
+             created_at, updated_at
+           ) VALUES (2, 'Part-time(Employees)', 0, 0, 0, ?, ?)`,
+        )
+        .bind(now, now),
+      db
+        .prepare(
+          `INSERT INTO pay_categories (
+             id, name, normal_rate_cents, sunday_rate_cents, public_holiday_rate_cents,
+             created_at, updated_at
+           ) VALUES (3, 'Part-time(Managers)', 0, 0, 0, ?, ?)`,
+        )
+        .bind(now, now),
     );
   }
 

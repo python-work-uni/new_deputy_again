@@ -5,6 +5,7 @@ import {
   getPeriodDays,
   roundHalfUpRatio,
   type DayType,
+  type PayCategoryRates,
   type PayrollSettings,
   type PayslipDay,
   type TaxBracket,
@@ -506,6 +507,34 @@ function dayTypeLabel(dayType: string): string {
   }
 }
 
+function categoryRatesFromRow(row: Row): PayCategoryRates | null {
+  if (row.pay_category_id === null || row.pay_category_id === undefined) return null;
+  if (
+    row.normal_rate_cents === null ||
+    row.normal_rate_cents === undefined ||
+    row.sunday_rate_cents === null ||
+    row.sunday_rate_cents === undefined ||
+    row.public_holiday_rate_cents === null ||
+    row.public_holiday_rate_cents === undefined
+  ) {
+    return null;
+  }
+  return {
+    normalRateCents: Number(row.normal_rate_cents),
+    sundayRateCents: Number(row.sunday_rate_cents),
+    publicHolidayRateCents: Number(row.public_holiday_rate_cents),
+  };
+}
+
+function effectiveCategoryDayRate(
+  rates: PayCategoryRates,
+  dayType: DayType,
+): number {
+  if (dayType === "public_holiday") return rates.publicHolidayRateCents;
+  if (dayType === "sunday") return rates.sundayRateCents;
+  return rates.normalRateCents;
+}
+
 function emptyTotals(): PayRunTotals {
   return {
     employeeCount: 0,
@@ -569,10 +598,13 @@ async function buildDraftPreview(db: SqlDatabase, runRow: Row): Promise<DraftPre
   const entryRows = await db
     .prepare(
       `SELECT te.id, te.employee_id, te.started_at, te.ended_at, te.break_minutes,
-              u.email, ep.first_name, ep.last_name, ep.hourly_rate_cents
+              u.email, ep.first_name, ep.last_name, ep.hourly_rate_cents,
+              ep.pay_category_id, pc.normal_rate_cents, pc.sunday_rate_cents,
+              pc.public_holiday_rate_cents
        FROM timesheet_entries te
        JOIN users u ON u.id = te.employee_id
        JOIN employee_profiles ep ON ep.user_id = te.employee_id
+       LEFT JOIN pay_categories pc ON pc.id = ep.pay_category_id
        WHERE te.status = 'approved'
          AND te.work_date >= ? AND te.work_date <= ?
          AND te.pay_run_id IS NULL
@@ -588,6 +620,7 @@ async function buildDraftPreview(db: SqlDatabase, runRow: Row): Promise<DraftPre
     firstName: string;
     lastName: string;
     hourlyRateCents: number;
+    categoryRates: PayCategoryRates | null;
   }
   const infoById = new Map<number, EmployeeInfo>();
   const entriesByEmployee = new Map<
@@ -601,12 +634,16 @@ async function buildDraftPreview(db: SqlDatabase, runRow: Row): Promise<DraftPre
     if (!Number.isFinite(Date.parse(startedAt)) || !Number.isFinite(Date.parse(endedAt))) continue;
     const employeeId = Number(row.employee_id);
     if (!infoById.has(employeeId)) {
+      const categoryRates = categoryRatesFromRow(row);
       infoById.set(employeeId, {
         employeeId,
         email: String(row.email ?? ""),
         firstName: row.first_name === null ? "" : String(row.first_name),
         lastName: row.last_name === null ? "" : String(row.last_name),
-        hourlyRateCents: Number(row.hourly_rate_cents ?? 0),
+        hourlyRateCents: categoryRates
+          ? categoryRates.normalRateCents
+          : Number(row.hourly_rate_cents ?? 0),
+        categoryRates,
       });
     }
     const list = entriesByEmployee.get(employeeId) ?? [];
@@ -636,8 +673,12 @@ async function buildDraftPreview(db: SqlDatabase, runRow: Row): Promise<DraftPre
     if (!entriesByEmployee.has(employeeId)) {
       const row = await db
         .prepare(
-          `SELECT u.id AS employee_id, u.email, ep.first_name, ep.last_name, ep.hourly_rate_cents
-           FROM users u JOIN employee_profiles ep ON ep.user_id = u.id
+          `SELECT u.id AS employee_id, u.email, ep.first_name, ep.last_name, ep.hourly_rate_cents,
+                  ep.pay_category_id, pc.normal_rate_cents, pc.sunday_rate_cents,
+                  pc.public_holiday_rate_cents
+           FROM users u
+           JOIN employee_profiles ep ON ep.user_id = u.id
+           LEFT JOIN pay_categories pc ON pc.id = ep.pay_category_id
            WHERE u.id = ? AND u.active = 1`,
         )
         .bind(employeeId)
@@ -648,12 +689,16 @@ async function buildDraftPreview(db: SqlDatabase, runRow: Row): Promise<DraftPre
         employeeIds.delete(employeeId);
         continue;
       }
+      const categoryRates = categoryRatesFromRow(row);
       infoById.set(employeeId, {
         employeeId,
         email: String(row.email ?? ""),
         firstName: row.first_name === null ? "" : String(row.first_name),
         lastName: row.last_name === null ? "" : String(row.last_name),
-        hourlyRateCents: Number(row.hourly_rate_cents ?? 0),
+        hourlyRateCents: categoryRates
+          ? categoryRates.normalRateCents
+          : Number(row.hourly_rate_cents ?? 0),
+        categoryRates,
       });
     }
   }
@@ -691,6 +736,7 @@ async function buildDraftPreview(db: SqlDatabase, runRow: Row): Promise<DraftPre
         publicHolidays: holidayDates,
         taxBrackets,
         timezone,
+        categoryRates: info.categoryRates,
       });
       return {
         employeeId,
@@ -1010,11 +1056,32 @@ export async function finalisePayRun(runId: number, managerId: number): Promise<
       .first<Row>();
     let nextPayslipId = Number(maxPayslipRow?.maxId ?? 0) + 1;
 
+    const employeeCategoryRates = new Map<number, PayCategoryRates>();
+    if (preview.employees.length > 0) {
+      const employeeIds = preview.employees.map((employee) => employee.employeeId);
+      const placeholders = employeeIds.map(() => "?").join(",");
+      const categoryRows = await db
+        .prepare(
+          `SELECT ep.user_id, ep.pay_category_id, pc.normal_rate_cents,
+                  pc.sunday_rate_cents, pc.public_holiday_rate_cents
+             FROM employee_profiles ep
+             LEFT JOIN pay_categories pc ON pc.id = ep.pay_category_id
+            WHERE ep.user_id IN (${placeholders})`,
+        )
+        .bind(...employeeIds)
+        .all<Row>();
+      for (const row of categoryRows) {
+        const rates = categoryRatesFromRow(row);
+        if (rates) employeeCategoryRates.set(Number(row.user_id), rates);
+      }
+    }
+
     const statements: SqlStatement[] = [];
     const snapshotEmployees: PayRunEmployee[] = [];
     const includedEntryIds: number[] = [];
 
     for (const employee of preview.employees) {
+      const assignedCategoryRates = employeeCategoryRates.get(employee.employeeId) ?? null;
       const payslipId = nextPayslipId;
       nextPayslipId += 1;
       statements.push(
@@ -1088,14 +1155,19 @@ export async function finalisePayRun(runId: number, managerId: number): Promise<
       };
 
       for (const day of employee.days) {
-        const multiplier = daysForDayType(day.dayType, settings);
+        const lineHourlyRateCents = assignedCategoryRates
+          ? effectiveCategoryDayRate(assignedCategoryRates, day.dayType)
+          : employee.hourlyRateCents;
+        const multiplier = assignedCategoryRates
+          ? 10000
+          : daysForDayType(day.dayType, settings);
         if (day.ordinaryMinutes > 0) {
           addLine(
             "ordinary",
             day.workDate,
             day.dayType,
             day.ordinaryMinutes,
-            employee.hourlyRateCents,
+            lineHourlyRateCents,
             multiplier,
             null,
             day.ordinaryPayCents,
@@ -1108,7 +1180,7 @@ export async function finalisePayRun(runId: number, managerId: number): Promise<
             day.workDate,
             day.dayType,
             day.overtimeMinutes,
-            employee.hourlyRateCents,
+            lineHourlyRateCents,
             multiplier,
             settings.overtimeMultiplierBps,
             day.overtimePayCents,

@@ -59,6 +59,7 @@ const BASE_NAV = [
 
 const MANAGER_NAV = [
   { name: "Payroll", href: "/payroll" },
+  { name: "Pay Categories", href: "/pay-categories" },
   { name: "Staff", href: "/staff" },
   { name: "Settings", href: "/settings" },
 ] as const;
@@ -351,6 +352,9 @@ export function AppShell({
   } else if (pathname === "/staff") {
     mobileTitle = "Staff";
     mobileBack = true;
+  } else if (pathname === "/pay-categories") {
+    mobileTitle = "Pay Categories";
+    mobileBack = true;
   } else if (pathname === "/settings") {
     mobileTitle = "Settings";
     mobileBack = true;
@@ -638,6 +642,9 @@ export function AppShell({
                 </Link>
                 {isManager ? (
                   <>
+                    <Link className="hl-account-item" href="/pay-categories" onClick={() => setMenuOpen(false)}>
+                      Pay Categories
+                    </Link>
                     <Link className="hl-account-item" href="/staff" onClick={() => setMenuOpen(false)}>
                       Staff
                     </Link>
@@ -719,6 +726,13 @@ export function AppShell({
                   onClick={() => setMenuOpen(false)}
                 >
                   <span aria-hidden="true">💳</span> Payroll
+                </Link>
+                <Link
+                  href="/pay-categories"
+                  className="hl-dep-drawer-option"
+                  onClick={() => setMenuOpen(false)}
+                >
+                  <span aria-hidden="true">🏷</span> Pay Categories
                 </Link>
                 <Link
                   href="/staff"

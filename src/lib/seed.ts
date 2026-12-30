@@ -170,6 +170,12 @@ const SEED_AREAS = [
   { id: 6, name: "7D", colour: "#7c3aed" },
 ] as const;
 
+const SEED_PAY_CATEGORIES = [
+  { id: 1, name: "Casual", normalRateCents: 3305, sundayRateCents: 4600, publicHolidayRateCents: 7200 },
+  { id: 2, name: "Part-time(Employees)", normalRateCents: 0, sundayRateCents: 0, publicHolidayRateCents: 0 },
+  { id: 3, name: "Part-time(Managers)", normalRateCents: 0, sundayRateCents: 0, publicHolidayRateCents: 0 },
+] as const;
+
 /** Seed the single-business baseline and Phase 5 team rows if not yet present. Idempotent. */
 export async function seedDatabaseIfEmpty(db: SqlDatabase): Promise<void> {
   await seedBaselineIfEmpty(db);
@@ -205,6 +211,27 @@ async function seedBaselineIfEmpty(db: SqlDatabase): Promise<void> {
       db
         .prepare("INSERT INTO areas (id, name, colour) VALUES (?, ?, ?)")
         .bind(area.id, area.name, area.colour),
+    );
+  }
+
+  for (const category of SEED_PAY_CATEGORIES) {
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO pay_categories (
+             id, name, normal_rate_cents, sunday_rate_cents, public_holiday_rate_cents,
+             created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          category.id,
+          category.name,
+          category.normalRateCents,
+          category.sundayRateCents,
+          category.publicHolidayRateCents,
+          now,
+          now,
+        ),
     );
   }
 

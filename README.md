@@ -553,6 +553,64 @@ records.
    location select; unused locations can be deleted, while in-use locations are
    refused with `409` and no orphaned staff references.
 
+### Phase 14 walkthrough (Pay Categories, mass assignment and category day rates)
+
+1. **Manager-only Pay Categories page:** sign in as a manager and open **Pay
+   Categories** from the desktop Primary navigation or the manager mobile
+   account drawer (`/pay-categories`; employees are redirected to `/home` and
+   unauthenticated visitors to `/login`). The page and all
+   `/api/pay-categories` routes are manager-only server-side RBAC.
+2. **Default categories and rates:** fresh `npm run db:reset` and fresh
+   production bootstrap create exactly three default pay categories in order:
+   **Casual** (`$33.05` Normal / `$46.00` Sunday / `$72.00` Public holiday per
+   hour, stored as integer cents `3305/4600/7200`),
+   **Part-time(Employees)** (`0/0/0`) and **Part-time(Managers)** (`0/0/0`).
+   Existing staff — including all seeded, migrated, provisioned and newly
+   created staff — start with no pay category (`pay_category_id` NULL) and
+   keep their existing hourly rates; there is no auto-assignment by employment
+   type or role. Migration 008 (`migrations/008_phase14_pay_categories.sql`)
+   creates `pay_categories`, adds nullable
+   `employee_profiles.pay_category_id` with an index, inserts the defaults only
+   when a baseline business row exists and is duplicate-guarded/forward-only;
+   fresh empty schema inserts zero category rows.
+3. **Create, edit and delete:** managers can add categories (name + Normal,
+   Sunday and Public holiday AUD/hr rates) and edit any category including the
+   defaults; rates display in AUD/hr such as `$33.05/hr`. Each employee belongs
+   to at most one category. A category in use cannot be deleted without choosing
+   a **replacement category** (staff move to it and its Normal rate) or
+   explicitly selecting **Leave employees unassigned** (staff become
+   uncategorized and keep their last synced rate); deleting an unused category
+   needs no choice. The last remaining category cannot be deleted (visible
+   error), and Cancel/Escape/backdrop close the dialog without a request.
+4. **Mass assignment and Staff sync:** each category row exposes an **Assign
+   employees** checklist of staff with name, email and current category
+   context. Tick or untick employees and save one atomic PUT to set that
+   category's exact membership: ticked employees are assigned/moved and synced
+   to the category Normal rate; unticked members become unassigned and retain
+   their last synced hourly rate. The category is the **source of truth** for
+   assigned staff: their hourly rate is derived and aggregates from the
+   category, and editing the category Normal rate immediately syncs all
+   assigned staff. On the Staff page assigned employees show their category and
+   derived Normal rate with the hourly-rate field read-only/disabled and
+   guidance to edit the category or unassign the employee; uncategorized staff
+   keep the editable individual hourly-rate flow. `/api/profile` omits pay
+   rate/category fields for all roles.
+5. **Schedule cost and Payroll:** for assigned employees, Schedule cost uses the
+   category day rate — Public holiday (configured holiday date) wins over
+   Sunday, and Saturday uses the Normal rate (weekday/Saturday Normal); each
+   shift uses `Math.round(durationMinutes × dayRateCents / 60)`, with draft +
+   published assigned shifts included, open shifts excluded, location filter
+   applied and employee search ignored. Payroll draft previews use the same
+   category day rates (Public holiday > Sunday > Normal, Saturday = Normal):
+   ordinary and overtime pay use the effective category day rate, while the
+   global overtime threshold/multiplier applies on top of the category day rate
+   for overtime; super/PAYG rules are unchanged. Draft pay runs recompute
+   current category rates, while finalised payslips/runs freeze immutable
+   snapshots. Uncategorized employees keep the existing individual
+   hourly-rate behavior, including Saturday/Sunday/Public-holiday global
+   multipliers. Category rate edits take effect on subsequent Schedule loads
+   and Payroll draft previews (no effective-dated history).
+
 ## Cloudflare Workers + D1 hosting (Phase 7)
 
 Production hosting runs the same app on Cloudflare Workers (Workers Free) with
@@ -590,8 +648,9 @@ Production never runs `db:reset` or demo seed and never contains `demo1234` or
 demo accounts. The public unauthenticated health endpoint is `/api/health`
 (returns exact `{ "status": "ok", "database": "ok" }` or safe `503` JSON).
 D1 migration SQL lives in `migrations/001_phase1_foundation.sql` through
-`migrations/007_phase13_location.sql`; the portable async SQL layer is in
-`src/lib/sql.ts`, `src/lib/node-sql.ts`, `src/lib/db.ts` and
+`migrations/008_phase14_pay_categories.sql` (including
+`007_phase13_location.sql` and migration 008); the portable async SQL layer is
+in `src/lib/sql.ts`, `src/lib/node-sql.ts`, `src/lib/db.ts` and
 `src/lib/db-worker.ts`. CI/CD lives in `.github/workflows/deploy.yml` (push to
 `main` plus `workflow_dispatch`, auto-deploy only after Independent Verifier
 PASS).
@@ -602,18 +661,21 @@ PASS).
 src/app/                 App Router pages, route handlers, manifest, offline page
 src/app/(app)/           Authenticated shell routes (/home, /schedule, /calendar,
                          /availability, /leave, /notifications, /timesheets,
-                         /team, /payroll, /profile, /staff, /settings,
-                         /upcoming, /available, /shifts/[id], /preferences)
+                         /team, /payroll, /pay-categories, /profile, /staff,
+                         /settings, /upcoming, /available, /shifts/[id],
+                         /preferences)
 docs/                    Deputy employee mobile UI/UX specification
                          (deputy-ui-ux-spec.md) and Cloudflare deployment runbook
                          (CLOUDFLARE_DEPLOYMENT.md)
-migrations/              D1-compatible schema migrations 001..007
+migrations/              D1-compatible schema migrations 001..008 (Phase 14 adds
+                         008_phase14_pay_categories.sql)
 cloudflare.config.ts     Worker digipark, D1 binding DB (harbourline), assets
 vite.config.ts           vinext + Cloudflare Vite build for the Worker
 src/components/          Client/server components (AppShell with notification bell
                          and offline banner, OfflineGuard, ScheduleClient,
                          CalendarClient, AvailabilityClient, LeaveClient,
-                         NotificationsClient, StaffClient, SettingsClient,
+                         NotificationsClient, StaffClient, PayCategoriesClient,
+                         SettingsClient,
                          ProfileClient, ClockCard, EmployeeTimesheetsClient,
                          ManagerTimesheetsClient, TimesheetEditDialog,
                          PayrollManagerClient, PayrollEmployeeView,
@@ -626,7 +688,9 @@ src/lib/                 SQLite db/migrations/seed, password hashing, sessions,
                          store (payroll-store.ts); Phase 5 pure team/dashboard/
                          offline helpers (team.ts, dashboard.ts, offline.ts)
                          with team-store/dashboard-store and client-offline;
-                         Phase 12 schedule-cost.ts; Phase 13 pure schedule-hours.ts
+                         Phase 12 schedule-cost.ts; Phase 13 pure schedule-hours.ts;
+                         Phase 14 pay-categories-store.ts and category day rates
+                         in payroll.ts/schedule-cost.ts
 scripts/reset-db.ts      npm run db:reset entry point
 scripts/                 Worker D1 migrate/bootstrap/preview/smoke scripts
 .github/workflows/       deploy.yml GitHub Actions CI/CD pipeline
@@ -702,6 +766,21 @@ continues to use the existing `/api/locations` routes; and
 `migrations/007_phase13_location.sql` consolidates legacy Kestrel Pavilion and
 North Quay data into the single `Digipark Sydney` baseline. E2E coverage lives
 in `e2e/36-phase13-hours-counter.spec.ts`.
+
+Phase 14 is implemented on `factory/phase-14-pay-categories` additively over
+the Phase 13 baseline: `migrations/008_phase14_pay_categories.sql` adds
+`pay_categories` and nullable `employee_profiles.pay_category_id` plus index;
+`src/lib/seed.ts` and `src/lib/bootstrap.ts` create the three default
+categories while leaving every existing profile unassigned and rates
+unchanged; `src/lib/pay-categories-store.ts` and manager-only
+`/api/pay-categories` routes implement CRUD, atomic mass assignment and
+replacement/unassign/last-category deletion; `PayCategoriesClient.tsx` and
+`/pay-categories` provide the manager desktop/mobile UI and Staff UI shows
+assigned category/derived read-only rates; `payroll.ts` and `schedule-cost.ts`
+apply category day rates (Public holiday > Sunday > Normal, Saturday = Normal)
+with uncategorized staff retaining existing behavior. Existing staff remain
+unassigned with unchanged rates after migration 008. E2E coverage lives in
+`e2e/37-phase14-pay-categories.spec.ts`.
 
 All work in this repository is local-only until explicit Board approval; do not
 push, open a PR or merge.

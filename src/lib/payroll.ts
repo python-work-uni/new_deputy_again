@@ -256,6 +256,12 @@ export interface PayslipCalculation {
   days: PayslipDay[];
 }
 
+export interface PayCategoryRates {
+  normalRateCents: number;
+  sundayRateCents: number;
+  publicHolidayRateCents: number;
+}
+
 export interface PayslipCalculationInput {
   hourlyRateCents: number;
   periodStart: string;
@@ -266,6 +272,18 @@ export interface PayslipCalculationInput {
   publicHolidays?: string[];
   taxBrackets?: TaxBracket[];
   timezone?: string;
+  categoryRates?: PayCategoryRates | null;
+}
+
+function categoryRateForDayType(dayType: DayType, rates: PayCategoryRates): number {
+  switch (dayType) {
+    case "public_holiday":
+      return rates.publicHolidayRateCents;
+    case "sunday":
+      return rates.sundayRateCents;
+    default:
+      return rates.normalRateCents;
+  }
 }
 
 function multiplierForDayType(dayType: DayType, settings: PayrollSettings): number {
@@ -291,6 +309,7 @@ export function calculatePayslip({
   publicHolidays = [],
   taxBrackets = DEFAULT_TAX_BRACKETS,
   timezone = DEFAULT_TIMEZONE,
+  categoryRates = null,
 }: PayslipCalculationInput): PayslipCalculation {
   const merged: PayrollSettings = { ...DEFAULT_PAYROLL_SETTINGS, ...settings };
   const periodDays = getPeriodDays(periodStart, periodEnd);
@@ -316,17 +335,28 @@ export function calculatePayslip({
     .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
     .map(([workDate, minutes]) => {
       const dayType = classifyDayType(workDate, publicHolidays);
-      const multiplier = multiplierForDayType(dayType, merged);
       const ordinaryMinutes = Math.min(minutes, merged.overtimeThresholdMinutes);
       const overtimeMinutes = minutes - ordinaryMinutes;
-      const ordinaryPayCents = roundHalfUpRatio(
-        ordinaryMinutes * hourlyRateCents * multiplier,
-        60 * 10000,
-      );
-      const overtimePayCents = roundHalfUpRatio(
-        overtimeMinutes * hourlyRateCents * merged.overtimeMultiplierBps * multiplier,
-        60 * 10000 * 10000,
-      );
+      let ordinaryPayCents: number;
+      let overtimePayCents: number;
+      if (categoryRates) {
+        const dayRateCents = categoryRateForDayType(dayType, categoryRates);
+        ordinaryPayCents = roundHalfUpRatio(ordinaryMinutes * dayRateCents, 60);
+        overtimePayCents = roundHalfUpRatio(
+          overtimeMinutes * dayRateCents * merged.overtimeMultiplierBps,
+          60 * 10000,
+        );
+      } else {
+        const multiplier = multiplierForDayType(dayType, merged);
+        ordinaryPayCents = roundHalfUpRatio(
+          ordinaryMinutes * hourlyRateCents * multiplier,
+          60 * 10000,
+        );
+        overtimePayCents = roundHalfUpRatio(
+          overtimeMinutes * hourlyRateCents * merged.overtimeMultiplierBps * multiplier,
+          60 * 10000 * 10000,
+        );
+      }
       return {
         workDate,
         dayType,

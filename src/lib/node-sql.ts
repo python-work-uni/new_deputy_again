@@ -40,12 +40,12 @@ class NodeSqlStatement implements SqlStatement {
   async first<T = Record<string, unknown>>(): Promise<T | null> {
     const statement = this.database.raw.prepare(this.sql);
     const row = statement.get(...this.values) as T | undefined;
-    return row ?? null;
+    return row === undefined ? null : ({ ...row } as T);
   }
 
   async all<T = Record<string, unknown>>(): Promise<T[]> {
     const statement = this.database.raw.prepare(this.sql);
-    return statement.all(...this.values) as T[];
+    return (statement.all(...this.values) as T[]).map((row) => ({ ...row }) as T);
   }
 
   async run(): Promise<SqlRunResult> {

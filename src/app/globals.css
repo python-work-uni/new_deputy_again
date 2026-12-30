@@ -6865,3 +6865,251 @@ textarea {
     cursor: pointer;
   }
 }
+
+/* ---------- Phase 14: Pay Categories ---------- */
+
+.hl-paycat-mobile-actions {
+  display: none;
+}
+
+.hl-paycat-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.hl-paycat-row {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid #e0dfe5;
+  border-radius: 8px;
+  background: #f9f9fb;
+  overflow-wrap: anywhere;
+}
+
+.hl-paycat-row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hl-paycat-name {
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 700;
+  color: #1e163c;
+  min-width: 0;
+}
+
+.hl-paycat-count {
+  flex: 0 0 auto;
+}
+
+.hl-paycat-rates {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+  gap: 10px;
+  margin: 0;
+  min-width: 0;
+}
+
+.hl-paycat-rate {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #e0dfe5;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.hl-paycat-rate dt {
+  font-size: 11px;
+  line-height: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6c6a72;
+}
+
+.hl-paycat-rate dd {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: #1e163c;
+}
+
+.hl-paycat-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hl-paycat-assign {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid #e0dfe5;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.hl-paycat-assign-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.hl-paycat-assign-head h3 {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 700;
+  color: #1e163c;
+}
+
+.hl-paycat-assign-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.hl-paycat-assign-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-height: 44px;
+  min-width: 0;
+  padding: 8px 10px;
+  border: 1px solid #e0dfe5;
+  border-radius: 8px;
+  background: #f9f9fb;
+  cursor: pointer;
+  overflow-wrap: anywhere;
+}
+
+.hl-paycat-assign-row input[type="checkbox"] {
+  flex: 0 0 auto;
+  width: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  accent-color: #3d1cba;
+}
+
+.hl-paycat-assign-row input[type="checkbox"]:focus-visible {
+  outline: 3px solid #3d1cba;
+  outline-offset: 2px;
+}
+
+.hl-paycat-assign-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hl-paycat-assign-name {
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 700;
+  color: #1e163c;
+}
+
+.hl-paycat-assign-email {
+  font-size: 13px;
+  line-height: 18px;
+  color: #4a4760;
+}
+
+.hl-staff-rate-category {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 6px;
+}
+
+@media (max-width: 767px) {
+  .hl-app--manager .hl-paycategories-page .hl-paycat-mobile-actions {
+    display: flex;
+    gap: 8px;
+  }
+
+  .hl-app--manager .hl-paycategories-page .hl-paycat-mobile-actions .hl-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .hl-app--manager .hl-paycategories-page .hl-page-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .hl-app--manager .hl-paycategories-page .hl-page-head .hl-btn,
+  .hl-app--manager .hl-paycategories-page .hl-paycat-actions .hl-btn,
+  .hl-app--manager .hl-paycategories-page .hl-form-actions .hl-btn {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .hl-app--manager .hl-paycategories-page .hl-paycat-row {
+    padding: 16px;
+    border-color: var(--dep-line, #e0dfe5);
+    border-radius: 16px;
+    background: var(--dep-card, #ffffff);
+    box-shadow: var(--dep-shadow, none);
+    color: var(--dep-ink, #1c1830);
+  }
+
+  .hl-app--manager .hl-paycategories-page .hl-paycat-name {
+    color: var(--dep-ink, #1c1830);
+  }
+
+  .hl-app--manager .hl-paycategories-page .hl-paycat-rates {
+    grid-template-columns: 1fr;
+  }
+
+  .hl-app--manager .hl-paycategories-page .hl-paycat-rate {
+    border-color: var(--dep-line, #e0dfe5);
+    background: var(--dep-surface, #ffffff);
+  }
+
+  .hl-app--manager .hl-paycategories-page .hl-paycat-actions .hl-btn {
+    flex: 1 1 auto;
+  }
+
+  .hl-app--manager .hl-paycategories-page .hl-paycat-assign {
+    padding: 12px;
+    border-color: var(--dep-line, #e0dfe5);
+    border-radius: 12px;
+    background: var(--dep-surface, #ffffff);
+  }
+
+  .hl-app--manager .hl-paycategories-page .hl-paycat-assign-row {
+    min-height: 48px;
+    border-color: var(--dep-line, #e0dfe5);
+    background: var(--dep-card, #ffffff);
+  }
+
+  .hl-app--manager .hl-paycategories-page .hl-paycat-assign-name {
+    color: var(--dep-ink, #1c1830);
+  }
+}

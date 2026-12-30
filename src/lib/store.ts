@@ -24,6 +24,8 @@ export interface StaffRecord {
   hourlyRateCents: number;
   annualLeaveDays: number;
   sickLeaveDays: number;
+  payCategoryId: number | null;
+  payCategoryName: string | null;
 }
 
 export interface AuthUserRow {
@@ -101,12 +103,22 @@ const STAFF_SELECT = `
   SELECT u.id, u.email, u.role, u.active,
          p.first_name, p.last_name, p.preferred_name, p.phone,
          p.employment_type, p.start_date, p.primary_location_id, p.area_id,
-         p.hourly_rate_cents, p.annual_leave_days, p.sick_leave_days
+         p.hourly_rate_cents, p.annual_leave_days, p.sick_leave_days,
+         p.pay_category_id, pc.name AS pay_category_name
   FROM users u
   JOIN employee_profiles p ON p.user_id = u.id
+  LEFT JOIN pay_categories pc ON pc.id = p.pay_category_id
 `;
 
 function mapStaffRow(row: Row): StaffRecord {
+  const payCategoryId =
+    row.pay_category_id === null || row.pay_category_id === undefined
+      ? null
+      : Number(row.pay_category_id);
+  const payCategoryName =
+    row.pay_category_name === null || row.pay_category_name === undefined
+      ? null
+      : String(row.pay_category_name);
   return {
     id: Number(row.id),
     email: String(row.email),
@@ -123,6 +135,8 @@ function mapStaffRow(row: Row): StaffRecord {
     hourlyRateCents: Number(row.hourly_rate_cents),
     annualLeaveDays: Number(row.annual_leave_days),
     sickLeaveDays: Number(row.sick_leave_days),
+    payCategoryId,
+    payCategoryName,
   };
 }
 
@@ -289,6 +303,31 @@ export async function createStaffRecord(input: StaffWriteInput): Promise<StaffRe
 
 export async function updateStaffRecord(id: number, input: StaffWriteInput): Promise<StaffRecord> {
   const db = await getDb();
+  const categoryRow = await db
+    .prepare(
+      `SELECT p.pay_category_id, p.hourly_rate_cents, pc.normal_rate_cents
+         FROM employee_profiles p
+         LEFT JOIN pay_categories pc ON pc.id = p.pay_category_id
+        WHERE p.user_id = ?`,
+    )
+    .bind(id)
+    .first<Row>();
+  let hourlyRateCents = input.hourlyRateCents;
+  if (categoryRow && categoryRow.pay_category_id !== null && categoryRow.pay_category_id !== undefined) {
+    const derivedNormalRate = Number(categoryRow.normal_rate_cents);
+    if (
+      input.hourlyRateCents !== undefined &&
+      Number(input.hourlyRateCents) !== derivedNormalRate
+    ) {
+      throw new ApiError(
+        409,
+        "Hourly rate is controlled by the assigned pay category; edit the category or unassign the employee",
+      );
+    }
+    hourlyRateCents = Number.isFinite(derivedNormalRate)
+      ? derivedNormalRate
+      : Number(categoryRow.hourly_rate_cents);
+  }
   const now = new Date().toISOString();
   const statements: SqlStatement[] = [
     db
@@ -311,7 +350,7 @@ export async function updateStaffRecord(id: number, input: StaffWriteInput): Pro
         input.startDate,
         input.primaryLocationId,
         input.areaId,
-        input.hourlyRateCents,
+        hourlyRateCents,
         input.annualLeaveDays,
         input.sickLeaveDays,
         id,

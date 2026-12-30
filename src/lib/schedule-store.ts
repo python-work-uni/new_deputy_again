@@ -1096,18 +1096,46 @@ export async function listSchedule(input: {
     const costRows = await db
       .prepare(
         `SELECT s.work_date, s.start_time, s.end_time, s.break_minutes, s.employee_id,
-                COALESCE(p.hourly_rate_cents, 0) AS hourly_rate_cents
+                COALESCE(p.hourly_rate_cents, 0) AS hourly_rate_cents,
+                p.pay_category_id,
+                pc.normal_rate_cents, pc.sunday_rate_cents, pc.public_holiday_rate_cents
            FROM shifts s
            LEFT JOIN employee_profiles p ON p.user_id = s.employee_id
+           LEFT JOIN pay_categories pc ON pc.id = p.pay_category_id
           WHERE ${costClauses.join(" AND ")}
           ORDER BY s.work_date ASC, s.id ASC`,
       )
       .bind(...costParams)
       .all<Row>();
+    const holidayRows = await db
+      .prepare("SELECT date FROM public_holidays ORDER BY date ASC, id ASC")
+      .all<Row>();
+    const publicHolidays = holidayRows.map((row) => String(row.date));
     const hourlyRatesByEmployeeId: Record<string, number> = {};
+    const categoryRatesByEmployeeId: Record<
+      string,
+      {
+        normalRateCents: number;
+        sundayRateCents: number;
+        publicHolidayRateCents: number;
+      }
+    > = {};
     const costShifts = costRows.map((row) => {
       const employeeId = Number(row.employee_id);
       hourlyRatesByEmployeeId[String(employeeId)] = Number(row.hourly_rate_cents ?? 0);
+      if (
+        row.pay_category_id !== null &&
+        row.pay_category_id !== undefined &&
+        row.normal_rate_cents !== null &&
+        row.sunday_rate_cents !== null &&
+        row.public_holiday_rate_cents !== null
+      ) {
+        categoryRatesByEmployeeId[String(employeeId)] = {
+          normalRateCents: Number(row.normal_rate_cents),
+          sundayRateCents: Number(row.sunday_rate_cents),
+          publicHolidayRateCents: Number(row.public_holiday_rate_cents),
+        };
+      }
       const durationMinutes = shiftDurationMinutes(
         String(row.start_time),
         String(row.end_time),
@@ -1123,6 +1151,8 @@ export async function listSchedule(input: {
       weekStart: input.weekStart,
       shifts: costShifts,
       hourlyRatesByEmployeeId,
+      categoryRatesByEmployeeId,
+      publicHolidays,
     });
   }
 

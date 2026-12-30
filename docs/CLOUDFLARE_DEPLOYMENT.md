@@ -231,6 +231,12 @@ named accounts, which staff should change via **Profile**.
      one `Digipark Sydney` location, all 24 profiles intact and zero orphaned
      location references across `employee_profiles`, `shifts`,
      `clock_sessions`, `timesheet_entries` and `shift_offers`.
+   - Read-only live verification / `smoke:live` after migration 008 confirms
+     the three default pay categories exist with exact rates (`Casual`
+     3305/4600/7200, `Part-time(Employees)` 0/0/0, `Part-time(Managers)`
+     0/0/0), all 24 existing staff/profiles remain unassigned with unchanged
+     hourly rates, and the Pay Categories desktop/mobile smoke works without
+     new credentials or secrets.
    - A live smoke at 1280px confirms the desktop manager employee-strip
      assigned-hours counter follows the viewed week, draft+published assigned
      shifts and location filter; adding and deleting a temporary location in
@@ -271,12 +277,58 @@ Other useful commands:
 
 ## Migrations policy and rollback
 
-D1 migrations are **forward-only**: `migrations/001...` through `007...` are
+D1 migrations are **forward-only**: `migrations/001...` through `008...` are
 the canonical schema and all additive migration files must sort after existing
 ones. Never edit applied migrations in place or attempt destructive down
 migrations on production. To repair a schema issue, add a new higher-numbered
 migration, verify locally (`npm run db:migrate:local` twice must stay
 idempotent), review it, and redeploy.
+
+### Phase 14 migration 008 (`008_phase14_pay_categories.sql`)
+
+`migrations/008_phase14_pay_categories.sql` applies through the approved CI
+migration batch before deploying the Phase 14 Worker. It is D1-compatible
+forward-only SQL with no transaction control, PRAGMA or VACUUM. It creates the
+`pay_categories` table with unique case-insensitive names, non-negative integer
+Normal/Sunday/Public-holiday rates and timestamps; adds nullable
+`employee_profiles.pay_category_id` referencing `pay_categories(id)` and an
+index on that column; and inserts exactly three default categories only when a
+baseline business row exists:
+
+- `Casual` — Normal 3305 (`$33.05`), Sunday 4600, Public holiday 7200;
+- `Part-time(Employees)` — 0/0/0;
+- `Part-time(Managers)` — 0/0/0.
+
+On a fresh **empty** database the migration creates schema only and inserts
+zero category rows (fresh local seed and fresh production bootstrap create the
+same three defaults deterministically). On an existing baseline, duplicate and
+case-insensitive name guards preserve any pre-existing category and insert only
+missing defaults; all existing staff/employees/profiles remain unassigned
+(`pay_category_id` NULL) with every hourly rate unchanged, and all existing
+business/location/area/shift/clock/timesheet data is preserved. Re-running the
+guarded inserts is a safe no-op and the split-statement D1 batch produces the
+same state as `db.exec`. Migration 008 needs **no new credentials or secrets**.
+
+Fresh `bootstrap:manager` creates the business, Digipark Sydney location, six
+areas, the private manager (unassigned, existing rate/leave unchanged) and the
+same three default pay categories in the same atomic batch. Existing
+`provision:staff` compatibility is preserved: the 24-account production
+provisioning leaves all 24 provisioned/reused accounts unassigned with
+manifest rates unchanged and the default categories untouched, retaining its
+one-time refusal and atomic rollback behavior. Live verification / live smoke
+after deploy includes read-only checks that the three defaults exist with exact
+rates and that all 24 existing staff profiles remain unassigned with unchanged
+hourly rates; no new credentials or secrets are required.
+
+Rollback for migration 008 is **forward-only**: there is no destructive down
+migration or rollback of the applied schema. Roll back Worker code by
+redeploying the previous Worker deployment/version (or reverting the bad commit
+and redeploying after gate); migration 008 already applied stays applied. To
+repair data or schema, add a new higher-numbered forward migration, verify it
+locally with `npm run db:migrate:local` twice, and restore from D1 Time
+Travel/backup within the 7-day Workers Free recovery window if required. Take
+an explicit D1 export before risky maintenance. Do not run `db:reset` or the
+demo seed in production.
 
 ### Phase 13 migration 007 (`007_phase13_location.sql`)
 
