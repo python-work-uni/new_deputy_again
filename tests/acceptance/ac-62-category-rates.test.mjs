@@ -473,7 +473,7 @@ test("AC-62 payroll store: draft previews use category day rates and recompute o
       assert.equal(owen.ordinaryPayCents, 26440 + 26440 + 57600 + 36800);
       assert.equal(owen.overtimePayCents, 4958);
       assert.equal(owen.grossCents, (26440 + 26440 + 57600 + 36800) + 4958);
-      assert.equal(owen.superCents, 18874, "12% of 157280 = 18873.6 -> 18874");
+      assert.equal(owen.superCents, 17674, "12% of ordinary 147280 = 17673.6 -> 17674");
       const payg1 = calculatePaygEstimate({ taxableGrossCents: owen.grossCents, periodDays: 7 }).paygCents;
       assert.equal(owen.paygCents, payg1);
       assert.equal(owen.netCents, owen.grossCents - payg1);

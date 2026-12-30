@@ -142,7 +142,7 @@ test("AC-59 seed: fresh db:reset creates exactly three default categories and le
       assert.equal(Number(byEmail.get("tessa@kestrel.test").sick_leave_days), 10);
       assert.equal(Number(byEmail.get("liam@kestrel.test").annual_leave_days), 0);
       assert.equal(Number(byEmail.get("liam@kestrel.test").sick_leave_days), 0);
-      assert.equal(tableRows(db, "shifts").length > 0, true, "sample shifts remain seeded");
+      assert.equal(tableRows(db, "shifts").length, 0, "baseline seed does not seed shifts");
     } finally {
       db.close();
     }

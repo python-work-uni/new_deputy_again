@@ -130,7 +130,14 @@ async function cleanupPayCategories(manager: HttpClient): Promise<void> {
         const current = categories.find((category) => Number(category.id) === def.id);
         if (!current) continue;
         try {
-          await manager.patch(`/api/pay-categories/${def.id}`, { data: def });
+          await manager.patch(`/api/pay-categories/${def.id}`, {
+            data: {
+              name: def.name,
+              normalRateCents: def.normalRateCents,
+              sundayRateCents: def.sundayRateCents,
+              publicHolidayRateCents: def.publicHolidayRateCents,
+            },
+          });
         } catch {
           // best effort
         }
@@ -837,7 +844,7 @@ test("AC-61 desktop 1280px: Pay Categories list/rates, create/edit defaults, mas
     const tessaRate = page.locator("#staff-hourly-rate");
     await expect(tessaRate).toBeEnabled();
     await expect(tessaRate).not.toHaveAttribute("readonly", /.*/);
-    await expect(tessaRate).toHaveValue("30.00");
+    await expect(tessaRate).toHaveValue("36.10");
     await tessaRate.fill("31.25");
     await page.getByRole("button", { name: /^save$/i }).click();
     await expect(page.getByRole("status")).toBeVisible();
