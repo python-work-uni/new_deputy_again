@@ -216,6 +216,7 @@ test("AC-36: local Node adapter preserves DATABASE_PATH, db:reset, deterministic
       "006_phase12_schedule_areas",
       "007_phase13_location",
       "008_phase14_pay_categories",
+      "009_phase15_week_shift_templates",
     ]) {
       assert.ok(migrations.includes(name), `local migrations table must include ${name}`);
     }
@@ -329,6 +330,7 @@ test("AC-36: D1-compatible migration SQL files exist, are D1-safe and create the
         "timesheet_entries",
         "clock_sessions",
         "clock_breaks",
+        "week_template_slots",
         "payroll_settings",
         "public_holidays",
         "tax_brackets",

@@ -143,6 +143,10 @@ test("AC-38: production bootstrap creates one scrypt-hashed manager with baselin
         .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'pay_categories'")
         .first();
       assert.ok(payCategoryTable, "production bootstrap requires the pay_categories table (migration 008)");
+      const weekTemplateTable = await valid
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'week_template_slots'")
+        .first();
+      assert.ok(weekTemplateTable, "production bootstrap requires the week_template_slots table (migration 009)");
       const counts = {};
       for (const table of [
         "business",
@@ -154,6 +158,7 @@ test("AC-38: production bootstrap creates one scrypt-hashed manager with baselin
         "public_holidays",
         "tax_brackets",
         "pay_categories",
+        "week_template_slots",
         "news_posts",
         "channels",
         "conversations",
@@ -177,6 +182,7 @@ test("AC-38: production bootstrap creates one scrypt-hashed manager with baselin
         public_holidays: 11,
         tax_brackets: 5,
         pay_categories: 3,
+        week_template_slots: 6,
         news_posts: 0,
         channels: 0,
         conversations: 0,
