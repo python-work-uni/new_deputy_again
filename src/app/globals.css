@@ -1261,13 +1261,26 @@ textarea {
   flex-direction: column;
   gap: 10px;
   min-width: 0;
-  /* Keep the grid independently scrollable so the employee list stays put
-     while dragging an employee to an area band lower in the week. */
-  max-height: calc(100vh - 470px);
+  /* Matched split-pane workspace: uses the remaining viewport height alongside
+     the employee list so drag-and-drop works without scrolling the page, while
+     the week nav and weekday headers stay pinned at the top of the grid. */
+  max-height: max(360px, calc(100vh - 290px));
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
-  padding-right: 2px;
+  padding-right: 4px;
+}
+
+.hl-sched-sticky-head {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 6px;
+  background: #ffffff;
+  border-bottom: 1px solid #ecebf2;
 }
 
 .hl-sched-mobile {
@@ -1318,6 +1331,7 @@ textarea {
   border-radius: 8px;
   background: #f9f9fb;
   align-items: stretch;
+  scroll-margin-top: 132px;
 }
 
 .hl-area-label {
@@ -1371,6 +1385,7 @@ textarea {
   font-size: 11px;
   line-height: 15px;
   overflow-wrap: anywhere;
+  scroll-margin-top: 132px;
 }
 
 .hl-sched-block[data-status="draft"] {
@@ -6590,6 +6605,7 @@ textarea {
   flex-direction: column;
   gap: 8px;
   min-width: 0;
+  max-height: max(360px, calc(100vh - 290px));
   padding: 10px;
   border: 1px solid #e0dfe5;
   border-radius: 8px;
@@ -6597,6 +6613,7 @@ textarea {
 }
 
 .hl-sched-aside-title {
+  flex: 0 0 auto;
   font-size: 13px;
   line-height: 18px;
   font-weight: 700;
@@ -6608,9 +6625,71 @@ textarea {
   flex-direction: column;
   gap: 6px;
   min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding-right: 2px;
+}
+
+@media (min-width: 768px) {
+  .hl-main:has([data-testid="schedule-toolbar"]) {
+    padding: 12px 24px 32px;
+  }
+
+  .hl-page:has([data-testid="schedule-toolbar"]) {
+    gap: 10px;
+  }
+
+  .hl-page:has([data-testid="schedule-toolbar"]) > .hl-stack {
+    gap: 10px;
+  }
+
+  .hl-page:has([data-testid="schedule-toolbar"]) .hl-page-head {
+    align-items: center;
+  }
+
+  .hl-page:has([data-testid="schedule-toolbar"]) .hl-page-head-copy {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 2px 12px;
+  }
+
+  .hl-page:has([data-testid="schedule-toolbar"]) .hl-page-head h1 {
+    font-size: 22px;
+    line-height: 28px;
+  }
+
+  [data-testid="schedule-toolbar"] {
+    padding: 12px 14px;
+    gap: 8px;
+  }
+
+  [data-testid="schedule-toolbar"] .hl-sched-toolbar {
+    gap: 8px;
+  }
+
+  [data-testid="schedule-toolbar"] .hl-sched-toolbar .hl-label {
+    margin-bottom: 3px;
+    font-size: 12px;
+    line-height: 16px;
+  }
+
+  [data-testid="schedule-toolbar"] .hl-sched-summary {
+    justify-content: flex-start;
+    gap: 8px 12px;
+  }
+
+  [data-testid="schedule-toolbar"] .hl-sched-summary .hl-legend {
+    flex: 1 1 auto;
+  }
+
+  [data-testid="schedule-toolbar"] .hl-sched-summary .hl-sched-cost-summary {
+    margin-left: auto;
+  }
 }
 
 .hl-sched-employee-item {
+  flex: 0 0 auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -6755,6 +6834,11 @@ textarea {
 
   .hl-sched-summary .hl-btn {
     flex: 1 1 100%;
+  }
+
+  .hl-sched-summary .hl-legend {
+    order: 3;
+    width: 100%;
   }
 
   .hl-sched-cost-summary {

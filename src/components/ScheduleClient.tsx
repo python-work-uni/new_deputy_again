@@ -2018,59 +2018,61 @@ export function ScheduleClient({
   function renderDesktopWeekGrid() {
     return (
       <section className="hl-sched-desktop" data-testid="week-grid" aria-label="Week by area schedule">
-        <div className="hl-sched-nav">
-          <button
-            type="button"
-            className="hl-btn hl-btn-secondary hl-btn-small"
-            onClick={() => goToWeek(addDays(weekStart, -7))}
-          >
-            Previous week
-          </button>
-          <button
-            type="button"
-            className="hl-btn hl-btn-secondary hl-btn-small"
-            onClick={() => goToWeek(addDays(weekStart, 7))}
-          >
-            Next week
-          </button>
-          <button
-            type="button"
-            className="hl-btn hl-btn-secondary hl-btn-small"
-            onClick={goToToday}
-          >
-            Today
-          </button>
-          <span className="hl-sched-week-title">
-            {formatShiftDate(days[0])} – {formatShiftDate(days[6])}
-          </span>
-        </div>
-
-        <div className="hl-sched-head-row">
-          <div className="hl-sched-head-spacer" aria-hidden="true" />
-          {days.map((date) => (
-            <div
-              key={date}
-              className="hl-sched-day-col"
-              data-testid="day-column"
-              data-date={date}
+        <div className="hl-sched-sticky-head">
+          <div className="hl-sched-nav">
+            <button
+              type="button"
+              className="hl-btn hl-btn-secondary hl-btn-small"
+              onClick={() => goToWeek(addDays(weekStart, -7))}
             >
-              <span className="hl-sched-day-name">
-                {SHORT_DAYS[weekdayIndexMondayFirst(date)] ?? WEEKDAY_NAMES[weekdayIndexMondayFirst(date)]}
-              </span>
-              <span className="hl-sched-day-date">{formatShiftDate(date)}</span>
-              {isManager ? (
-                <span
-                  className="hl-sched-day-cost"
-                  data-testid="day-cost"
-                  data-date={date}
-                  data-cents={String(dailyCentsFor(date))}
-                >
-                  {formatAudCents(dailyCentsFor(date))}
+              Previous week
+            </button>
+            <button
+              type="button"
+              className="hl-btn hl-btn-secondary hl-btn-small"
+              onClick={() => goToWeek(addDays(weekStart, 7))}
+            >
+              Next week
+            </button>
+            <button
+              type="button"
+              className="hl-btn hl-btn-secondary hl-btn-small"
+              onClick={goToToday}
+            >
+              Today
+            </button>
+            <span className="hl-sched-week-title">
+              {formatShiftDate(days[0])} – {formatShiftDate(days[6])}
+            </span>
+          </div>
+
+          <div className="hl-sched-head-row">
+            <div className="hl-sched-head-spacer" aria-hidden="true" />
+            {days.map((date) => (
+              <div
+                key={date}
+                className="hl-sched-day-col"
+                data-testid="day-column"
+                data-date={date}
+              >
+                <span className="hl-sched-day-name">
+                  {SHORT_DAYS[weekdayIndexMondayFirst(date)] ?? WEEKDAY_NAMES[weekdayIndexMondayFirst(date)]}
                 </span>
-              ) : null}
-              {renderDayMarkers(date)}
-            </div>
-          ))}
+                <span className="hl-sched-day-date">{formatShiftDate(date)}</span>
+                {isManager ? (
+                  <span
+                    className="hl-sched-day-cost"
+                    data-testid="day-cost"
+                    data-date={date}
+                    data-cents={String(dailyCentsFor(date))}
+                  >
+                    {formatAudCents(dailyCentsFor(date))}
+                  </span>
+                ) : null}
+                {renderDayMarkers(date)}
+              </div>
+            ))}
+          </div>
         </div>
 
         {areas.map((area) => (
@@ -2268,8 +2270,8 @@ export function ScheduleClient({
             </>
           ) : null}
         </div>
-        {isManager ? (
-          <div className="hl-sched-summary">
+        <div className="hl-sched-summary">
+          {isManager ? (
             <button
               type="button"
               className="hl-btn hl-btn-secondary"
@@ -2282,32 +2284,34 @@ export function ScheduleClient({
             >
               Manage shift areas
             </button>
+          ) : null}
+          <div className="hl-legend" data-testid="schedule-legend">
+            {legendItems.map((item) => (
+              <span
+                key={item.key}
+                className="hl-legend-item"
+                data-testid="legend-item"
+                data-key={item.key}
+                data-count={legendCounts[item.key]}
+              >
+                <span
+                  className="hl-legend-swatch"
+                  style={{ backgroundColor: item.colour }}
+                  aria-hidden="true"
+                />
+                {item.label}
+                <strong>{legendCounts[item.key]}</strong>
+              </span>
+            ))}
+          </div>
+          {isManager ? (
             <div className="hl-sched-cost-summary">
               <span className="hl-meta hl-muted">Weekly cost</span>
               <strong data-testid="weekly-cost" data-cents={String(weeklyCents)}>
                 {formatAudCents(weeklyCents)}
               </strong>
             </div>
-          </div>
-        ) : null}
-        <div className="hl-legend" data-testid="schedule-legend">
-          {legendItems.map((item) => (
-            <span
-              key={item.key}
-              className="hl-legend-item"
-              data-testid="legend-item"
-              data-key={item.key}
-              data-count={legendCounts[item.key]}
-            >
-              <span
-                className="hl-legend-swatch"
-                style={{ backgroundColor: item.colour }}
-                aria-hidden="true"
-              />
-              {item.label}
-              <strong>{legendCounts[item.key]}</strong>
-            </span>
-          ))}
+          ) : null}
         </div>
         {renderManageAreasPanel()}
       </div>
