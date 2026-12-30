@@ -26,7 +26,7 @@ location to a single `Digipark Sydney` location with manager-addable locations
 retained. Phase 14 (RYA-99, Board-clarified 2026-12-30) adds manager-only Pay
 Categories with default/editable Normal/Sunday/Public-holiday rates, mass
 employee assignment and category-driven Schedule cost/Payroll. Phase 15
-(RYA-104, Board-specified 2026-12-30, Zone 1 awaiting approval) speeds up
+(RYA-104, Board-specified 2026-12-30, verified PASS at `b9a24bf`) speeds up
 weekly roster building with a persisted Default Week Template, explicit Load
 default shifts and Copy previous week actions, one-click clone-as-unassigned-
 draft on every shift card, empty-slot draft styling/quick delete/compact
@@ -1476,14 +1476,24 @@ AC-59, AC-60, AC-61, AC-62, AC-63; cumulative regression of AC-1–AC-58.
 
 ## Phase 15: Schedule UX — Default Week Template, copy previous week, one-click clone, draft pruning and publish-all safeguard (RYA-104)
 
-**Status:** PLANNED — Zone 1 planning complete, awaiting Board approval of
-`SPEC.md` AC-64–AC-69 and this Phase 15 plan (interaction pending; no Zone 2
-sub-issues created, no implementation code touched). Planning defaults pinned
-in `ANSWERS.md` Q-018 from the Board's RYA-104 request.
+**Status:** COMPLETE (implementation independently verified) — Independent
+Verifier PASS at `b9a24bf` (verify round 1; `.pipeline/verify-b9a24bf.md`;
+AC-64–AC-69 + cumulative regression AC-1..AC-63 met; 0 open findings; 2
+non-blocking advisories A1–A2; 0 verify ⇄ fix rounds used of 3).
+PR-readiness: merge-ready from independent verification evidence at `b9a24bf`.
+Board accepted the Zone 1 plan and pinned defaults in `ANSWERS.md` Q-018 via
+interaction `813a28d6-417d-4dfb-ae69-7200c667296e` (accepted
+2026-12-30T10:46:34Z). Acceptance contract + red tests `f26c337`,
+implementation `c161a33`, test-only fixture corrections `b9a24bf`; execution
+chain RYA-105 → RYA-106 → RYA-107 PASS (147/147 Node tests, 184/184 Playwright
+E2E). Docs PASS record committed on the phase branch; merge/push to `main`,
+Cloudflare production migration 009/deploy and live verification pending
+Board release gate.
 
 **Branch:** `factory/phase-15-schedule-ux` (from `main` `387b2e3`, which
 includes the released Phase 14 completion record and migration 008; planning
-commit on this branch, not pushed)
+commit `d6a7c8e`, acceptance `f26c337`, implementation `c161a33`, test-only
+fixture corrections `b9a24bf`, docs PASS record)
 
 ### Outcome
 

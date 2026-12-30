@@ -3,18 +3,21 @@
 ## Current phase
 
 **Phase 15 — Schedule UX: Default Week Template, copy previous week, one-click
-clone, draft pruning and publish-all safeguard (RYA-104)** — PLANNED, Zone 1
-awaiting Board approval. Branch `factory/phase-15-schedule-ux` from `main`
-`387b2e3` (which includes the released Phase 14 record and migration 008);
-planning commit on this branch (not pushed). The Board's RYA-104 request is
-expanded into `SPEC.md` AC-64–AC-69, `ROADMAP.md` Phase 15, `TASKS.md`
-P15-T1..P15-T6 and proposed decisions in `ANSWERS.md` Q-018. No Zone 2
-sub-issues have been created and no implementation code has changed. The Zone
-1 confirmation card asks the Board to approve `SPEC.md` AC-64–AC-69 and the
-Phase 15 plan; accepting authorizes the Acceptance → Implementer → Independent
-Verifier chain on `factory/phase-15-schedule-ux` (max 3 verify ⇄ fix rounds).
-Release (merge/push, CI migration 009, deploy `digipark`, live smoke) remains
-behind a separate explicit Board gate after Independent Verifier PASS.
+clone, draft pruning and publish-all safeguard (RYA-104)** — implementation
+independently verified PASS at `b9a24bf`; awaiting Board release gate for
+merge/push, Cloudflare production migration 009/deploy and live verification.
+Branch `factory/phase-15-schedule-ux` from `main` `387b2e3` (which includes the
+released Phase 14 record and migration 008); planning commit `d6a7c8e`,
+acceptance contract + red tests `f26c337`, implementation `c161a33`,
+test-only fixture corrections `b9a24bf`; RYA-105 → RYA-106 → RYA-107
+Independent Verifier PASS + PR-readiness merge-ready
+(`.pipeline/verify-b9a24bf.md`, AC-64–AC-69 + cumulative regression AC-1..AC-63,
+0 open findings, 2 non-blocking advisories A1–A2, 0 verify ⇄ fix rounds used
+of 3; 147/147 Node tests, 184/184 Playwright E2E). Board accepted the Zone 1
+plan and pinned defaults (`ANSWERS.md` Q-018) via interaction
+`813a28d6-417d-4dfb-ae69-7200c667296e` on 2026-12-30T10:46:34Z. Release
+(merge/push, CI migration 009, deploy `digipark`, live smoke) remains behind a
+separate explicit Board gate.
 
 **Phase 14 — Manager-only Pay Categories page, default categories and mass
 employee assignment (RYA-99)** — COMPLETE. Branch
@@ -8044,7 +8047,7 @@ smoke and cleanup.
   full run passed with no app change or defect). Remaining human follow-up:
   subjective visual, keyboard and screen-reader review.
 
-## RYA-104 schedule workflow decisions (Board request 2026-12-30; planning defaults pending Zone 1 approval)
+## RYA-104 schedule workflow decisions (Board request 2026-12-30; defaults approved at Zone 1 gate via interaction `813a28d6-417d-4dfb-ae69-7200c667296e`)
 
 Board request RYA-104 specifies the desired Schedule workflow (persisted
 manager-editable Default Week Template, explicit 1-click Load default shifts,
@@ -8054,8 +8057,8 @@ safeguard dialog/modes, manager-only RBAC, atomic SQL, D1 compatibility,
 Node/Playwright coverage). Before writing docs the Factory Lead inspected the
 current Schedule API/store/UI/dialogs, schema/migrations 001–008, seed/
 bootstrap, service worker cache rules and existing schedule tests. The
-following defaults are pinned in `ANSWERS.md` Q-018 for Board sign-off at the
-Zone 1 gate:
+following defaults are pinned in `ANSWERS.md` Q-018 and approved by the Board
+at the Zone 1 gate (accepted 2026-12-30T10:46:34Z):
 
 1. **Storage/API defaults:** `week_template_slots` per-area rows (multiple
    slots; `start_time`/`end_time`/`break_minutes`/canonical Mon–Sun
@@ -8112,14 +8115,13 @@ Zone 1 gate:
    assessment-only PR-readiness PASS; release only after explicit Board release
    approval.
 
-## Phase 15 tasks (plan pending Board approval — RYA-104)
+## Phase 15 tasks (verified PASS at b9a24bf — pending Board release gate)
 
 Phase 15 implements AC-64–AC-69 on branch `factory/phase-15-schedule-ux`
-from `main` `387b2e3` + planning commit on this branch. No code/tests exist
-yet; the Acceptance Engineer will add the Phase 15 acceptance contract and red
-tests first. Keep all AC-1–AC-63 behavior/tests green, updating superseded
-assertions without weakening/skipping (no `.skip`/`.only`). Await explicit
-Board approval of this plan before creating Zone 2 sub-issues.
+from `main` `387b2e3` + planning commit `d6a7c8e` + acceptance contract/red
+tests `f26c337` + implementation `c161a33` + test-only fixture corrections
+`b9a24bf`. Keep all AC-1–AC-63 behavior/tests green, updating superseded
+assertions without weakening/skipping (no `.skip`/`.only`).
 
 ### P15-T1 Default Week Template data model, migration 009, seed/bootstrap and manager-only API (AC-64)
 
@@ -8862,3 +8864,84 @@ read-only D1 verification that migration 009 and the six default template
 slots exist with existing data/custom areas/profiles preserved plus live
 desktop/mobile template/load/copy/clone/draft delete/publish-all/RBAC smoke
 and cleanup.
+
+### Phase 15 — Schedule UX: Default Week Template, copy previous week, one-click clone, draft pruning and publish-all safeguard (VERIFIED PASS)
+
+- **Verified commit:** `b9a24bf955baca7f3aec812d74cef8cc25349b19` on
+  `factory/phase-15-schedule-ux` (base `main` `387b2e3`; planning commit
+  `d6a7c8e`, acceptance contract + red tests `f26c337`, implementation
+  `c161a33`, test-only fixture corrections `b9a24bf`).
+- **Independent Verifier evidence:** `.pipeline/verify-b9a24bf.md` (verify
+  round 1) — Verdict `PASS`, 0 blocking/material/open findings, 2
+  non-blocking advisories A1–A2. Diff range `387b2e3..HEAD`: 37 files,
+  +9551/-104 (production `src/` 17 files +2866/-96; `migrations/` 1 file +90;
+  tests/E2E 11 files +5164/-4; docs/planning/root 8 files +1431/-4). Commands
+  passed at exact HEAD: `git diff --check` (worktree and `387b2e3..HEAD`),
+  `npm run db:reset`, `npm run lint`, `npm run typecheck`, `npm test`
+  (147/147), `npm run build`, `npm run gate` (147/147), `npm run
+  build:worker`, `npm run test:e2e` (184/184 Chromium incl. 7/7
+  `e2e/38-phase15-schedule-ux.spec.ts`), targeted Phase 15 Node specs (24/24),
+  hygiene scan, and independent migration 009/store/API probes (`db.exec` vs
+  split-statement D1 batch parity, fresh-empty zero rows, baseline six
+  defaults, custom preservation, duplicate safety, load/copy/clone/publish-all
+  behavior and atomicity).
+- **ACs verified:** AC-64 Default Week Template model (`week_template_slots`
+  schema/index/FK), D1-compatible forward-only migration
+  `009_phase15_week_shift_templates.sql` (baseline-guarded six defaults,
+  fresh-empty zero rows, legacy/custom preservation, split-batch parity),
+  seed/bootstrap deterministic fresh defaults, manager-only
+  `/api/week-template` CRUD/validation/RBAC/parameterised store and atomic
+  area-delete slot cleanup; AC-65 pure expansion/dedupe/conflict helpers,
+  manager-only `/api/schedule/load-defaults` (active-day expansion into
+  unassigned drafts, exact-slot skip, repeated-load dedupe, no notifications,
+  atomic rollback, location targeting) and `/api/schedule/copy-week` (`slots`/
+  `assigned` modes, previous-week source, preservation, inactive/leave/conflict
+  unassigned summaries, earlier same-request overlap, atomicity), Week
+  template dialog from toolbar/Manage shift areas, toolbar/banner Load and
+  Copy controls with no auto-populate and accessible confirm/radios/errors;
+  AC-66 manager-only `/api/shifts/{id}/clone` creating same-date unassigned
+  `draft` copies from any source without conflict/notification/linked-
+  timesheet block, existing duplicate unchanged, manager `hasLinkedTimesheets`
+  with employee privacy, Copy action on every desktop/mobile card; AC-67
+  lighter/dashed `data-empty-slot="true"` empty-slot cards with badge and
+  distinct styles, eligible draft quick Delete (`hasLinkedTimesheets ===
+  false`) with error/no-removal and published/linked guards, compact no-wrap
+  desktop actions/tooltips/aria-labels, card-body Edit, preserved drag/drop/
+  Assign/cost/hours, manager mobile ≥40px targets and zero overflow at 390px;
+  AC-68 `POST /api/shifts/publish-all` optional `mode` (`assigned` default
+  safe / `assigned_and_delete_unassigned` / `all`), counts/return shape,
+  linked-timesheet 409 zero writes, validation-failure atomicity and single
+  notification/update/delete batch, ScheduleClient mixed-draft counts dialog
+  with three options and assigned-only default/recommended,
+  Cancel/Escape/backdrop no-op; AC-69 docs (`README.md`,
+  `docs/CLOUDFLARE_DEPLOYMENT.md` migration 009 fresh-empty/baseline/custom/
+  forward-only rollback/live verification/smoke, `AGENTS.md` migrations
+  001–009/routes, planning docs), new Node/Playwright coverage and superseded-
+  assertion updates without weakening, cumulative AC-1..AC-63 regression
+  intact.
+- **Test-fixture corrections (`b9a24bf`, test-only):** AC-68 portable
+  `SqlStatement.first()` missing-row expectation corrected from `undefined` to
+  `null`; E2E copy-week conflict fixture corrected to overlap source `09:00–
+  13:00` (`10:00–14:00`) so the intended hard-conflict scenario is exercised.
+  Both diffs inspected; no assertions weakened/skipped.
+- **Tasks complete:** P15-T1, P15-T2, P15-T3, P15-T4, P15-T5, and the
+  acceptance/implementation/verification portions of P15-T6 (verified through
+  RYA-105 → RYA-106 → RYA-107 PASS). Release portion of P15-T6 remains pending
+  Board release gate.
+- **Verify ⇄ fix rounds used:** 0 of max 3 (round 1 passed).
+- **Non-blocking advisories carried forward:** A1 — `WeekTemplateDialog.tsx`
+  rejects `endTime <= startTime` with "End time must be after start time", so
+  the manager UI cannot save an overnight template slot even though API/store
+  accept any different start/end with span ≤24h; Phase 15 has no overnight
+  shifts and this is non-blocking, optional future hardening. A2 — planning
+  status lines were pre-implementation; resolved by this docs PASS record.
+- **Release (pending Board release gate):** verified HEAD plus this docs PASS
+  record to be merged/pushed to `main`; GitHub Actions gate → remote D1
+  migration `009_phase15_week_shift_templates.sql` → build/deploy `digipark` →
+  `smoke:live` run to be watched; read-only D1 verification that migration 009
+  and exactly the six default template slots exist with existing data/custom
+  areas/24 profiles preserved; live desktop 1280px + manager mobile 390px
+  Week template/Load default shifts/Copy previous week/clone/draft quick
+  delete/publish-all modes/RBAC smoke checks on
+  `https://digipark.digipark.workers.dev` with cleanup restoring baseline;
+  live evidence to be recorded after execution.

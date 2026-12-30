@@ -9,27 +9,31 @@ available as a desktop website and installable mobile PWA.
 
 ## Frontier
 
-Phase 15 schedule workflow UX (RYA-104) is at the **Zone 1 approval gate**
-(AWAITING BOARD SIGN-OFF; no Zone 2 sub-issues created). The Factory Lead
-pinned planning defaults from the Board's RYA-104 request in `ANSWERS.md`
-Q-018: `week_template_slots` + D1 migration 009 with six editable default
-slots (Manager/Supervisor Mon–Fri; Birthday Party Fri–Sun; other baseline
-areas Mon–Sun 09:00–17:00 break 30); manager-only `/api/week-template` CRUD and
-Week template dialog; explicit `POST /api/schedule/load-defaults` (duplicate-
-skipped, no auto-create on week navigation, first/default location when All
-locations selected); `POST /api/schedule/copy-week` modes `slots` (default) /
-`assigned` with skip-existing and conflict/unassigned summary; one-click
-`POST /api/shifts/{id}/clone` as unassigned draft + Copy button on every
-desktop/mobile shift card; lighter/dashed empty-slot draft cards with
+Phase 15 schedule workflow UX (RYA-104): Board accepted the Zone 1 plan and
+pinned defaults (`ANSWERS.md` Q-018) via interaction
+`813a28d6-417d-4dfb-ae69-7200c667296e` (accepted 2026-12-30T10:46:34Z).
+Independent Verifier PASS at `b9a24bf` (round 1; `.pipeline/verify-b9a24bf.md`,
+AC-64–AC-69 + cumulative regression AC-1..AC-63, 0 open findings, 2
+non-blocking advisories A1–A2); RYA-105 → RYA-106 → RYA-107 chain complete,
+PR-readiness merge-ready (147/147 Node tests, 184/184 Playwright E2E). Branch
+`factory/phase-15-schedule-ux` from `main` `387b2e3` (planning `d6a7c8e`,
+acceptance contract + red tests `f26c337`, implementation `c161a33`,
+test-only fixture corrections `b9a24bf`, docs PASS record). Shipped defaults
+and behavior: `week_template_slots` + D1 migration 009 with six editable
+default slots (Manager/Supervisor Mon–Fri; Birthday Party Fri–Sun; other
+baseline areas Mon–Sun 09:00–17:00 break 30); manager-only `/api/week-template`
+CRUD and Week template dialog; explicit `POST /api/schedule/load-defaults`
+(duplicate-skipped, no auto-create on week navigation, first/default location
+when All locations selected); `POST /api/schedule/copy-week` modes `slots`
+(default) / `assigned` with skip-existing and conflict/unassigned summary;
+one-click `POST /api/shifts/{id}/clone` as unassigned draft + Copy button on
+every desktop/mobile shift card; lighter/dashed empty-slot draft cards with
 `data-empty-slot="true"`, `hasLinkedTimesheets`, one-click draft Delete and
 compact accessible actions; and `publish-all` modes (`assigned` default safe,
 `assigned_and_delete_unassigned`, `all`) with counts dialog defaulting to
-Publish assigned shifts only. Planning artifacts: `SPEC.md` AC-64–AC-69,
-`ROADMAP.md` Phase 15, `TASKS.md` P15-T1..P15-T6 and Phase 15 plan; optional
-"Copy to other days…" picker deferred/out of scope. A `request_confirmation`
-card is the review path; accepting authorizes creating the Phase 15 Zone 2
-Acceptance → Implementer → Independent Verifier chain, while release remains
-behind a separate explicit Board gate after Independent Verifier PASS.
+Publish assigned shifts only; optional "Copy to other days…" picker deferred/
+out of scope. Awaiting Board release gate for merge/push to `main`, Cloudflare
+production migration 009/deploy and live verification.
 
 Phase 14 manager-only Pay Categories page, default categories and mass
 employee assignment (RYA-99) is COMPLETE and released (main deploy of
@@ -99,13 +103,14 @@ accounts are provisioned (main `1185135`).
 
 ## Blocked
 
-None.
+None. (Board release gate confirmation is a waiting gate, not a blocker.)
 
 ## Fog
 
 None. Planning details are pinned in `SPEC.md` (AC-1–AC-69), `ANSWERS.md`
 (Q-001–Q-018), `ROADMAP.md` (phases 1–15) and `TASKS.md` (Phase 14 released
-2026-12-30 at `ab24253`; Phase 15 planning pending Board approval).
+2026-12-30 at `ab24253`; Phase 15 verified PASS at `b9a24bf`, pending Board
+release gate).
 
 ## Completed
 
@@ -126,4 +131,4 @@ None. Planning details are pinned in `SPEC.md` (AC-1–AC-69), `ANSWERS.md`
 - [x] [Manager schedule cost, shift areas and drag-and-drop assignment](ANSWERS.md#q-015-manager-schedule-cost-shift-areas-and-drag-and-drop-assignment-rya-84) (`Q-015`) — six unique fixed areas replacing legacy defaults; reassignment-aware delete; inline Schedule + Settings area management; base-rate all-assigned daily/weekly cost; desktop columns + mobile selected day/week; desktop drag-and-drop with accessible fallback; empty cell opens prefilled Add shift dialog.
 - [x] [Employee strip assigned-hours counter and Digipark Sydney baseline location](ANSWERS.md#q-016-employee-strip-assigned-hours-counter-and-digipark-sydney-baseline-location-rya-95) (`Q-016`) — viewed week; paid time minus unpaid break; draft+published assigned; follows location filter; desktop strip only; nearest 0.01 `X.XX hrs`; no overnight splitting; one baseline location `Digipark Sydney` with manager-addable locations retained.
 - [x] [Pay Categories page, default categories and mass employee assignment](ANSWERS.md#q-017-pay-categories-page-default-categories-and-mass-employee-assignment-rya-99) (`Q-017`) — manager-only `/pay-categories`; three defaults (`Casual` $33.05/$46/$72, Part-time(Employees) and Part-time(Managers) $0); Normal/Sunday/Public-holiday rates only; one category per employee via checklist; category source of truth for Staff/Schedule cost/Payroll; delete with replacement or unassign; no auto-assignment; uncategorized staff unchanged.
-- [x] [Schedule page week templates, copy previous week, one-click clone, draft pruning and publish safeguard](ANSWERS.md#q-018-schedule-page-week-templates-copy-previous-week-one-click-clone-draft-pruning-and-publish-safeguard-rya-104) (`Q-018`) — six seeded defaults; template CRUD; explicit load/copy modes with dedupe/conflict summary; clone-as-unassigned-draft; empty-slot/draft quick delete/compact actions; publish-all safeguard modes (pending Board Zone 1 approval).
+- [x] [Schedule page week templates, copy previous week, one-click clone, draft pruning and publish safeguard](ANSWERS.md#q-018-schedule-page-week-templates-copy-previous-week-one-click-clone-draft-pruning-and-publish-safeguard-rya-104) (`Q-018`) — six seeded defaults; template CRUD; explicit load/copy modes with dedupe/conflict summary; clone-as-unassigned-draft; empty-slot/draft quick delete/compact actions; publish-all safeguard modes (approved 2026-12-30, verified PASS at `b9a24bf`).
