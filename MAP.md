@@ -9,31 +9,43 @@ available as a desktop website and installable mobile PWA.
 
 ## Frontier
 
-Phase 15 schedule workflow UX (RYA-104): Board accepted the Zone 1 plan and
-pinned defaults (`ANSWERS.md` Q-018) via interaction
-`813a28d6-417d-4dfb-ae69-7200c667296e` (accepted 2026-12-30T10:46:34Z).
+Phase 15 schedule workflow UX (RYA-104) is COMPLETE and released (main deploy
+of `ff18833`; GitHub Actions run `52749882006` green after re-run (attempt 2)
+with migration `009_phase15_week_shift_templates` applied
+`2026-12-30T12:32:11.830Z` → build/deploy `digipark` → `smoke:live`). Board
+accepted the Zone 1 plan and pinned defaults (`ANSWERS.md` Q-018) via
+interaction `813a28d6-417d-4dfb-ae69-7200c667296e` (accepted
+2026-12-30T10:46:34Z) and approved the release gate via interaction
+`1119596d-1678-4328-95bc-91b7c17a0093` (accepted 2026-12-30T12:27:06Z).
 Independent Verifier PASS at `b9a24bf` (round 1; `.pipeline/verify-b9a24bf.md`,
 AC-64–AC-69 + cumulative regression AC-1..AC-63, 0 open findings, 2
 non-blocking advisories A1–A2); RYA-105 → RYA-106 → RYA-107 chain complete,
 PR-readiness merge-ready (147/147 Node tests, 184/184 Playwright E2E). Branch
 `factory/phase-15-schedule-ux` from `main` `387b2e3` (planning `d6a7c8e`,
 acceptance contract + red tests `f26c337`, implementation `c161a33`,
-test-only fixture corrections `b9a24bf`, docs PASS record). Shipped defaults
-and behavior: `week_template_slots` + D1 migration 009 with six editable
-default slots (Manager/Supervisor Mon–Fri; Birthday Party Fri–Sun; other
-baseline areas Mon–Sun 09:00–17:00 break 30); manager-only `/api/week-template`
-CRUD and Week template dialog; explicit `POST /api/schedule/load-defaults`
-(duplicate-skipped, no auto-create on week navigation, first/default location
-when All locations selected); `POST /api/schedule/copy-week` modes `slots`
-(default) / `assigned` with skip-existing and conflict/unassigned summary;
-one-click `POST /api/shifts/{id}/clone` as unassigned draft + Copy button on
-every desktop/mobile shift card; lighter/dashed empty-slot draft cards with
+test-only fixture corrections `b9a24bf`, docs PASS record `ff18833`). Shipped
+defaults and behavior: `week_template_slots` + D1 migration 009 with six
+editable default slots (Manager/Supervisor Mon–Fri; Birthday Party Fri–Sun;
+other baseline areas Mon–Sun 09:00–17:00 break 30); manager-only
+`/api/week-template` CRUD and Week template dialog; explicit
+`POST /api/schedule/load-defaults` (duplicate-skipped, no auto-create on week
+navigation, first/default location when All locations selected);
+`POST /api/schedule/copy-week` modes `slots` (default) / `assigned` with
+skip-existing and conflict/unassigned summary; one-click
+`POST /api/shifts/{id}/clone` as unassigned draft + Copy button on every
+desktop/mobile shift card; lighter/dashed empty-slot draft cards with
 `data-empty-slot="true"`, `hasLinkedTimesheets`, one-click draft Delete and
 compact accessible actions; and `publish-all` modes (`assigned` default safe,
 `assigned_and_delete_unassigned`, `all`) with counts dialog defaulting to
 Publish assigned shifts only; optional "Copy to other days…" picker deferred/
-out of scope. Awaiting Board release gate for merge/push to `main`, Cloudflare
-production migration 009/deploy and live verification.
+out of scope. Read-only D1 verification confirmed migrations 001–009, exactly
+the six expected default template slots, schema/index
+`idx_week_template_slots_area`, preserved 6 areas/1 location/3 pay
+categories/24 active profiles/3 pre-existing 2026-12-29 shifts/2 pre-existing
+manager sessions (`33`, `71`), and 0 leftover test data. Live HTTP API (16
+checks) and desktop 1280×800 + manager mobile 390×844 UI (16 checks) passed
+and cleaned up restoring baseline. Remaining human follow-up: subjective
+visual, keyboard and screen-reader review.
 
 Phase 14 manager-only Pay Categories page, default categories and mass
 employee assignment (RYA-99) is COMPLETE and released (main deploy of
@@ -103,14 +115,13 @@ accounts are provisioned (main `1185135`).
 
 ## Blocked
 
-None. (Board release gate confirmation is a waiting gate, not a blocker.)
+None.
 
 ## Fog
 
 None. Planning details are pinned in `SPEC.md` (AC-1–AC-69), `ANSWERS.md`
-(Q-001–Q-018), `ROADMAP.md` (phases 1–15) and `TASKS.md` (Phase 14 released
-2026-12-30 at `ab24253`; Phase 15 verified PASS at `b9a24bf`, pending Board
-release gate).
+(Q-001–Q-018), `ROADMAP.md` (phases 1–15) and `TASKS.md` (Phase 15 released
+2026-12-30 at `ff18833`).
 
 ## Completed
 

@@ -1476,24 +1476,35 @@ AC-59, AC-60, AC-61, AC-62, AC-63; cumulative regression of AC-1–AC-58.
 
 ## Phase 15: Schedule UX — Default Week Template, copy previous week, one-click clone, draft pruning and publish-all safeguard (RYA-104)
 
-**Status:** COMPLETE (implementation independently verified) — Independent
-Verifier PASS at `b9a24bf` (verify round 1; `.pipeline/verify-b9a24bf.md`;
-AC-64–AC-69 + cumulative regression AC-1..AC-63 met; 0 open findings; 2
-non-blocking advisories A1–A2; 0 verify ⇄ fix rounds used of 3).
-PR-readiness: merge-ready from independent verification evidence at `b9a24bf`.
-Board accepted the Zone 1 plan and pinned defaults in `ANSWERS.md` Q-018 via
-interaction `813a28d6-417d-4dfb-ae69-7200c667296e` (accepted
-2026-12-30T10:46:34Z). Acceptance contract + red tests `f26c337`,
-implementation `c161a33`, test-only fixture corrections `b9a24bf`; execution
-chain RYA-105 → RYA-106 → RYA-107 PASS (147/147 Node tests, 184/184 Playwright
-E2E). Docs PASS record committed on the phase branch; merge/push to `main`,
-Cloudflare production migration 009/deploy and live verification pending
-Board release gate.
+**Status:** COMPLETE and released — Independent Verifier PASS at `b9a24bf`
+(verify round 1; `.pipeline/verify-b9a24bf.md`; AC-64–AC-69 + cumulative
+regression AC-1..AC-63 met; 0 open findings; 2 non-blocking advisories A1–A2;
+0 verify ⇄ fix rounds used of 3). PR-readiness: merge-ready from independent
+verification evidence at `b9a24bf`. Board accepted the Zone 1 plan and pinned
+defaults in `ANSWERS.md` Q-018 via interaction
+`813a28d6-417d-4dfb-ae69-7200c667296e` (accepted 2026-12-30T10:46:34Z) and
+approved the release gate via interaction
+`1119596d-1678-4328-95bc-91b7c17a0093` (accepted 2026-12-30T12:27:06Z).
+Acceptance contract + red tests `f26c337`, implementation `c161a33`,
+test-only fixture corrections `b9a24bf`; execution chain RYA-105 → RYA-106 →
+RYA-107 PASS (147/147 Node tests, 184/184 Playwright E2E). Docs PASS record
+`ff18833` pushed to `main` (`387b2e3..ff18833`); GitHub Actions deploy run
+`52749882006` green after re-run (attempt 2: gate → remote D1 migration
+`009_phase15_week_shift_templates` applied `2026-12-30T12:32:11.830Z` →
+build/deploy `digipark` → `smoke:live`). Read-only D1 verification confirmed
+migrations 001–009, exactly the six expected default `week_template_slots`
+with exact times/breaks/active days, schema/index
+`idx_week_template_slots_area`, preserved 6 areas/1 location/3 pay
+categories/24 active profiles/3 pre-existing 2026-12-29 shifts (ids 34–36)/
+2 pre-existing manager sessions (`33`, `71`), and 0 leftover test data. Live
+HTTP API (16 checks) and desktop 1280×800 + manager mobile 390×844 UI (16
+checks) passed and cleaned up restoring baseline. Remaining human follow-up:
+subjective visual/keyboard/screen-reader review.
 
 **Branch:** `factory/phase-15-schedule-ux` (from `main` `387b2e3`, which
 includes the released Phase 14 completion record and migration 008; planning
 commit `d6a7c8e`, acceptance `f26c337`, implementation `c161a33`, test-only
-fixture corrections `b9a24bf`, docs PASS record)
+fixture corrections `b9a24bf`, docs PASS record `ff18833`)
 
 ### Outcome
 

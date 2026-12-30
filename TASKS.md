@@ -3,9 +3,7 @@
 ## Current phase
 
 **Phase 15 — Schedule UX: Default Week Template, copy previous week, one-click
-clone, draft pruning and publish-all safeguard (RYA-104)** — implementation
-independently verified PASS at `b9a24bf`; awaiting Board release gate for
-merge/push, Cloudflare production migration 009/deploy and live verification.
+clone, draft pruning and publish-all safeguard (RYA-104)** — COMPLETE.
 Branch `factory/phase-15-schedule-ux` from `main` `387b2e3` (which includes the
 released Phase 14 record and migration 008); planning commit `d6a7c8e`,
 acceptance contract + red tests `f26c337`, implementation `c161a33`,
@@ -15,9 +13,28 @@ Independent Verifier PASS + PR-readiness merge-ready
 0 open findings, 2 non-blocking advisories A1–A2, 0 verify ⇄ fix rounds used
 of 3; 147/147 Node tests, 184/184 Playwright E2E). Board accepted the Zone 1
 plan and pinned defaults (`ANSWERS.md` Q-018) via interaction
-`813a28d6-417d-4dfb-ae69-7200c667296e` on 2026-12-30T10:46:34Z. Release
-(merge/push, CI migration 009, deploy `digipark`, live smoke) remains behind a
-separate explicit Board gate.
+`813a28d6-417d-4dfb-ae69-7200c667296e` (accepted 2026-12-30T10:46:34Z) and
+approved the release gate via interaction
+`1119596d-1678-4328-95bc-91b7c17a0093` (accepted 2026-12-30T12:27:06Z).
+Docs PASS record `ff18833` pushed to `main` (`387b2e3..ff18833`); GitHub
+Actions deploy run `52749882006` green after re-run (attempt 2: gate →
+remote D1 migration `009_phase15_week_shift_templates` applied
+`2026-12-30T12:32:11.830Z` → build/deploy `digipark` → `smoke:live`).
+Read-only D1 verification: migrations 001–009 recorded, exactly the six
+expected default `week_template_slots` (Manager/Supervisor Mon–Fri,
+Birthday Party Fri–Sun, other four baseline areas Mon–Sun; times/breaks
+exact), schema columns and index `idx_week_template_slots_area`, 6 baseline
+areas, 1 location `Digipark Sydney`, 3 pay categories, 24 active profiles,
+3 pre-existing 2026-12-29 shifts (ids 34–36) preserved, 0 timesheet/clock/
+offer/pay-run rows, 0 leftover test areas/locations/shifts, 2 pre-existing
+manager sessions (`33`, `71`) preserved. Live HTTP API (16 checks) and desktop
+1280×800 + manager mobile 390×844 UI (16 checks) verification on
+`https://digipark.digipark.workers.dev` passed (RBAC 401/403, template
+CRUD/validation, load/copy dedupe+conflict summary, clone-as-unassigned-draft,
+draft quick delete, publish-all modes/counts/default assigned-only, mobile
+≥40px targets/no overflow, employee control privacy) and cleaned up
+restoring baseline. Remaining human follow-up: subjective visual, keyboard
+and screen-reader review.
 
 **Phase 14 — Manager-only Pay Categories page, default categories and mass
 employee assignment (RYA-99)** — COMPLETE. Branch
@@ -8115,7 +8132,7 @@ at the Zone 1 gate (accepted 2026-12-30T10:46:34Z):
    assessment-only PR-readiness PASS; release only after explicit Board release
    approval.
 
-## Phase 15 tasks (verified PASS at b9a24bf — pending Board release gate)
+## Phase 15 tasks (verified PASS at b9a24bf — released 2026-12-30)
 
 Phase 15 implements AC-64–AC-69 on branch `factory/phase-15-schedule-ux`
 from `main` `387b2e3` + planning commit `d6a7c8e` + acceptance contract/red
@@ -8935,13 +8952,27 @@ and cleanup.
   accept any different start/end with span ≤24h; Phase 15 has no overnight
   shifts and this is non-blocking, optional future hardening. A2 — planning
   status lines were pre-implementation; resolved by this docs PASS record.
-- **Release (pending Board release gate):** verified HEAD plus this docs PASS
-  record to be merged/pushed to `main`; GitHub Actions gate → remote D1
-  migration `009_phase15_week_shift_templates.sql` → build/deploy `digipark` →
-  `smoke:live` run to be watched; read-only D1 verification that migration 009
-  and exactly the six default template slots exist with existing data/custom
-  areas/24 profiles preserved; live desktop 1280px + manager mobile 390px
-  Week template/Load default shifts/Copy previous week/clone/draft quick
-  delete/publish-all modes/RBAC smoke checks on
-  `https://digipark.digipark.workers.dev` with cleanup restoring baseline;
-  live evidence to be recorded after execution.
+- **Release (completed 2026-12-30):** Board approved release gate via
+  interaction `1119596d-1678-4328-95bc-91b7c17a0093` (accepted
+  2026-12-30T12:27:06Z). Docs PASS record `ff18833` pushed to `main`
+  (`387b2e3..ff18833`); GitHub Actions deploy run `52749882006` green after
+  re-run (attempt 2: gate → remote D1 migration
+  `009_phase15_week_shift_templates` applied `2026-12-30T12:32:11.830Z` →
+  build/deploy `digipark` → `smoke:live`). Read-only D1 verification
+  (`.pipeline/live-phase15-d1-final.json`): migrations 001–009 recorded,
+  exactly six expected default template slots with exact times/breaks/active
+  days, `week_template_slots` schema/index `idx_week_template_slots_area`,
+  existing 6 areas/1 location/3 pay categories/24 active profiles/3
+  pre-existing 2026-12-29 shifts (ids 34–36)/2 pre-existing manager sessions
+  (`33`, `71`) preserved, 0 leftover test data. Live HTTP API (16 checks,
+  `.pipeline/live-phase15-api.log`) and desktop 1280×800 + manager mobile
+  390×844 UI (16 checks, `.pipeline/live-phase15-ui.log`) verification on
+  `https://digipark.digipark.workers.dev` passed (RBAC 401/403, template
+  CRUD/validation, Load default shifts 36 drafts, repeated dedupe 0/36,
+  cost `$0.00`/`0.00 hrs`, Copy previous week slots/assigned conflict summary,
+  clone unassigned draft, draft quick Delete, publish-all modes/counts/default
+  assigned-only, mobile ≥40px targets/no overflow, employee control privacy)
+  and cleaned up restoring baseline. First UI smoke attempt hit a smoke-script
+  assertion bug (expected assigned draft to lack quick Delete, contradicting
+  AC-67 and E2E); smoke assertion corrected and rerun passed 16/16. Remaining
+  human follow-up: subjective visual, keyboard and screen-reader review.
