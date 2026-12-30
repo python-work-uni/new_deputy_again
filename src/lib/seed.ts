@@ -1,5 +1,6 @@
 import { hashPassword } from "./password";
 import type { SqlDatabase, SqlStatement } from "./sql";
+import { DEFAULT_WEEK_TEMPLATE_SLOTS } from "./week-template-defaults";
 
 export const SEED_PASSWORD = "demo1234";
 
@@ -236,7 +237,31 @@ async function seedBaselineIfEmpty(db: SqlDatabase): Promise<void> {
   }
 
   const locationIds = new Map(SEED_LOCATIONS.map((location) => [location.name, location.id]));
-  const areaIds = new Map(SEED_AREAS.map((area) => [area.name, area.id]));
+  const areaIds = new Map<string, number>(
+    SEED_AREAS.map((area): [string, number] => [area.name, area.id]),
+  );
+
+  for (let index = 0; index < DEFAULT_WEEK_TEMPLATE_SLOTS.length; index += 1) {
+    const slot = DEFAULT_WEEK_TEMPLATE_SLOTS[index];
+    statements.push(
+      db
+        .prepare(
+          `INSERT INTO week_template_slots (
+             id, area_id, start_time, end_time, break_minutes, active_days, created_at, updated_at
+           ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+        )
+        .bind(
+          index + 1,
+          areaIds.get(slot.areaName)!,
+          slot.startTime,
+          slot.endTime,
+          slot.breakMinutes,
+          slot.activeDaysBits,
+          now,
+          now,
+        ),
+    );
+  }
 
   for (const person of SEED_STAFF) {
     statements.push(

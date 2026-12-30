@@ -10,6 +10,7 @@ import {
 } from "react";
 import { Modal } from "@/components/Modal";
 import { ShiftDialog } from "@/components/ShiftDialog";
+import { WeekTemplateDialog } from "@/components/WeekTemplateDialog";
 import {
   AreaDeleteDialog,
   areaUsageCounts,
@@ -375,6 +376,21 @@ export function ScheduleClient({
   const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const [assignFlow, setAssignFlow] = useState<AssignFlowState | null>(null);
   const [assignTrigger, setAssignTrigger] = useState<HTMLElement | null>(null);
+  const [actionStatus, setActionStatus] = useState<string | null>(null);
+  const [weekTemplateOpen, setWeekTemplateOpen] = useState(false);
+  const [weekTemplateTrigger, setWeekTemplateTrigger] = useState<HTMLElement | null>(null);
+  const [copyWeekOpen, setCopyWeekOpen] = useState(false);
+  const [copyWeekMode, setCopyWeekMode] = useState<"slots" | "assigned">("slots");
+  const [copyWeekError, setCopyWeekError] = useState<string | null>(null);
+  const [copyWeekBusy, setCopyWeekBusy] = useState(false);
+  const [copyWeekTrigger, setCopyWeekTrigger] = useState<HTMLElement | null>(null);
+  const [publishAllOpen, setPublishAllOpen] = useState(false);
+  const [publishAllMode, setPublishAllMode] = useState<
+    "assigned" | "assigned_and_delete_unassigned" | "all"
+  >("assigned");
+  const [publishAllError, setPublishAllError] = useState<string | null>(null);
+  const [publishAllBusy, setPublishAllBusy] = useState(false);
+  const [publishAllTrigger, setPublishAllTrigger] = useState<HTMLElement | null>(null);
 
   useEffect(() => {
     const media = window.matchMedia("(max-width: 767px)");
@@ -537,9 +553,141 @@ export function ScheduleClient({
     }
   }
 
-  async function publishAllDrafts() {
+  async function cloneShiftImmediately(shift: ShiftRecord) {
     setActionError(null);
+    try {
+      const response = await fetch(`/api/shifts/${shift.id}/clone`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: "{}",
+      });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) {
+        setActionError(data.error ?? "Could not copy the shift.");
+        return;
+      }
+      setReloadKey((key) => key + 1);
+    } catch {
+      setActionError("Network error: could not copy the shift right now. Check your connection.");
+    }
+  }
+
+  async function deleteShiftImmediately(shift: ShiftRecord) {
+    setActionError(null);
+    try {
+      const response = await fetch(`/api/shifts/${shift.id}`, { method: "DELETE" });
+      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      if (!response.ok) {
+        setActionError(data.error ?? "Could not delete the shift.");
+        return;
+      }
+      setReloadKey((key) => key + 1);
+    } catch {
+      setActionError("Network error: could not delete the shift right now. Check your connection.");
+    }
+  }
+
+  async function loadDefaultShiftsNow() {
+    setActionError(null);
+    setActionStatus(null);
+    if (targetLocationId === null) {
+      setActionError("Select a location before loading default shifts.");
+      return;
+    }
     setBusyAction(true);
+    try {
+      const response = await fetch("/api/schedule/load-defaults", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ weekStart, locationId: targetLocationId }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        createdCount?: number;
+        skippedCount?: number;
+        error?: string;
+      };
+      if (!response.ok) {
+        setActionError(data.error ?? "Could not load default shifts.");
+        return;
+      }
+      setActionStatus(
+        `Loaded default shifts: created ${Number(data.createdCount ?? 0)}, skipped ${Number(data.skippedCount ?? 0)}.`,
+      );
+      setReloadKey((key) => key + 1);
+    } catch {
+      setActionError(
+        "Network error: could not load default shifts right now. Check your connection.",
+      );
+    } finally {
+      setBusyAction(false);
+    }
+  }
+
+  function openCopyWeekDialog(trigger: HTMLElement) {
+    setCopyWeekTrigger(trigger);
+    setCopyWeekMode("slots");
+    setCopyWeekError(null);
+    setCopyWeekOpen(true);
+  }
+
+  async function confirmCopyWeek() {
+    setCopyWeekError(null);
+    if (targetLocationId === null) {
+      setCopyWeekError("Select a location before copying the previous week.");
+      return;
+    }
+    setCopyWeekBusy(true);
+    try {
+      const response = await fetch("/api/schedule/copy-week", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          weekStart,
+          locationId: targetLocationId,
+          mode: copyWeekMode,
+        }),
+      });
+      const data = (await response.json().catch(() => ({}))) as {
+        createdCount?: number;
+        skippedExistingCount?: number;
+        unassigned?: Array<{ employeeName?: string; reason?: string }>;
+        error?: string;
+      };
+      if (!response.ok) {
+        setCopyWeekError(data.error ?? "Could not copy the previous week.");
+        return;
+      }
+      setCopyWeekOpen(false);
+      setActionError(null);
+      let summary = `Copied previous week: created ${Number(data.createdCount ?? 0)}, skipped ${Number(data.skippedExistingCount ?? 0)}.`;
+      if (Array.isArray(data.unassigned) && data.unassigned.length > 0) {
+        summary += ` Unassigned: ${data.unassigned
+          .map((item) => `${item.employeeName ?? "Employee"} (${item.reason ?? "conflict"})`)
+          .join(", ")}.`;
+      }
+      setActionStatus(summary);
+      setReloadKey((key) => key + 1);
+    } catch {
+      setCopyWeekError(
+        "Network error: could not copy the previous week right now. Check your connection.",
+      );
+    } finally {
+      setCopyWeekBusy(false);
+    }
+  }
+
+  async function submitPublishAll(
+    mode: "assigned" | "assigned_and_delete_unassigned" | "all",
+    fromDialog: boolean,
+  ) {
+    if (fromDialog) {
+      setPublishAllError(null);
+    } else {
+      setActionError(null);
+      setActionStatus(null);
+    }
+    setBusyAction(true);
+    setPublishAllBusy(true);
     try {
       const response = await fetch("/api/shifts/publish-all", {
         method: "POST",
@@ -547,19 +695,57 @@ export function ScheduleClient({
         body: JSON.stringify({
           weekStart,
           ...(locationId ? { locationId: Number(locationId) } : {}),
+          mode,
         }),
       });
-      const data = (await response.json().catch(() => ({}))) as { error?: string };
+      const data = (await response.json().catch(() => ({}))) as {
+        published?: number;
+        assignedPublished?: number;
+        openPublished?: number;
+        unassignedDeleted?: number;
+        unassignedRemaining?: number;
+        error?: string;
+      };
       if (!response.ok) {
-        setActionError(data.error ?? "Could not publish drafts.");
+        const message = data.error ?? "Could not publish drafts.";
+        if (fromDialog) {
+          setPublishAllError(message);
+        } else {
+          setActionError(message);
+        }
         return;
       }
+      setPublishAllOpen(false);
+      setPublishAllError(null);
+      setActionError(null);
+      setActionStatus(
+        `Published ${Number(data.published ?? 0)} drafts (${Number(data.assignedPublished ?? 0)} assigned, ${Number(data.openPublished ?? 0)} open; ${Number(data.unassignedDeleted ?? 0)} unassigned deleted, ${Number(data.unassignedRemaining ?? 0)} remaining).`,
+      );
       setReloadKey((key) => key + 1);
     } catch {
-      setActionError("Network error: could not publish drafts right now. Check your connection.");
+      const message =
+        "Network error: could not publish drafts right now. Check your connection.";
+      if (fromDialog) {
+        setPublishAllError(message);
+      } else {
+        setActionError(message);
+      }
     } finally {
       setBusyAction(false);
+      setPublishAllBusy(false);
     }
+  }
+
+  function handlePublishAllClick(trigger: HTMLElement) {
+    setActionError(null);
+    if (unassignedDrafts === 0) {
+      void submitPublishAll("assigned", false);
+      return;
+    }
+    setPublishAllTrigger(trigger);
+    setPublishAllMode("assigned");
+    setPublishAllError(null);
+    setPublishAllOpen(true);
   }
 
   async function assignShift(
@@ -589,6 +775,27 @@ export function ScheduleClient({
 
   const weekEnd = addDays(weekStart, 6);
   const needle = search.trim().toLowerCase();
+  const scheduleWeekShifts = useMemo(() => {
+    if (!schedule) return [];
+    return schedule.shifts.filter((shift) => shift.date >= weekStart && shift.date <= weekEnd);
+  }, [schedule, weekStart, weekEnd]);
+  const targetLocationId = locationId
+    ? Number(locationId)
+    : initialLocations[0]
+      ? Number(initialLocations[0].id)
+      : null;
+  const targetLocationName =
+    targetLocationId === null
+      ? ""
+      : initialLocations.find((location) => Number(location.id) === targetLocationId)?.name ?? "";
+  const assignedDrafts = scheduleWeekShifts.filter(
+    (shift) => shift.status === "draft" && shift.employeeId !== null,
+  ).length;
+  const unassignedDrafts = scheduleWeekShifts.filter(
+    (shift) => shift.status === "draft" && shift.employeeId === null,
+  ).length;
+  const assignedDraftCount = assignedDrafts;
+  const unassignedDraftCount = unassignedDrafts;
   const filteredShifts = useMemo(() => {
     if (!schedule) return [];
     const inWeek = schedule.shifts.filter((shift) => shift.date >= weekStart && shift.date <= weekEnd);
@@ -966,24 +1173,40 @@ export function ScheduleClient({
 
   function renderShiftBlock(shift: ShiftRecord) {
     const dropKey = `shift-${shift.id}`;
+    const isEmptySlot = shift.employeeId === null && shift.status === "draft";
+    const canQuickDelete = shift.status === "draft" && shift.hasLinkedTimesheets === false;
     return (
       <div
         key={shift.id}
-        className="hl-sched-block"
+        className={`hl-sched-block${isEmptySlot ? " hl-sched-block-empty" : ""}`}
         data-testid="shift-block"
         data-shift-id={shift.id}
         data-date={shift.date}
         data-status={shift.status}
         data-open={shift.employeeId === null ? "true" : "false"}
+        data-empty-slot={isEmptySlot ? "true" : undefined}
         {...(shift.employeeId !== null ? { "data-employee-id": shift.employeeId } : {})}
         data-warning={shift.warnings.length > 0 ? "true" : "false"}
         data-drag-over={isManager && dragOverKey === dropKey ? "true" : undefined}
+        onClick={
+          isManager
+            ? () => {
+                setManageOpen(false);
+                setDialog({ mode: "edit", shift });
+              }
+            : undefined
+        }
         onDragEnter={isManager ? (event) => handleDragEnter(event, dropKey) : undefined}
         onDragOver={isManager ? (event) => handleDragOver(event, dropKey) : undefined}
         onDragLeave={isManager ? (event) => handleDragLeave(event, dropKey) : undefined}
         onDrop={isManager ? (event) => void dropAssignOnShift(event, shift) : undefined}
       >
         <span className="hl-sched-block-name">{shift.employeeId === null ? "Open" : shift.employeeName}</span>
+        {isEmptySlot ? (
+          <span className="hl-empty-slot-badge" data-testid="empty-slot-badge">
+            Empty slot
+          </span>
+        ) : null}
         <span className="hl-sched-block-time">
           {formatTime12h(shift.startTime)} – {formatTime12h(shift.endTime)}
         </span>
@@ -999,25 +1222,57 @@ export function ScheduleClient({
           <div className="hl-sched-block-actions">
             <button
               type="button"
-              className="hl-btn hl-btn-secondary"
-              onClick={() => {
+              className="hl-shift-action"
+              data-testid="copy-shift"
+              aria-label="Copy"
+              title="Copy"
+              onClick={(event) => {
+                event.stopPropagation();
+                void cloneShiftImmediately(shift);
+              }}
+            >
+              <span aria-hidden="true">⧉</span>
+            </button>
+            {canQuickDelete ? (
+              <button
+                type="button"
+                className="hl-shift-action hl-shift-action-danger"
+                data-testid="delete-shift"
+                aria-label="Delete"
+                title="Delete"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  void deleteShiftImmediately(shift);
+                }}
+              >
+                <span aria-hidden="true">✕</span>
+              </button>
+            ) : null}
+            <button
+              type="button"
+              className="hl-shift-action"
+              aria-label="Edit"
+              title="Edit"
+              onClick={(event) => {
+                event.stopPropagation();
                 setManageOpen(false);
                 setDialog({ mode: "edit", shift });
               }}
             >
-              Edit
+              <span aria-hidden="true">✎</span>
             </button>
             <button
               type="button"
-              className="hl-btn hl-btn-secondary"
+              className="hl-shift-action"
               data-testid="assign-shift"
               aria-label="Assign"
+              title="Assign"
               onClick={(event) => {
                 event.stopPropagation();
                 openAssignChooser(shift, event.currentTarget);
               }}
             >
-              Assign
+              <span aria-hidden="true">＋</span>
             </button>
           </div>
         ) : null}
@@ -1199,6 +1454,8 @@ export function ScheduleClient({
   function renderMobileShiftRow(shift: ShiftRecord) {
     const areaName = shift.areaName;
     const unassigned = shift.employeeId === null;
+    const isEmptySlot = shift.employeeId === null && shift.status === "draft";
+    const canQuickDelete = shift.status === "draft" && shift.hasLinkedTimesheets === false;
     const rowContent = (
       <>
         <span
@@ -1209,6 +1466,11 @@ export function ScheduleClient({
         </span>
         <span className="hl-dep-shift-copy">
           <strong>{unassigned ? "Open Shift" : shift.employeeName}</strong>
+          {isEmptySlot ? (
+            <span className="hl-empty-slot-badge" data-testid="empty-slot-badge">
+              Empty slot
+            </span>
+          ) : null}
           <span>
             {formatTime12h(shift.startTime)} - {formatTime12h(shift.endTime)} at {areaName}
           </span>
@@ -1228,6 +1490,7 @@ export function ScheduleClient({
       "data-shift-id": shift.id,
       "data-status": shift.status,
       "data-open": shift.employeeId === null ? "true" : "false",
+      "data-empty-slot": isEmptySlot ? "true" : undefined,
       "data-warning": shift.warnings.length > 0 ? "true" : "false",
       ...(shift.employeeId !== null ? { "data-employee-id": shift.employeeId } : {}),
     } as const;
@@ -1236,7 +1499,7 @@ export function ScheduleClient({
         <Link
           key={shift.id}
           href={`/shifts/${shift.id}`}
-          className="hl-mobile-shift hl-dep-shift-row"
+          className={`hl-mobile-shift hl-dep-shift-row${isEmptySlot ? " hl-mobile-shift-empty" : ""}`}
           {...rowAttrs}
         >
           {rowContent}
@@ -1246,30 +1509,63 @@ export function ScheduleClient({
     return (
       <div
         key={shift.id}
-        className="hl-mobile-shift hl-dep-shift-row hl-dep-shift-row-manager"
+        className={`hl-mobile-shift hl-dep-shift-row hl-dep-shift-row-manager${isEmptySlot ? " hl-mobile-shift-empty" : ""}`}
         {...rowAttrs}
       >
         <Link href={`/shifts/${shift.id}`} className="hl-dep-shift-main">
           {rowContent}
         </Link>
-        <button
-          type="button"
-          className="hl-dep-assign-btn"
-          data-testid="assign-shift"
-          aria-label="Assign"
-          onClick={(event) => {
-            event.stopPropagation();
-            openAssignChooser(shift, event.currentTarget);
-          }}
-        >
-          Assign
-        </button>
+        <div className="hl-dep-shift-actions">
+          <button
+            type="button"
+            className="hl-dep-assign-btn hl-shift-action"
+            data-testid="copy-shift"
+            aria-label="Copy"
+            title="Copy"
+            onClick={(event) => {
+              event.stopPropagation();
+              void cloneShiftImmediately(shift);
+            }}
+          >
+            Copy
+          </button>
+          {canQuickDelete ? (
+            <button
+              type="button"
+              className="hl-dep-assign-btn hl-shift-action hl-shift-action-danger"
+              data-testid="delete-shift"
+              aria-label="Delete"
+              title="Delete"
+              onClick={(event) => {
+                event.stopPropagation();
+                void deleteShiftImmediately(shift);
+              }}
+            >
+              Delete
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="hl-dep-assign-btn hl-shift-action"
+            data-testid="assign-shift"
+            aria-label="Assign"
+            title="Assign"
+            onClick={(event) => {
+              event.stopPropagation();
+              openAssignChooser(shift, event.currentTarget);
+            }}
+          >
+            Assign
+          </button>
+        </div>
       </div>
     );
   }
 
   function renderMobileWeekBlock(shift: ShiftRecord) {
     const unassigned = shift.employeeId === null;
+    const isEmptySlot = shift.employeeId === null && shift.status === "draft";
+    const canQuickDelete = shift.status === "draft" && shift.hasLinkedTimesheets === false;
     const content = (
       <>
         <span>{compactTime(shift.startTime)}</span>
@@ -1284,36 +1580,84 @@ export function ScheduleClient({
         ) : pendingDates.includes(shift.date) ? (
           <span className="hl-dep-block-badge hl-dep-badge-pending">PENDING</span>
         ) : null}
+        {isEmptySlot ? (
+          <span className="hl-empty-slot-badge" data-testid="empty-slot-badge">
+            Empty slot
+          </span>
+        ) : null}
       </>
     );
     const attrs = {
       "data-testid": "deputy-week-block",
       "data-shift-id": shift.id,
+      "data-status": shift.status,
+      "data-open": shift.employeeId === null ? "true" : "false",
+      "data-empty-slot": isEmptySlot ? "true" : undefined,
     } as const;
     if (!isManager) {
       return (
-        <Link key={shift.id} href={`/shifts/${shift.id}`} className="hl-dep-week-block" {...attrs}>
+        <Link
+          key={shift.id}
+          href={`/shifts/${shift.id}`}
+          className={`hl-dep-week-block${isEmptySlot ? " hl-week-block-empty" : ""}`}
+          {...attrs}
+        >
           {content}
         </Link>
       );
     }
     return (
-      <div key={shift.id} className="hl-dep-week-block hl-dep-week-block-manager" {...attrs}>
+      <div
+        key={shift.id}
+        className={`hl-dep-week-block hl-dep-week-block-manager${isEmptySlot ? " hl-week-block-empty" : ""}`}
+        {...attrs}
+      >
         <Link href={`/shifts/${shift.id}`} className="hl-dep-week-link">
           {content}
         </Link>
-        <button
-          type="button"
-          className="hl-dep-week-assign"
-          data-testid="assign-shift"
-          aria-label="Assign"
-          onClick={(event) => {
-            event.stopPropagation();
-            openAssignChooser(shift, event.currentTarget);
-          }}
-        >
-          Assign
-        </button>
+        <div className="hl-dep-week-actions">
+          <button
+            type="button"
+            className="hl-dep-week-assign hl-shift-action"
+            data-testid="copy-shift"
+            aria-label="Copy"
+            title="Copy"
+            onClick={(event) => {
+              event.stopPropagation();
+              void cloneShiftImmediately(shift);
+            }}
+          >
+            Copy
+          </button>
+          {canQuickDelete ? (
+            <button
+              type="button"
+              className="hl-dep-week-assign hl-shift-action hl-shift-action-danger"
+              data-testid="delete-shift"
+              aria-label="Delete"
+              title="Delete"
+              onClick={(event) => {
+                event.stopPropagation();
+                void deleteShiftImmediately(shift);
+              }}
+            >
+              Delete
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className="hl-dep-week-assign hl-shift-action"
+            data-testid="assign-shift"
+            aria-label="Assign"
+            title="Assign"
+            onClick={(event) => {
+              event.stopPropagation();
+              openAssignChooser(shift, event.currentTarget);
+            }}
+          >
+            Assign
+          </button>
+        </div>
       </div>
     );
   }
@@ -1545,18 +1889,32 @@ export function ScheduleClient({
       >
         <div className="hl-manage-areas-head">
           <h2 className="hl-card-title">Shift areas</h2>
-          <button
-            type="button"
-            className="hl-btn hl-btn-primary"
-            onClick={() => {
-              setShowAreaForm(true);
-              setAreaFormError(null);
-              setAreaFormName("");
-              setAreaFormColour("#3d1cba");
-            }}
-          >
-            Add area
-          </button>
+          <div className="hl-manage-areas-actions">
+            <button
+              type="button"
+              className="hl-btn hl-btn-secondary"
+              data-testid="manage-week-template-button"
+              onClick={(event) => {
+                void refreshAreas();
+                setWeekTemplateTrigger(event.currentTarget);
+                setWeekTemplateOpen(true);
+              }}
+            >
+              Week template
+            </button>
+            <button
+              type="button"
+              className="hl-btn hl-btn-primary"
+              onClick={() => {
+                setShowAreaForm(true);
+                setAreaFormError(null);
+                setAreaFormName("");
+                setAreaFormColour("#3d1cba");
+              }}
+            >
+              Add area
+            </button>
+          </div>
         </div>
         {areaActionError ? (
           <div className="hl-alert" role="alert">
@@ -1771,8 +2129,50 @@ export function ScheduleClient({
         </div>
       ) : null}
       {actionError ? (
-        <div className="hl-alert" role="alert">
+        <div className="hl-alert" role="alert" data-testid="schedule-action-alert">
           {actionError}
+        </div>
+      ) : null}
+      {actionStatus ? (
+        <div className="hl-success" role="status" data-testid="schedule-action-status">
+          {actionStatus}
+        </div>
+      ) : null}
+
+      {isManager && schedule !== null && scheduleWeekShifts.length === 0 ? (
+        <div
+          className="hl-empty-week-banner"
+          data-testid="empty-week-banner"
+          aria-label="Empty week"
+        >
+          <div className="hl-empty-week-copy">
+            <strong>No shifts scheduled for this week.</strong>
+            <span>
+              Target location:{" "}
+              <span data-testid="empty-week-target-location">
+                {targetLocationName || "Select a location"}
+              </span>
+            </span>
+          </div>
+          <div className="hl-form-actions">
+            <button
+              type="button"
+              className="hl-btn hl-btn-primary"
+              data-testid="empty-week-load-defaults-button"
+              disabled={busyAction}
+              onClick={() => void loadDefaultShiftsNow()}
+            >
+              Load default shifts
+            </button>
+            <button
+              type="button"
+              className="hl-btn hl-btn-secondary"
+              data-testid="empty-week-copy-previous-week-button"
+              onClick={(event) => openCopyWeekDialog(event.currentTarget)}
+            >
+              Copy previous week
+            </button>
+          </div>
         </div>
       ) : null}
 
@@ -1813,6 +2213,35 @@ export function ScheduleClient({
             <>
               <button
                 type="button"
+                className="hl-btn hl-btn-secondary"
+                data-testid="week-template-button"
+                onClick={(event) => {
+                  void refreshAreas();
+                  setWeekTemplateTrigger(event.currentTarget);
+                  setWeekTemplateOpen(true);
+                }}
+              >
+                Week template
+              </button>
+              <button
+                type="button"
+                className="hl-btn hl-btn-secondary"
+                data-testid="load-default-shifts-button"
+                disabled={busyAction}
+                onClick={() => void loadDefaultShiftsNow()}
+              >
+                Load default shifts
+              </button>
+              <button
+                type="button"
+                className="hl-btn hl-btn-secondary"
+                data-testid="copy-previous-week-button"
+                onClick={(event) => openCopyWeekDialog(event.currentTarget)}
+              >
+                Copy previous week
+              </button>
+              <button
+                type="button"
                 className="hl-btn hl-btn-primary"
                 onClick={() => {
                   setManageOpen(false);
@@ -1832,7 +2261,7 @@ export function ScheduleClient({
                 type="button"
                 className="hl-btn hl-btn-secondary"
                 disabled={busyAction}
-                onClick={publishAllDrafts}
+                onClick={(event) => handlePublishAllClick(event.currentTarget)}
               >
                 Publish all drafts
               </button>
@@ -2235,6 +2664,150 @@ export function ScheduleClient({
               </div>
             </div>
           )}
+        </Modal>
+      ) : null}
+      {weekTemplateOpen && isManager ? (
+        <WeekTemplateDialog
+          key="week-template-dialog"
+          areas={areas}
+          onClose={() => setWeekTemplateOpen(false)}
+          returnFocusTo={weekTemplateTrigger}
+        />
+      ) : null}
+      {copyWeekOpen && isManager ? (
+        <Modal
+          key="copy-week-dialog"
+          title="Copy previous week"
+          onClose={() => setCopyWeekOpen(false)}
+          testId="copy-week-dialog"
+          returnFocusTo={copyWeekTrigger}
+        >
+          <div className="hl-stack">
+            {copyWeekError ? (
+              <div className="hl-alert" role="alert">
+                {copyWeekError}
+              </div>
+            ) : null}
+            <div className="hl-dialog-section" data-testid="copy-week-target-summary">
+              <strong>Target week</strong>
+              <span>{targetLocationName || "Select a location"}</span>
+              <span>
+                {weekStart} – {weekEnd}
+              </span>
+            </div>
+            <fieldset className="hl-week-template-days">
+              <legend>Copy mode</legend>
+              <label className="hl-radio-row">
+                <input
+                  type="radio"
+                  name="copy-week-mode"
+                  value="slots"
+                  checked={copyWeekMode === "slots"}
+                  onChange={() => setCopyWeekMode("slots")}
+                />
+                Slots only (Recommended)
+              </label>
+              <label className="hl-radio-row">
+                <input
+                  type="radio"
+                  name="copy-week-mode"
+                  value="assigned"
+                  checked={copyWeekMode === "assigned"}
+                  onChange={() => setCopyWeekMode("assigned")}
+                />
+                Include assigned staff
+              </label>
+            </fieldset>
+            <div className="hl-form-actions">
+              <button
+                type="button"
+                className="hl-btn hl-btn-primary"
+                data-testid="confirm-copy-week"
+                disabled={copyWeekBusy}
+                onClick={() => void confirmCopyWeek()}
+              >
+                Confirm copy
+              </button>
+              <button
+                type="button"
+                className="hl-btn hl-btn-secondary"
+                onClick={() => setCopyWeekOpen(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
+        </Modal>
+      ) : null}
+      {publishAllOpen && isManager ? (
+        <Modal
+          key="publish-all-dialog"
+          title="Publish all drafts"
+          onClose={() => setPublishAllOpen(false)}
+          testId="publish-all-dialog"
+          returnFocusTo={publishAllTrigger}
+        >
+          <div className="hl-stack">
+            {publishAllError ? (
+              <div className="hl-alert" role="alert">
+                {publishAllError}
+              </div>
+            ) : null}
+            <div className="hl-dialog-section" data-testid="publish-all-counts">
+              {`${assignedDraftCount} assigned ${assignedDraftCount === 1 ? "draft" : "drafts"}, ${unassignedDraftCount} unassigned ${unassignedDraftCount === 1 ? "draft" : "drafts"}`}
+            </div>
+            <fieldset className="hl-week-template-days">
+              <legend>Publish options</legend>
+              <label className="hl-radio-row">
+                <input
+                  type="radio"
+                  name="publish-all-mode"
+                  value="assigned"
+                  checked={publishAllMode === "assigned"}
+                  onChange={() => setPublishAllMode("assigned")}
+                />
+                Publish assigned shifts only
+              </label>
+              <label className="hl-radio-row">
+                <input
+                  type="radio"
+                  name="publish-all-mode"
+                  value="assigned_and_delete_unassigned"
+                  checked={publishAllMode === "assigned_and_delete_unassigned"}
+                  onChange={() => setPublishAllMode("assigned_and_delete_unassigned")}
+                />
+                {"Publish assigned shifts & delete unassigned drafts"}
+              </label>
+              <label className="hl-radio-row">
+                <input
+                  type="radio"
+                  name="publish-all-mode"
+                  value="all"
+                  checked={publishAllMode === "all"}
+                  onChange={() => setPublishAllMode("all")}
+                />
+                Publish all (including unassigned as Open shifts)
+              </label>
+            </fieldset>
+            <div className="hl-form-actions">
+              <button
+                type="button"
+                className="hl-btn hl-btn-primary"
+                data-testid="confirm-publish-all"
+                disabled={publishAllBusy}
+                onClick={() => void submitPublishAll(publishAllMode, true)}
+              >
+                Confirm publish
+              </button>
+              <button
+                type="button"
+                className="hl-btn hl-btn-secondary"
+                onClick={() => setPublishAllOpen(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </div>
         </Modal>
       ) : null}
       {review?.kind === "offer" ? (

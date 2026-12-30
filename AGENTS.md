@@ -44,8 +44,9 @@ npm run test:e2e
   `npm run preview:worker` serves the built Worker on port 3109 against local
   D1 state (`HARBOURLINE_WORKER_STATE_DIR`, default `.tmp/worker-state`);
   `npm run db:migrate:local` / `npm run db:migrate:remote` apply the
-  D1-compatible `migrations/001`–`008` (including `007_phase13_location.sql`
-  and `008_phase14_pay_categories.sql`); `npm run bootstrap:manager -- --local`
+  D1-compatible `migrations/001`–`009` (including `007_phase13_location.sql`,
+  `008_phase14_pay_categories.sql` and
+  `009_phase15_week_shift_templates.sql`); `npm run bootstrap:manager -- --local`
   / `--remote` creates the one private production manager from
   `BOOTSTRAP_MANAGER_EMAIL` + `BOOTSTRAP_MANAGER_PASSWORD` or
   `BOOTSTRAP_MANAGER_PASSWORD_HASH`; `npm run provision:staff -- --local` /
@@ -77,14 +78,22 @@ npm run test:e2e
   dashboard).
 - `scripts/` — `reset-db.ts` (`npm run db:reset`) plus Phase 7 Worker D1
   migration, production bootstrap, local preview and live smoke scripts.
-- `migrations/` — canonical D1-compatible SQL schema migrations `001`–`008`
+- `migrations/` — canonical D1-compatible SQL schema migrations `001`–`009`
   (Phase 12 adds `006_phase12_schedule_areas.sql`; Phase 13 adds
   `007_phase13_location.sql`, consolidating legacy `Kestrel Pavilion` /
   `North Quay` locations to the single `Digipark Sydney` baseline in place;
   Phase 14 adds `008_phase14_pay_categories.sql` creating `pay_categories`,
   nullable `employee_profiles.pay_category_id` + index and baseline-guarded
   default categories while leaving existing staff unassigned and rates
-  unchanged).
+  unchanged; Phase 15 adds `009_phase15_week_shift_templates.sql` creating
+  `week_template_slots` with six baseline-guarded default template slots).
+- Phase 15 Schedule UX routes — manager-only `/api/week-template` (GET/POST and
+  `/api/week-template/[id]` PATCH/DELETE), `/api/schedule/load-defaults`,
+  `/api/schedule/copy-week`, `/api/shifts/[id]/clone` and the extended
+  `/api/shifts/publish-all` safeguard modes; pure helpers live in
+  `src/lib/schedule-template.ts`, template storage in
+  `src/lib/week-template-store.ts`, and the Week template dialog in
+  `src/components/WeekTemplateDialog.tsx`.
 - `docs/CLOUDFLARE_DEPLOYMENT.md` — Cloudflare Workers + D1 deployment,
   bootstrap, rollback, secret rotation and emergency lockout runbook.
 - `.github/workflows/deploy.yml` — fail-closed gate + migrate + build + deploy

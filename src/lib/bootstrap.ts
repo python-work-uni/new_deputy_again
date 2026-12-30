@@ -1,5 +1,6 @@
 import { hashPassword } from "./password";
 import type { SqlDatabase, SqlStatement } from "./sql";
+import { DEFAULT_WEEK_TEMPLATE_SLOTS } from "./week-template-defaults";
 
 const SCRYPT_HASH_PATTERN = /^scrypt\$[0-9a-f]{32}\$[0-9a-f]{128}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -99,6 +100,19 @@ export async function bootstrapProductionManager(
   const startDate = now.slice(0, 10);
   const statements: SqlStatement[] = [];
 
+  if (hasBaseline) {
+    const existingLocation = await db
+      .prepare("SELECT id FROM locations ORDER BY id ASC LIMIT 1")
+      .first<{ id: number }>();
+    if (!existingLocation) {
+      statements.push(
+        db
+          .prepare("INSERT INTO locations (id, name, address, state) VALUES (?, ?, ?, ?)")
+          .bind(1, "Digipark Sydney", "1 Harbour Esplanade", "NSW"),
+      );
+    }
+  }
+
   if (!hasBaseline) {
     statements.push(
       db
@@ -152,6 +166,27 @@ export async function bootstrapProductionManager(
         )
         .bind(now, now),
     );
+    for (let index = 0; index < DEFAULT_WEEK_TEMPLATE_SLOTS.length; index += 1) {
+      const slot = DEFAULT_WEEK_TEMPLATE_SLOTS[index];
+      statements.push(
+        db
+          .prepare(
+            `INSERT INTO week_template_slots (
+               id, area_id, start_time, end_time, break_minutes, active_days, created_at, updated_at
+             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+          )
+          .bind(
+            index + 1,
+            index + 1,
+            slot.startTime,
+            slot.endTime,
+            slot.breakMinutes,
+            slot.activeDaysBits,
+            now,
+            now,
+          ),
+      );
+    }
   }
 
   const userIndex = statements.length;

@@ -1,6 +1,6 @@
 import { getDb } from "./db";
 import { ApiError } from "./errors";
-import { getBusinessSettings, getStaffById } from "./store";
+import { getBusinessSettings, getStaffById, locationExists } from "./store";
 import { notificationStatement } from "./notifications-store";
 import {
   getOwnUnavailableForWeek,
@@ -9,14 +9,24 @@ import {
 } from "./availability-store";
 import {
   addDays,
+  formatsValidDate,
   intervalsOverlap,
   shiftDurationMinutes,
   validateShiftTiming,
+  weekdayIndexMondayFirst,
 } from "./rostering";
 import {
   computeScheduleCosts,
   type ScheduleCosts,
 } from "./schedule-cost";
+import {
+  dedupeTemplateCandidates,
+  expandTemplateSlotsForWeek,
+  resolveCopyWeekAssignee,
+  templateSlotIdentity,
+} from "./schedule-template";
+import { listWeekTemplateSlots } from "./week-template-store";
+import { expectEnum, expectInteger, rejectUnknownKeys } from "./validation";
 import type {
   OpenShiftRequestRecord,
   ScheduleLeaveEntry,
@@ -504,6 +514,39 @@ export async function duplicateShift(
   return { shift, warnings: shift.warnings };
 }
 
+export async function cloneShift(
+  sourceId: number,
+): Promise<{ shift: ShiftRecord; warnings: ShiftWarning[] }> {
+  if (!Number.isSafeInteger(sourceId) || sourceId <= 0) {
+    throw new ApiError(400, "Invalid shift id");
+  }
+  const existing = await getShiftRowById(sourceId);
+  if (!existing) throw new ApiError(404, "Shift not found");
+  const db = await getDb();
+  const now = new Date().toISOString();
+  const [inserted] = await db.batch([
+    db
+      .prepare(
+        `INSERT INTO shifts (employee_id, location_id, area_id, work_date, start_time, end_time,
+                             break_minutes, notes, status, created_at, updated_at)
+         VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`,
+      )
+      .bind(
+        Number(existing.location_id),
+        Number(existing.area_id),
+        String(existing.work_date),
+        String(existing.start_time),
+        String(existing.end_time),
+        Number(existing.break_minutes),
+        String(existing.notes ?? ""),
+        now,
+        now,
+      ),
+  ]);
+  const shift = (await getShiftById(Number(inserted?.lastInsertRowid ?? 0)))!;
+  return { shift, warnings: [] };
+}
+
 export async function deleteShift(shiftId: number): Promise<{ ok: true }> {
   const existing = await getShiftRowById(shiftId);
   if (!existing) throw new ApiError(404, "Shift not found");
@@ -609,6 +652,370 @@ export async function unpublishShift(
   return { shift, warnings: shift.warnings };
 }
 
+function requireValidWeekStart(value: unknown): string {
+  if (
+    typeof value !== "string" ||
+    !formatsValidDate(value) ||
+    weekdayIndexMondayFirst(value) !== 0
+  ) {
+    throw new ApiError(400, "weekStart must be a valid Monday date (YYYY-MM-DD)");
+  }
+  return value;
+}
+
+function requireMutationBody(input: unknown, allowed: readonly string[]): Record<string, unknown> {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) {
+    throw new ApiError(400, "Request body must be a JSON object");
+  }
+  const body = input as Record<string, unknown>;
+  rejectUnknownKeys(body, allowed);
+  return body;
+}
+
+async function requireExistingLocation(value: unknown): Promise<number> {
+  const locationId = expectInteger(value, "locationId", { min: 1 });
+  if (!Number.isSafeInteger(locationId)) {
+    throw new ApiError(400, "locationId must be a positive integer");
+  }
+  if (!(await locationExists(locationId))) {
+    throw new ApiError(400, "Location does not exist");
+  }
+  return locationId;
+}
+
+export async function loadDefaultShifts(input: {
+  weekStart: string;
+  locationId: number;
+}): Promise<{ createdCount: number; skippedCount: number; shifts: ShiftRecord[] }> {
+  const body = requireMutationBody(input, ["weekStart", "locationId"]);
+  const weekStart = requireValidWeekStart(body.weekStart);
+  const locationId = await requireExistingLocation(body.locationId);
+  const weekEnd = addDays(weekStart, 6);
+  const slots = await listWeekTemplateSlots();
+  const expanded = expandTemplateSlotsForWeek(weekStart, slots).map((candidate) => ({
+    locationId,
+    ...candidate,
+  }));
+  const db = await getDb();
+  const existingRows = await db
+    .prepare(
+      `SELECT location_id, work_date, area_id, start_time, end_time, break_minutes
+         FROM shifts
+        WHERE location_id = ? AND work_date >= ? AND work_date <= ?`,
+    )
+    .bind(locationId, weekStart, weekEnd)
+    .all<Row>();
+  const existing = existingRows.map((row) => ({
+    locationId: Number(row.location_id),
+    date: String(row.work_date),
+    areaId: Number(row.area_id),
+    startTime: String(row.start_time),
+    endTime: String(row.end_time),
+    breakMinutes: Number(row.break_minutes),
+  }));
+  const { toCreate, skippedCount } = dedupeTemplateCandidates(expanded, existing);
+  if (toCreate.length === 0) {
+    return { createdCount: 0, skippedCount, shifts: [] };
+  }
+  const now = new Date().toISOString();
+  const statements = toCreate.map((candidate) =>
+    db
+      .prepare(
+        `INSERT INTO shifts (employee_id, location_id, area_id, work_date, start_time, end_time,
+                             break_minutes, notes, status, created_at, updated_at)
+         VALUES (NULL, ?, ?, ?, ?, ?, ?, '', 'draft', ?, ?)`,
+      )
+      .bind(
+        candidate.locationId,
+        candidate.areaId,
+        candidate.date,
+        candidate.startTime,
+        candidate.endTime,
+        candidate.breakMinutes,
+        now,
+        now,
+      ),
+  );
+  const results = await db.batch(statements);
+  const shifts: ShiftRecord[] = [];
+  for (const result of results) {
+    const shift = await getShiftById(Number(result.lastInsertRowid));
+    if (shift) shifts.push(shift);
+  }
+  return { createdCount: shifts.length, skippedCount, shifts };
+}
+
+export type CopyPreviousWeekMode = "slots" | "assigned";
+
+export interface CopyWeekUnassignedEntry {
+  sourceShiftId: number;
+  date: string;
+  employeeId: number;
+  employeeName: string;
+  reason: "inactive" | "leave" | "conflict";
+}
+
+export async function copyPreviousWeek(input: {
+  weekStart: string;
+  locationId: number;
+  mode: CopyPreviousWeekMode;
+}): Promise<{
+  mode: CopyPreviousWeekMode;
+  createdCount: number;
+  skippedExistingCount: number;
+  created: ShiftRecord[];
+  unassigned: CopyWeekUnassignedEntry[];
+}> {
+  const body = requireMutationBody(input, ["weekStart", "locationId", "mode"]);
+  const weekStart = requireValidWeekStart(body.weekStart);
+  const locationId = await requireExistingLocation(body.locationId);
+  const mode = expectEnum(body.mode, "mode", ["slots", "assigned"] as const);
+  const db = await getDb();
+  const prevStart = addDays(weekStart, -7);
+  const prevEnd = addDays(weekStart, -1);
+  const weekEnd = addDays(weekStart, 6);
+  const sourceRows = await db
+    .prepare(
+      `${SHIFT_SELECT}
+       WHERE s.location_id = ? AND s.work_date >= ? AND s.work_date <= ?
+       ORDER BY s.work_date ASC, s.start_time ASC, s.id ASC`,
+    )
+    .bind(locationId, prevStart, prevEnd)
+    .all<Row>();
+  if (sourceRows.length === 0) {
+    return {
+      mode,
+      createdCount: 0,
+      skippedExistingCount: 0,
+      created: [],
+      unassigned: [],
+    };
+  }
+  const targetRows = await db
+    .prepare(
+      `SELECT work_date, area_id, start_time, end_time, break_minutes
+         FROM shifts
+        WHERE location_id = ? AND work_date >= ? AND work_date <= ?`,
+    )
+    .bind(locationId, weekStart, weekEnd)
+    .all<Row>();
+  const existingTargetIds = new Set(
+    targetRows.map((row) =>
+      templateSlotIdentity({
+        locationId,
+        date: String(row.work_date),
+        areaId: Number(row.area_id),
+        startTime: String(row.start_time),
+        endTime: String(row.end_time),
+        breakMinutes: Number(row.break_minutes),
+      }),
+    ),
+  );
+
+  const tz = await timezone();
+  const sourceEmployeeIds = Array.from(
+    new Set(
+      sourceRows
+        .map((row) =>
+          row.employee_id === null || row.employee_id === undefined
+            ? null
+            : Number(row.employee_id),
+        )
+        .filter((value): value is number => value !== null),
+    ),
+  );
+  const employees = new Map<number, { id: number; active: boolean } | null>();
+  const employeeShifts: Array<{
+    employeeId: number;
+    date: string;
+    startTime: string;
+    endTime: string;
+  }> = [];
+  const approvedLeaves: Array<{ employeeId: number; startDate: string; endDate: string }> = [];
+  if (sourceEmployeeIds.length > 0) {
+    const placeholders = sourceEmployeeIds.map(() => "?").join(",");
+    const employeeRows = await db
+      .prepare(`SELECT id, active FROM users WHERE id IN (${placeholders})`)
+      .bind(...sourceEmployeeIds)
+      .all<Row>();
+    for (const employeeId of sourceEmployeeIds) {
+      employees.set(employeeId, null);
+    }
+    for (const row of employeeRows) {
+      employees.set(Number(row.id), {
+        id: Number(row.id),
+        active: Number(row.active) === 1,
+      });
+    }
+    const overlapRows = await db
+      .prepare(
+        `SELECT employee_id, work_date, start_time, end_time
+           FROM shifts
+          WHERE employee_id IN (${placeholders})
+            AND work_date >= ? AND work_date <= ?`,
+      )
+      .bind(...sourceEmployeeIds, addDays(weekStart, -1), addDays(weekStart, 7))
+      .all<Row>();
+    for (const row of overlapRows) {
+      employeeShifts.push({
+        employeeId: Number(row.employee_id),
+        date: String(row.work_date),
+        startTime: String(row.start_time),
+        endTime: String(row.end_time),
+      });
+    }
+    const leaveRows = await db
+      .prepare(
+        `SELECT employee_id, start_date, end_date
+           FROM leave_requests
+          WHERE status = 'approved' AND employee_id IN (${placeholders})
+            AND start_date <= ? AND end_date >= ?`,
+      )
+      .bind(...sourceEmployeeIds, weekEnd, weekStart)
+      .all<Row>();
+    for (const row of leaveRows) {
+      approvedLeaves.push({
+        employeeId: Number(row.employee_id),
+        startDate: String(row.start_date),
+        endDate: String(row.end_date),
+      });
+    }
+  }
+
+  const now = new Date().toISOString();
+  const plans: Array<{
+    employeeId: number | null;
+    areaId: number;
+    date: string;
+    startTime: string;
+    endTime: string;
+    breakMinutes: number;
+    notes: string;
+  }> = [];
+  const unassigned: CopyWeekUnassignedEntry[] = [];
+  const earlierAssignedCopies: Array<{
+    employeeId: number;
+    date: string;
+    startTime: string;
+    endTime: string;
+  }> = [];
+  let skippedExistingCount = 0;
+
+  for (const row of sourceRows) {
+    const targetDate = addDays(String(row.work_date), 7);
+    const areaId = Number(row.area_id);
+    const startTime = String(row.start_time);
+    const endTime = String(row.end_time);
+    const breakMinutes = Number(row.break_minutes);
+    const identity = templateSlotIdentity({
+      locationId,
+      date: targetDate,
+      areaId,
+      startTime,
+      endTime,
+      breakMinutes,
+    });
+    if (existingTargetIds.has(identity)) {
+      skippedExistingCount += 1;
+      continue;
+    }
+    const sourceEmployeeId =
+      row.employee_id === null || row.employee_id === undefined
+        ? null
+        : Number(row.employee_id);
+    let employeeId: number | null = null;
+    if (mode === "assigned" && sourceEmployeeId !== null) {
+      const hasApprovedLeaveOnTargetDate = approvedLeaves.some(
+        (leave) =>
+          leave.employeeId === sourceEmployeeId &&
+          leave.startDate <= targetDate &&
+          leave.endDate >= targetDate,
+      );
+      const resolved = resolveCopyWeekAssignee({
+        sourceEmployeeId,
+        employee: employees.get(sourceEmployeeId) ?? null,
+        hasApprovedLeaveOnTargetDate,
+        targetDate,
+        startTime,
+        endTime,
+        existingShifts: employeeShifts,
+        earlierAssignedCopies,
+        timezone: tz,
+      });
+      employeeId = resolved.employeeId;
+      if (employeeId !== null) {
+        earlierAssignedCopies.push({
+          employeeId,
+          date: targetDate,
+          startTime,
+          endTime,
+        });
+      } else if (sourceEmployeeId !== null && resolved.reason !== null) {
+        unassigned.push({
+          sourceShiftId: Number(row.id),
+          date: targetDate,
+          employeeId: sourceEmployeeId,
+          employeeName:
+            employeeFullName(row) ?? `Employee ${sourceEmployeeId}`,
+          reason: resolved.reason,
+        });
+      }
+    }
+    plans.push({
+      employeeId,
+      areaId,
+      date: targetDate,
+      startTime,
+      endTime,
+      breakMinutes,
+      notes: String(row.notes ?? ""),
+    });
+  }
+
+  if (plans.length === 0) {
+    return {
+      mode,
+      createdCount: 0,
+      skippedExistingCount,
+      created: [],
+      unassigned,
+    };
+  }
+  const statements = plans.map((plan) =>
+    db
+      .prepare(
+        `INSERT INTO shifts (employee_id, location_id, area_id, work_date, start_time, end_time,
+                             break_minutes, notes, status, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'draft', ?, ?)`,
+      )
+      .bind(
+        plan.employeeId,
+        locationId,
+        plan.areaId,
+        plan.date,
+        plan.startTime,
+        plan.endTime,
+        plan.breakMinutes,
+        plan.notes,
+        now,
+        now,
+      ),
+  );
+  const results = await db.batch(statements);
+  const created: ShiftRecord[] = [];
+  for (const result of results) {
+    const shift = await getShiftById(Number(result.lastInsertRowid));
+    if (shift) created.push(shift);
+  }
+  return {
+    mode,
+    createdCount: created.length,
+    skippedExistingCount,
+    created,
+    unassigned,
+  };
+}
+
 export async function listDraftShiftsInWeek(
   weekStart: string,
   locationId?: number,
@@ -627,16 +1034,53 @@ export async function listDraftShiftsInWeek(
     .all<Row>();
 }
 
+export type PublishAllMode = "assigned" | "assigned_and_delete_unassigned" | "all";
+
+export interface PublishAllDraftsResult {
+  mode: PublishAllMode;
+  published: number;
+  shifts: ShiftRecord[];
+  warnings: ShiftWarning[];
+  assignedPublished: number;
+  openPublished: number;
+  unassignedDeleted: number;
+  unassignedRemaining: number;
+}
+
 export async function publishAllDrafts(input: {
   weekStart: string;
-  locationId?: number;
-}): Promise<{ published: number; shifts: ShiftRecord[]; warnings: ShiftWarning[] }> {
-  const drafts = await listDraftShiftsInWeek(input.weekStart, input.locationId);
-  const draftIds = drafts.map((row) => Number(row.id));
-  for (const row of drafts) {
+  locationId?: number | null;
+  mode?: PublishAllMode | null;
+}): Promise<PublishAllDraftsResult> {
+  const body = requireMutationBody(input, ["weekStart", "locationId", "mode"]);
+  const weekStart = requireValidWeekStart(body.weekStart);
+  let locationId: number | undefined;
+  if (body.locationId !== undefined && body.locationId !== null) {
+    locationId = await requireExistingLocation(body.locationId);
+  }
+  const mode: PublishAllMode =
+    body.mode === undefined
+      ? "assigned"
+      : expectEnum(body.mode, "mode", [
+          "assigned",
+          "assigned_and_delete_unassigned",
+          "all",
+        ] as const);
+
+  const drafts = await listDraftShiftsInWeek(weekStart, locationId);
+  const assignedRows = drafts.filter(
+    (row) => row.employee_id !== null && row.employee_id !== undefined,
+  );
+  const unassignedRows = drafts.filter(
+    (row) => row.employee_id === null || row.employee_id === undefined,
+  );
+
+  for (const row of assignedRows) {
     const draftId = Number(row.id);
     const employeeId =
-      row.employee_id === null || row.employee_id === undefined ? null : Number(row.employee_id);
+      row.employee_id === null || row.employee_id === undefined
+        ? null
+        : Number(row.employee_id);
     const timing = {
       date: String(row.work_date),
       startTime: String(row.start_time),
@@ -647,7 +1091,7 @@ export async function publishAllDrafts(input: {
     if (employeeId !== null) {
       const employee = await getActiveEmployeeOrNull(employeeId);
       if (!employee || !employee.active) {
-        throw new ApiError(409, "Assigned employee is not active");
+        throw new ApiError(409, "Assigned employee is inactive");
       }
       await assertNoHardConflicts({
         employeeId,
@@ -658,41 +1102,101 @@ export async function publishAllDrafts(input: {
       });
     }
   }
-  if (drafts.length === 0) {
-    return { published: 0, shifts: [], warnings: [] };
+  if (mode === "all") {
+    for (const row of unassignedRows) {
+      await assertTiming({
+        date: String(row.work_date),
+        startTime: String(row.start_time),
+        endTime: String(row.end_time),
+        breakMinutes: Number(row.break_minutes),
+      });
+    }
   }
+  if (mode === "assigned_and_delete_unassigned" && unassignedRows.length > 0) {
+    const db = await getDb();
+    const ids = unassignedRows.map((row) => Number(row.id));
+    const placeholders = ids.map(() => "?").join(",");
+    const row = await db
+      .prepare(
+        `SELECT COUNT(*) AS count FROM timesheet_entries WHERE shift_id IN (${placeholders})`,
+      )
+      .bind(...ids)
+      .first<Row>();
+    if (Number(row?.count ?? 0) > 0) {
+      throw new ApiError(
+        409,
+        "Unassigned draft has linked timesheet entries and cannot be deleted",
+      );
+    }
+  }
+
+  const assignedPublished = assignedRows.length;
+  const openPublished = mode === "all" ? unassignedRows.length : 0;
+  const unassignedDeleted =
+    mode === "assigned_and_delete_unassigned" ? unassignedRows.length : 0;
+  const unassignedRemaining = mode === "assigned" ? unassignedRows.length : 0;
+
   const db = await getDb();
   const now = new Date().toISOString();
   const statements: SqlStatement[] = [];
-  for (const row of drafts) {
+  for (const row of assignedRows) {
     const id = Number(row.id);
+    const employeeId = Number(row.employee_id);
     statements.push(
       db
         .prepare("UPDATE shifts SET status = 'published', updated_at = ? WHERE id = ?")
         .bind(now, id),
+      notificationStatement(db, {
+        userId: employeeId,
+        type: "shift_published",
+        title: "New shift published",
+        body: `You have a published shift on ${String(row.work_date)} from ${String(row.start_time)} to ${String(row.end_time)}.`,
+        entityType: "shift",
+        entityId: id,
+      }),
     );
-    const employeeId =
-      row.employee_id === null || row.employee_id === undefined ? null : Number(row.employee_id);
-    if (employeeId !== null) {
+  }
+  if (mode === "assigned_and_delete_unassigned") {
+    for (const row of unassignedRows) {
       statements.push(
-        notificationStatement(db, {
-          userId: employeeId,
-          type: "shift_published",
-          title: "New shift published",
-          body: `You have a published shift on ${String(row.work_date)} from ${String(row.start_time)} to ${String(row.end_time)}.`,
-          entityType: "shift",
-          entityId: id,
-        }),
+        db.prepare("DELETE FROM shifts WHERE id = ?").bind(Number(row.id)),
       );
     }
   }
-  await db.batch(statements);
+  if (mode === "all") {
+    for (const row of unassignedRows) {
+      statements.push(
+        db
+          .prepare("UPDATE shifts SET status = 'published', updated_at = ? WHERE id = ?")
+          .bind(now, Number(row.id)),
+      );
+    }
+  }
+  if (statements.length > 0) {
+    await db.batch(statements);
+  }
+
   const shifts: ShiftRecord[] = [];
-  for (const id of draftIds) {
-    const shift = await getShiftById(id);
+  for (const row of assignedRows) {
+    const shift = await getShiftById(Number(row.id));
     if (shift) shifts.push(shift);
   }
-  return { published: shifts.length, shifts, warnings: [] };
+  if (mode === "all") {
+    for (const row of unassignedRows) {
+      const shift = await getShiftById(Number(row.id));
+      if (shift) shifts.push(shift);
+    }
+  }
+  return {
+    mode,
+    published: assignedPublished + openPublished,
+    shifts,
+    warnings: [],
+    assignedPublished,
+    openPublished,
+    unassignedDeleted,
+    unassignedRemaining,
+  };
 }
 
 // ---------- Open shifts ----------
@@ -1034,6 +1538,20 @@ export async function listSchedule(input: {
   const shifts: ShiftRecord[] = [];
   for (const row of rows) {
     shifts.push(await mapShiftRow(row));
+  }
+  if (input.role === "manager" && shifts.length > 0) {
+    const shiftIds = shifts.map((shift) => shift.id);
+    const placeholders = shiftIds.map(() => "?").join(",");
+    const linkedRows = await db
+      .prepare(
+        `SELECT DISTINCT shift_id FROM timesheet_entries WHERE shift_id IN (${placeholders})`,
+      )
+      .bind(...shiftIds)
+      .all<Row>();
+    const linkedIds = new Set(linkedRows.map((row) => Number(row.shift_id)));
+    for (const shift of shifts) {
+      shift.hasLinkedTimesheets = linkedIds.has(shift.id);
+    }
   }
   const openShifts = shifts.filter((shift) => shift.isOpen);
 

@@ -611,6 +611,83 @@ records.
    multipliers. Category rate edits take effect on subsequent Schedule loads
    and Payroll draft previews (no effective-dated history).
 
+### Phase 15 walkthrough (Default Week Template, Load/Copy week, one-click clone and publish-all safeguard)
+
+1. **Default Week Template (migration 009):** migration
+   `009_phase15_week_shift_templates.sql` creates `week_template_slots` with an
+   `area_id` foreign key and index. Fresh `npm run db:reset` and fresh
+   production bootstrap seed exactly six deterministic default template slots:
+   **Manager/Supervisor** `09:00–17:00` with a 30-minute unpaid break
+   Monday–Friday (Mon–Fri); **Retail**, **Reception and 7D Cinema**,
+   **Guest Experience** and **7D** `09:00–17:00` with a 30-minute break
+   Monday–Sunday (Mon–Sun); and **Birthday Party** `10:00–16:00` with no break
+   Friday–Sunday (Fri–Sun). Existing baselines get the six defaults only when
+   a baseline business row and matching baseline area name exist (duplicate
+   guarded); fresh empty schema inserts zero rows and **custom areas** receive
+   no seeded slots.
+2. **Week template editor:** managers open **Week template** from the Schedule
+   toolbar (`week-template-button`) or from the Manage shift areas panel
+   (`manage-week-template-button`). The manager-only dialog lists each slot
+   with area, time, break and active days, and supports add/edit/delete via
+   the manager-only `/api/week-template` CRUD API (401 unauthenticated, 403
+   for employees). Slots can target any live area including **custom area**
+   rows, `HH:MM` start/end times, whole-minute unpaid break and at least one
+   weekday checkbox; Cancel/Escape/backdrop close without writing and
+   validation errors use `role="alert"`. Deleting an area also atomically
+   deletes that area's template slots (with replacement slots preserved).
+3. **Load default shifts:** the toolbar and the empty-week banner expose
+   **Load default shifts** (manager-only `POST /api/schedule/load-defaults`).
+   Clicking it immediately expands the template across the viewed Monday–Sunday
+   week into unassigned `draft` shifts at the target location, skipping exact
+   slot matches (same location/date/area/start/end/break) so repeated clicks
+   are idempotent dedupe and never duplicate shifts. With **All locations**
+   selected it targets the first/default active location (shown in the
+   empty-week banner); it never creates for all locations and browsing or
+   navigating weeks **never auto-creates** shifts. Employees never see these
+   controls and receive 403 from the API.
+4. **Copy previous week:** **Copy previous week** opens a dialog
+   (`copy-week-dialog`) with **Slots only (Recommended)** (default) and
+   **Include assigned staff** modes and the target week/location summary; no
+   request is sent until Confirm and Cancel/Escape/backdrop do nothing. The
+   manager-only `POST /api/schedule/copy-week` copies the previous week's
+   shifts at that location into exact-slot-deduped draft shifts (preserving
+   area, start/end, break and notes, no notifications). Slots only leaves
+   every copy unassigned; Include assigned staff keeps an employee only when
+   they exist and are active, have no approved leave on the target date and
+   have no hard conflict with any existing shift or earlier copy — otherwise
+   the copy stays unassigned and is reported with reason `inactive`, `leave`
+   or `conflict`.
+5. **One-click clone, empty-slot styling and draft quick delete:** manager
+   Schedule cards expose direct **Copy** (`POST /api/shifts/{id}/clone`, not
+   `/duplicate`) which immediately creates a **same-date** unassigned `draft`
+   (`employeeId: null`) copying area/location/start/end/break/notes with no
+   conflict prompt or notification; the manager schedule also returns
+   `hasLinkedTimesheets` so drafts with linked timesheet entries cannot be
+   deleted. Unassigned drafts render as lighter dashed empty slots with
+   `data-empty-slot="true"` and an empty-slot badge while retaining Open text
+   and data attributes. Draft cards with no linked timesheets show a direct
+   **Delete** button (quick delete, one-click with no confirmation; errors
+   show `role="alert"` and keep the card); published shifts and linked drafts
+   have no quick Delete. Desktop cards keep compact no-wrap Copy/Assign/Edit/
+   Delete action rows with tooltips/aria-labels; mobile day rows and week
+   blocks keep >=40px targets without horizontal overflow. Card body/Edit
+   opens the existing edit dialog and drag/drop still works.
+6. **Publish all drafts safeguard:** **Publish all drafts** (`POST
+   /api/shifts/publish-all`) accepts optional `mode`. When no unassigned drafts
+   exist in scope it publishes immediately as before with `mode: "assigned"`.
+   When unassigned drafts exist, the dialog shows exact assigned/unassigned
+   counts and three options: **Publish assigned shifts only** (value
+   `assigned`, the safe default and recommended option; omitted mode defaults
+   safely to assigned), **Publish assigned shifts & delete unassigned drafts**
+   (value `assigned_and_delete_unassigned`; returns 409 with zero changes if a
+   deleted unassigned draft has a linked timesheet), and **Publish all
+   (including unassigned as Open shifts)** (value `all`). Cancel/Escape/
+   backdrop close without a request; success reloads with `role="status"` and
+   errors use `role="alert"`. All updates, deletes and notifications run in
+   one atomic batch; unassigned drafts only become Open shifts under explicit
+   `all` mode. All Phase 15 schedule workflow APIs are manager-only (401
+   unauthenticated, 403 for employees).
+
 ## Cloudflare Workers + D1 hosting (Phase 7)
 
 Production hosting runs the same app on Cloudflare Workers (Workers Free) with
@@ -648,8 +725,9 @@ Production never runs `db:reset` or demo seed and never contains `demo1234` or
 demo accounts. The public unauthenticated health endpoint is `/api/health`
 (returns exact `{ "status": "ok", "database": "ok" }` or safe `503` JSON).
 D1 migration SQL lives in `migrations/001_phase1_foundation.sql` through
-`migrations/008_phase14_pay_categories.sql` (including
-`007_phase13_location.sql` and migration 008); the portable async SQL layer is
+`migrations/009_phase15_week_shift_templates.sql` (including
+`007_phase13_location.sql`, migration 008 and Phase 15's migration 009 which
+adds `week_template_slots`); the portable async SQL layer is
 in `src/lib/sql.ts`, `src/lib/node-sql.ts`, `src/lib/db.ts` and
 `src/lib/db-worker.ts`. CI/CD lives in `.github/workflows/deploy.yml` (push to
 `main` plus `workflow_dispatch`, auto-deploy only after Independent Verifier
@@ -667,15 +745,16 @@ src/app/(app)/           Authenticated shell routes (/home, /schedule, /calendar
 docs/                    Deputy employee mobile UI/UX specification
                          (deputy-ui-ux-spec.md) and Cloudflare deployment runbook
                          (CLOUDFLARE_DEPLOYMENT.md)
-migrations/              D1-compatible schema migrations 001..008 (Phase 14 adds
-                         008_phase14_pay_categories.sql)
+migrations/              D1-compatible schema migrations 001..009 (Phase 14 adds
+                         008_phase14_pay_categories.sql; Phase 15 adds
+                         009_phase15_week_shift_templates.sql)
 cloudflare.config.ts     Worker digipark, D1 binding DB (harbourline), assets
 vite.config.ts           vinext + Cloudflare Vite build for the Worker
 src/components/          Client/server components (AppShell with notification bell
                          and offline banner, OfflineGuard, ScheduleClient,
                          CalendarClient, AvailabilityClient, LeaveClient,
                          NotificationsClient, StaffClient, PayCategoriesClient,
-                         SettingsClient,
+                         WeekTemplateDialog, SettingsClient,
                          ProfileClient, ClockCard, EmployeeTimesheetsClient,
                          ManagerTimesheetsClient, TimesheetEditDialog,
                          PayrollManagerClient, PayrollEmployeeView,
@@ -690,7 +769,9 @@ src/lib/                 SQLite db/migrations/seed, password hashing, sessions,
                          with team-store/dashboard-store and client-offline;
                          Phase 12 schedule-cost.ts; Phase 13 pure schedule-hours.ts;
                          Phase 14 pay-categories-store.ts and category day rates
-                         in payroll.ts/schedule-cost.ts
+                         in payroll.ts/schedule-cost.ts; Phase 15
+                         schedule-template.ts, week-template-defaults.ts and
+                         week-template-store.ts
 scripts/reset-db.ts      npm run db:reset entry point
 scripts/                 Worker D1 migrate/bootstrap/preview/smoke scripts
 .github/workflows/       deploy.yml GitHub Actions CI/CD pipeline

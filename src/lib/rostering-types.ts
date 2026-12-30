@@ -34,6 +34,7 @@ export interface ShiftRecord {
   warnings: ShiftWarning[];
   offerPending?: boolean;
   swapPending?: boolean;
+  hasLinkedTimesheets?: boolean;
 }
 
 export interface LeaveRequestRecord {

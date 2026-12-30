@@ -277,12 +277,53 @@ Other useful commands:
 
 ## Migrations policy and rollback
 
-D1 migrations are **forward-only**: `migrations/001...` through `008...` are
+D1 migrations are **forward-only**: `migrations/001...` through `009...` are
 the canonical schema and all additive migration files must sort after existing
 ones. Never edit applied migrations in place or attempt destructive down
 migrations on production. To repair a schema issue, add a new higher-numbered
 migration, verify locally (`npm run db:migrate:local` twice must stay
 idempotent), review it, and redeploy.
+
+### Phase 15 migration 009 (`009_phase15_week_shift_templates.sql`)
+
+`migrations/009_phase15_week_shift_templates.sql` applies through the approved
+CI migration batch before deploying the Phase 15 Worker. It is D1-compatible
+forward-only SQL with no transaction control, PRAGMA, VACUUM, ATTACH or
+DETACH. It creates the `week_template_slots` table (`area_id` foreign key and
+`idx_week_template_slots_area` index, non-negative integer break CHECK and
+timestamps) and inserts the six default template slots only when an existing
+baseline business row and the matching baseline area name exist:
+
+- `Manager/Supervisor` `09:00`–`17:00`, 30-minute break, Mon–Fri;
+- `Retail` `09:00`–`17:00`, 30-minute break, Mon–Sun;
+- `Reception and 7D Cinema` `09:00`–`17:00`, 30-minute break, Mon–Sun;
+- `Guest Experience` `09:00`–`17:00`, 30-minute break, Mon–Sun;
+- `7D` `09:00`–`17:00`, 30-minute break, Mon–Sun;
+- `Birthday Party` `10:00`–`16:00`, no break, Fri–Sun.
+
+On a fresh **empty** database the migration creates schema only and inserts
+zero rows (fresh local seed and fresh production bootstrap create exactly six
+default template slots deterministically). Custom areas receive no seeded
+slots and are preserved untouched; every existing area, staff, shift,
+timesheet and other data row is preserved. Insert guards are duplicate-safe
+and idempotent on re-application/re-run (an existing identical slot suppresses
+its duplicate), and the split-statement D1 batch path produces the same state
+as `db.exec`. Migration 009 needs **no new credentials or secrets**.
+
+Live verification / live smoke after deploy remains read-only and checks that
+`week_template_slots` exists with the six baseline defaults on the production
+baseline, and that custom areas and existing data are unchanged; no new
+secrets or bootstrap credentials are required.
+
+Rollback for migration 009 is **forward-only**: there is no destructive down
+migration or rollback of the applied schema. Roll back Worker code by
+redeploying the previous Worker deployment/version (or reverting the bad commit
+and redeploying after gate); migration 009 already applied stays applied. To
+repair data or schema, add a new higher-numbered forward migration, verify it
+locally with `npm run db:migrate:local` twice, and restore from D1 Time
+Travel/backup within the 7-day Workers Free recovery window if required. Take
+an explicit D1 export before risky maintenance. Do not run `db:reset` or the
+demo seed in production.
 
 ### Phase 14 migration 008 (`008_phase14_pay_categories.sql`)
 

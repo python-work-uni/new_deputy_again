@@ -645,6 +645,9 @@ export async function deleteAreaRecord(
       );
     }
   }
+  statements.push(
+    db.prepare("DELETE FROM week_template_slots WHERE area_id = ?").bind(id),
+  );
   statements.push(db.prepare("DELETE FROM areas WHERE id = ?").bind(id));
   await db.batch(statements);
 
