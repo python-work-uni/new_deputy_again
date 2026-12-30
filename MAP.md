@@ -10,8 +10,8 @@ available as a desktop website and installable mobile PWA.
 ## Frontier
 
 Phase 14 manager-only Pay Categories page, default categories and mass
-employee assignment (RYA-99) is **in Zone 1 planning awaiting Board approval**
-on branch `factory/phase-14-pay-categories` from `main` `be1fc01`. All ten
+employee assignment (RYA-99) is **IN PROGRESS in Zone 2** on branch
+`factory/phase-14-pay-categories` from `main` `be1fc01`. All ten
 clarification questions were answered by the Board (interaction
 `2bc7015d-7aac-4fd9-a4ed-7967243e966b`, `ANSWERS.md` Q-017): defaults
 `Casual` ($33.05/$46.00/$72.00 Normal/Sunday/Public holiday),
@@ -21,8 +21,12 @@ assigned staff hourly rate and drives Schedule cost + Payroll (uncategorized
 staff keep existing behavior); one category per employee with checklist mass
 assignment; no auto-assignment on migration/seed; delete with replacement or
 unassign (last category protected); standalone manager-only `/pay-categories`
-page. Planned AC-59–AC-63, `ROADMAP.md` Phase 14 and `TASKS.md` P14-T1..T5 are
-committed; no Zone 2 sub-issues or implementation work have started.
+page. Board approved the Zone 1 plan (`SPEC.md` AC-59–AC-63,
+`ROADMAP.md` Phase 14, `TASKS.md` P14-T1..T5; interaction
+`2e442344-d45d-4e87-a5fd-e547110fbf46`, accepted 2026-12-30T07:37:30Z). Zone 2
+execution is under way via linked sub-issues RYA-100 (Acceptance) → RYA-101
+(Implementer) → RYA-102 (Independent Verifier); release remains behind a
+separate Board gate.
 
 Phase 13 employee strip assigned-hours counter and single baseline
 `Digipark Sydney` location (RYA-95) is COMPLETE and released (main deploy of

@@ -1270,14 +1270,16 @@ baseline location assertions updated (single `Digipark Sydney` location).
 
 ## Phase 14: Manager-only Pay Categories page, default categories and mass employee assignment (RYA-99)
 
-**Status:** PLANNED — Zone 1 awaiting Board approval (clarification answers
-recorded in `ANSWERS.md` Q-017, interaction
-`2bc7015d-7aac-4fd9-a4ed-7967243e966b`, answered 2026-12-30). No Zone 2
-sub-issues or implementation work have started; this phase starts only after
-explicit Board approval of `SPEC.md` AC-59–AC-63 and this phase plan.
+**Status:** IN PROGRESS (Zone 2) — Board approved `SPEC.md` AC-59–AC-63 and
+this Phase 14 plan (clarification answers recorded in `ANSWERS.md` Q-017,
+interaction `2bc7015d-7aac-4fd9-a4ed-7967243e966b`, answered 2026-12-30; plan
+approval interaction `2e442344-d45d-4e87-a5fd-e547110fbf46`, accepted
+2026-12-30T07:37:30Z). Zone 2 sub-issues: RYA-100 Acceptance → RYA-101
+Implementer → RYA-102 Independent Verifier.
 
 **Branch:** `factory/phase-14-pay-categories` (from `main` `be1fc01`, which
-includes the released Phase 13 completion record)
+includes the released Phase 13 completion record; planning commit `bd9e9b2` +
+Board-approval record)
 
 ### Outcome
 

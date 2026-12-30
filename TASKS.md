@@ -3,14 +3,18 @@
 ## Current phase
 
 **Phase 14 — Manager-only Pay Categories page, default categories and mass
-employee assignment (RYA-99)** — PLANNED, Zone 1 awaiting Board approval.
-Branch `factory/phase-14-pay-categories` from `main` `be1fc01`. Board answered
-all ten clarification questions on 2026-12-30 (interaction
-`2bc7015d-7aac-4fd9-a4ed-7967243e966b`, `ANSWERS.md` Q-017); `SPEC.md`
-AC-59–AC-63, `ROADMAP.md` Phase 14 and `TASKS.md` P14-T1..P14-T5 are
-committed. No Zone 2 sub-issues or implementation work have started; wait for
-explicit Board approval of the Zone 1 plan before creating the
-Acceptance → Implementer → Independent Verifier chain.
+employee assignment (RYA-99)** — IN PROGRESS (Zone 2). Branch
+`factory/phase-14-pay-categories` from `main` `be1fc01` + planning commit
+`bd9e9b2` + Board-approval record. Board answered all ten clarification
+questions on 2026-12-30 (interaction `2bc7015d-7aac-4fd9-a4ed-7967243e966b`,
+`ANSWERS.md` Q-017); `SPEC.md` AC-59–AC-63, `ROADMAP.md` Phase 14 and
+`TASKS.md` P14-T1..P14-T5 are committed. Board approved the Zone 1 plan
+(interaction `2e442344-d45d-4e87-a5fd-e547110fbf46`, accepted
+2026-12-30T07:37:30Z). Zone 2 chain on the phase branch: RYA-100 Acceptance
+(red tests/contract) → RYA-101 Implementer (green + local commit) → RYA-102
+Independent Verifier (read-only exact-HEAD grading + PR-readiness
+assessment), max 3 verify ⇄ fix rounds; release remains behind a separate
+Board gate.
 
 **Phase 13 — Employee strip assigned-hours counter and single Digipark Sydney
 baseline (RYA-95)** — COMPLETE. Branch
@@ -7282,7 +7286,7 @@ navigation, seed/bootstrap/provisioning and migrations 001–007.
     `/pay-categories` page linked in manager desktop nav + manager mobile
     drawer/menu; employee/unauth forbidden; works at 1280px and 390px.
 
-## Phase 14 tasks (planned — awaiting Board Zone 1 approval)
+## Phase 14 tasks (Board-approved 2026-12-30)
 
 Phase 14 implements AC-59–AC-63 on branch
 `factory/phase-14-pay-categories` from `main` `be1fc01` + the RYA-99 planning
