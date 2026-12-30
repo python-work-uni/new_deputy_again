@@ -45,8 +45,13 @@ fallback everywhere). A follow-up schedule and baseline refinement (AC-56–AC-5
 RYA-95, Board-clarified 2026-12-28) adds a current-week assigned-hours counter
 beside each active employee's name in the desktop drag-and-drop strip and
 consolidates the seeded/production baseline to a single **Digipark Sydney**
-location while retaining manager-managed location add/edit/delete. This file
-is canonical for `ROADMAP.md` and `TASKS.md`.
+location while retaining manager-managed location add/edit/delete. A further
+pay-category phase (AC-59–AC-63, RYA-99, Board-clarified 2026-12-30) adds a
+manager-only **Pay Categories** page for creating/editing categories with
+Normal/Sunday/Public-holiday hourly rates, mass-assigning employees to one
+category each, and using category rates in Staff, Schedule cost and Payroll
+while preserving existing behavior for uncategorized staff. This file is
+canonical for `ROADMAP.md` and `TASKS.md`.
 
 ## Acceptance criteria
 
@@ -1034,6 +1039,222 @@ is canonical for `ROADMAP.md` and `TASKS.md`.
       the current policy, followed by read-only D1/live verification of the
       single `Digipark Sydney` location, 24 intact profiles and live hours
       counter/location-add checks.
+59. **AC-59:** Pay Category data model, default categories and migration 008
+    (Board answers 2026-12-30, `ANSWERS.md` Q-017):
+    - A pay category stores a trimmed, case-insensitively unique name and
+      three integer AUD-cent hourly rates: **Normal (weekday/Saturday)**,
+      **Sunday**, and **Public holiday** (no separate Saturday rate and no
+      per-category overtime fields). Each employee profile is linked to zero
+      or one pay category via a nullable `pay_category_id` foreign key
+      (`employee_profiles.pay_category_id REFERENCES pay_categories(id)`);
+      an employee can belong to at most one category at a time.
+    - Fresh local seed/reset (`npm run db:reset`) creates exactly the three
+      default categories, in this order and spelling: **Casual**
+      (`normalRateCents=3305`, `sundayRateCents=4600`,
+      `publicHolidayRateCents=7200`), **Part-time(Employees)** (`0/0/0`) and
+      **Part-time(Managers)** (`0/0/0`). Fresh production bootstrap
+      (`src/lib/bootstrap.ts`) creates the same three default categories on a
+      fresh baseline. Seed/bootstrap remain deterministic and idempotent.
+      Existing, reused and newly provisioned/created staff profiles start
+      with **no pay category** (`pay_category_id` NULL) and keep their
+      existing hourly rates; migration/seed/bootstrap never auto-assign staff
+      by employment type or role and never change any existing
+      `hourly_rate_cents` value.
+    - D1-compatible forward-only migration
+      `migrations/008_phase14_pay_categories.sql` creates the
+      `pay_categories` table, adds the nullable
+      `employee_profiles.pay_category_id` column (and index), and inserts the
+      three default categories only when a baseline business row exists
+      (existing/production database), guarded against duplicates; it inserts
+      zero category rows on a fresh empty schema, preserves all existing
+      staff rows/rates/roles/areas/locations untouched with null category,
+      applies identically via `db.exec` and the split-statement D1 migration
+      batch, and is a safe no-op for duplicate inserts on re-application.
+      `provision:staff` remains compatible (new/reused accounts unassigned,
+      existing manifest/rates/refusal/atomicity/secret-free behavior intact).
+60. **AC-60:** Manager-only Pay Category API, CRUD, mass assignment and
+    deletion semantics (Board answers 2026-12-30, `ANSWERS.md` Q-017):
+    - All `/api/pay-categories` routes are manager-only server-side
+      (`401 { error }` unauthenticated, `403 { error }` employee), use
+      parameterised SQL and consistent `{ error }` shapes:
+      - `GET /api/pay-categories` returns
+        `{ "payCategories": [{ "id", "name", "normalRateCents",
+        "sundayRateCents", "publicHolidayRateCents", "assignedEmployeeCount" },
+        ...] }` ordered by id.
+      - `POST /api/pay-categories` accepts exactly `{ name,
+        normalRateCents, sundayRateCents, publicHolidayRateCents }` (all
+        required; unknown keys `400`), validates trimmed non-empty name
+        (max 120) and non-negative integer cents for all three rates
+        (negative/fractional/non-number/unsafe values `400`), rejects
+        case-insensitive duplicate names with `409`, and returns `201
+        { "payCategory": { ... } }`.
+      - `PATCH /api/pay-categories/{id}` accepts any subset of `{ name,
+        normalRateCents, sundayRateCents, publicHolidayRateCents }` (unknown
+        keys `400`), validates the same rules, returns `404` for missing id
+        and `409` for duplicate names, returns `200 { "payCategory": { ... } }`,
+        and atomically updates every assigned employee's
+        `hourly_rate_cents` to the category's Normal rate in the same
+        transaction when the Normal rate changes.
+      - `PUT /api/pay-categories/{id}/employees` accepts exactly
+        `{ employeeIds: number[] }` (valid positive integer staff user ids,
+        duplicates rejected or deduplicated by the pinned contract; unknown
+        staff/non-staff/invalid ids `400`/`404` with no writes), and
+        atomically makes the submitted list the exact membership of that
+        category: listed employees get `pay_category_id = id` (moving from
+        any other category) and `hourly_rate_cents = category Normal rate`;
+        employees previously in that category but omitted become unassigned
+        (`pay_category_id` NULL) while keeping their last synced hourly rate
+        as their individual rate. Re-submitting the same list is idempotent.
+        Returns updated category/count and persisted membership without
+        partial writes on failure.
+      - `DELETE /api/pay-categories/{id}` uses query
+        `?replacementCategoryId=<other-id>` to move assigned employees to
+        another existing category, or `?unassignEmployees=true` to
+        explicitly leave them unassigned; deleting an unused category needs
+        neither. Deleting the last remaining category is rejected `409`;
+        deleting an in-use category with neither option is rejected `409`;
+        invalid/same-as-target/missing replacement or conflicting options
+        fail atomically with no changes/partial writes; success returns
+        `{ "ok": true, "deletedCategoryId": id, "replacementCategoryId":
+        number|null, "moved": { "employeeCount": number } }`. With a
+        replacement, moved employees get the replacement's
+        `pay_category_id` and Normal-rate `hourly_rate_cents`; with explicit
+        unassign they keep their last synced hourly rate and link becomes
+        null.
+    - Staff API integration: `GET /api/staff` (and staff responses used by
+      the manager Staff/Pay Category UIs) includes `payCategoryId` and
+      `payCategoryName` (nullable) while `hourlyRateCents` reflects the
+      category Normal rate when assigned (staff responses remain manager-only;
+      `/api/profile` continues to omit pay rates and omits category fields).
+      `POST /api/staff` creates uncategorized staff as today.
+      `PATCH /api/staff/{id}` cannot override an assigned employee's
+      `hourlyRateCents` with a different value: the server preserves/derives
+      the category Normal rate and rejects conflicting `hourlyRateCents`
+      (`409`/`400 { error }`) with no writes; unchanged same-value or omitted
+      rate updates for other fields continue to work.
+61. **AC-61:** Manager-only `/pay-categories` page, navigation, mass-assignment
+    UI and accessibility (Board answers 2026-12-30, `ANSWERS.md` Q-017):
+    - A standalone `/pay-categories` page exists and is server-protected:
+      unauthenticated page visits redirect to `/login`, employee accounts
+      redirect to `/home`, managers can access it. Manager desktop primary
+      navigation and manager mobile account drawer/menu include a visible
+      **Pay Categories** link to `/pay-categories`; employee navigation shows
+      no such link, and the existing manager routes/navigation remain intact.
+      The page works on desktop 1280px and manager mobile 390px with no
+      horizontal overflow and ≥40px touch targets.
+    - The page lists all categories (including defaults) with name, formatted
+      AUD Normal/Sunday/Public-holiday hourly rates (e.g. `$33.05/hr`,
+      `$46.00/hr`, `$72.00/hr`), and assigned employee count. Managers can
+      create a new category (name plus three rates), edit any existing
+      category's name/rates (including the three defaults), and delete a
+      category through an accessible confirmation dialog: for an in-use
+      category the dialog shows affected count and requires choosing a
+      replacement category or explicitly **Leave employees unassigned**
+      before confirming (disabled until a choice is made); Cancel/Escape/
+      backdrop close sends no request; the last remaining category cannot be
+      deleted and errors surface in a visible `role="alert"`; saves show a
+      visible `role="status"` confirmation and survive reload.
+    - Each category exposes a mass-assignment employee checklist listing staff
+      (name/email, with current category context) with checkboxes pre-ticked
+      for that category's members; checking/unchecking and saving updates
+      membership for that category in one request (moving employees ticked
+      from another category, unassigning unticked members), persists across
+      reload, and refreshes assigned counts/Staff display. Employee rows and
+      category controls use visible labels, keyboard focus-visible styles and
+      accessible names; API failures leave previous state intact and render
+      `role="alert"`; no `.skip`/`.only` and no client-trusted authorization.
+    - Staff UI shows each assigned employee's category name and derived
+      Normal hourly rate; the hourly-rate field is read-only/disabled when a
+      category is assigned with guidance that the rate is controlled by the
+      category (edit the category or unassign the employee), while
+      uncategorized staff keep the existing editable hourly-rate flow.
+62. **AC-62:** Category day rates drive Staff display, Schedule cost and
+    Payroll (Board answers 2026-12-30, `ANSWERS.md` Q-017):
+    - For an employee assigned to a pay category, the category is the source
+      of truth: `hourly_rate_cents` is kept synchronized to the category
+      Normal rate on assignment and on Normal-rate edits, and all assigned
+      employees immediately reflect changed rates without individual edits.
+      Staff display shows the assigned category and derived rate; uncategorized
+      staff keep their individual editable hourly rate. Existing staff with no
+      category preserve their previous hourly-rate/payroll behavior exactly.
+    - Schedule cost (`GET /api/schedule` manager-only `costs`, desktop day/
+      weekly and manager mobile displays) uses each assigned employee's
+      category day rate for each shift: Public holiday (configured public
+      holiday date) → category Public-holiday rate; otherwise Sunday →
+      category Sunday rate; otherwise weekday or Saturday → category Normal
+      rate. Cost per shift remains `Math.round(durationMinutes ×
+      dayRateCents / 60)`, daily = sum of day's shifts, weekly = sum of days;
+      draft + published assigned included, open/unassigned excluded, location
+      filter applied, search ignored. Uncategorized employees keep the
+      existing normal-rate estimate for every shift. Category rate edits are
+      reflected on subsequent schedule loads; employee schedule/calendar
+      responses still omit costs, rates and category data.
+    - Payroll draft previews and calculations use the assigned employee's
+      category day rates directly instead of the global payroll day
+      multipliers: ordinary pay for a day = `roundHalfUp(ordinaryMinutes ×
+      dayRateCents / 60)` where day resolution is Public holiday > Sunday >
+      weekday/Saturday (Saturday uses the Normal category rate); overtime
+      still uses the existing daily threshold and global overtime multiplier
+      applied on top of that day's effective category rate
+      (`roundHalfUp(overtimeMinutes × dayRateCents × overtimeMultiplierBps /
+      (60 × 10000))`); superannuation and PAYG estimate rules are unchanged.
+      Uncategorized employees continue to use the existing `hourlyRateCents ×
+      global weekday/Saturday/Sunday/public-holiday multipliers` behavior
+      and existing golden checks (`$30/hr`, 9h weekday overtime, Sunday,
+      public holiday) remain unchanged. Category golden checks include Casual
+      8h weekday = `$264.40` ordinary, 8h Sunday = `$368.00`, 8h public
+      holiday = `$576.00`, and 9h weekday = `$264.40` ordinary + `$49.58`
+      overtime at the default 1.5× overtime multiplier (half-up). Draft pay
+      runs recompute against current category rates; finalised payslips keep
+      their immutable snapshotted amounts/lines and existing CSV/payslip
+      flows continue to work. Category rate changes take effect immediately
+      for future/draft calculations (no effective-dated rate history).
+    - Payroll/payslip display and APIs remain manager/owner appropriate:
+      employees only see their own payslips/rates as before; category
+      management data is not exposed through employee schedule/calendar
+      responses or profile APIs.
+63. **AC-63:** Regression, documentation and release for RYA-99:
+    - Documentation is updated consistently: `SPEC.md` (AC-59–AC-63),
+      `ROADMAP.md` Phase 14, `TASKS.md` plan/evidence, `ANSWERS.md` Q-017,
+      `MAP.md`; `README.md` covers the Pay Categories page/API, default
+      categories and rates, mass assignment/unassignment, deletion/
+      replacement rules, category-driven Staff/Schedule cost/Payroll
+      behavior, and migration 008; `docs/CLOUDFLARE_DEPLOYMENT.md` covers
+      migration `008_phase14_pay_categories.sql` (fresh-empty safety,
+      existing-baseline default inserts, existing staff unassigned/no rate
+      changes, forward-only rollback guidance) and updated bootstrap/
+      provisioning/live verification notes; `AGENTS.md` layout/migrations
+      notes mention `008_phase14_pay_categories`; no secrets/credentials/
+      generated DB files committed.
+    - New Node acceptance tests cover default category seed/bootstrap/
+      migration 008 (legacy baseline with staff/custom data, fresh empty,
+      split-statement D1 path, idempotent inserts, no auto-assignment and
+      unchanged hourly rates), pay-category API validation/RBAC/CRUD/
+      assignment/delete-replace/unassign/last-category/atomicity and Staff
+      API sync/rejection rules, pure schedule-cost and payroll calculation
+      day-rate behavior (including Casual `$33.05/$46/$72` goldens and
+      uncategorized fallback). New Playwright spec covers manager desktop
+      1280px and manager mobile 390px Pay Categories page: list/format rates,
+      create/edit/delete with replacement/unassign/cancel/Escape/error,
+      mass-assign tick/uncheck/save/reload and moving between categories,
+      Staff read-only derived rate vs uncategorized edit, Schedule Sunday/
+      public-holiday cost using category rates, payroll draft preview
+      reflecting category rates, employee/unauthenticated RBAC, no horizontal
+      overflow; existing superseded test assertions are updated without
+      weakening or skipping.
+    - At the exact phase HEAD after implementation: `npm run db:reset`,
+      `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`,
+      `npm run gate`, `npm run test:e2e`, `npm run build:worker`,
+      `git diff --check` and `git status --short` pass; Independent Verifier
+      PASS and assessment-only PR-readiness PASS; at most 3 verify ⇄ fix
+      rounds. Release (merge/push verified HEAD to `main`, approved CI
+      pipeline applying migration 008 to D1, deploy `digipark`, smoke)
+      occurs only after Independent Verifier PASS and explicit Board release
+      approval per current policy, followed by read-only D1/live verification
+      that the three default categories exist with exact rates, all 24
+      pre-existing staff remain unassigned with unchanged hourly rates, and
+      live manager Pay Categories create/edit/assign/delete/Schedule cost/
+      payroll preview flows pass and clean up temporary data.
 
 ## In scope
 
@@ -1105,6 +1326,16 @@ is canonical for `ROADMAP.md` and `TASKS.md`.
   production bootstrap/provisioning and existing databases via an in-place
   migration, with manager Settings → Locations add/edit/delete retained for
   adding more locations later.
+- Manager pay categories (Board-clarified 2026-12-30, RYA-99, `ANSWERS.md`
+  Q-017): standalone manager-only `/pay-categories` page/API for creating,
+  editing and deleting pay categories with Normal/Sunday/Public-holiday
+  hourly rates (defaults Casual `$33.05/$46.00/$72.00`,
+  Part-time(Employees) and Part-time(Managers) `$0.00/$0.00/$0.00`), mass-
+  assigning staff to one category via a checklist, atomic replacement/
+  unassignment on delete, category as source of truth for assigned staff
+  hourly rate, and category day-rate calculations in Schedule cost and
+  Payroll while uncategorized staff retain existing behavior; seed/bootstrap/
+  migration 008 leave existing staff unassigned.
 
 ## Out of scope
 
@@ -1136,19 +1367,29 @@ is canonical for `ROADMAP.md` and `TASKS.md`.
   external-domain sign-in emails; self-service signup; automatic ongoing
   provisioning beyond the Board-approved one-time 24-account RYA-78 manifest
   (no external HR/CSV import).
-- Payroll penalty/overtime/loading-aware schedule cost estimates (schedule
-  cost is the simple base hourly-rate estimate only), showing cost or hourly
-  rates to employee accounts, touch drag-and-drop on mobile as the primary
-  assignment gesture, mutating shifts by dropping on an empty cell without
-  the Add shift dialog, deleting the last remaining shift area, or permanently
-  immutable/locked shift areas (managers may delete/rename areas with the
-  documented reassignment flow).
+- Untailored payroll penalty/overtime/loading-aware schedule cost estimates
+  beyond the category Normal/Sunday/Public-holiday day rates (schedule cost
+  uses category day rates for assigned staff and the simple base normal-rate
+  estimate for uncategorized staff; it does not model overtime), showing cost
+  or hourly rates to employee accounts, touch drag-and-drop on mobile as the
+  primary assignment gesture, mutating shifts by dropping on an empty cell
+  without the Add shift dialog, deleting the last remaining shift area, or
+  permanently immutable/locked shift areas (managers may delete/rename areas
+  with the documented reassignment flow).
 - Employee assigned-hours counters on mobile/accessible pickers or outside the
   desktop manager drag-and-drop strip; counting open/unassigned shifts, leave
   or unavailable entries as work hours; overnight-shift week-boundary
   splitting (no overnight shifts are used); deleting manager-created custom
   locations during baseline migration; or renaming the business/brand away
   from Kestrel Pavilion/harbourline without a separate Board request.
+- Pay-category features beyond the Board answers: separate Saturday or
+  per-category overtime/threshold fields (Saturday uses the Normal category
+  rate and global overtime rules still apply), multiple categories per
+  employee or category precedence, auto-assigning existing staff on
+  migration/seed/seed reset, effective-dated rate history or retroactive
+  recalculation of finalised payslips, employee-visible pay-category
+  management or pay-category data in employee schedule/profile responses,
+  and auto-syncing pay categories from employment type/role.
 
 ## Requirements
 
@@ -1205,11 +1446,14 @@ is canonical for `ROADMAP.md` and `TASKS.md`.
 Top-level routes exist and are server-protected: `/login`, `/home`,
 `/schedule`, `/calendar`, `/timesheets`, `/team` (news + messages),
 `/payroll` (manager pay runs/settings; employee payslips), `/staff` (manager
-directory), `/profile` (employee self-service), `/settings` (manager business/
+directory), `/pay-categories` (manager-only pay categories and mass employee
+assignment), `/profile` (employee self-service), `/settings` (manager business/
 pay settings), plus `/manifest.webmanifest`/manifest route, `/sw.js`, icons,
 and auth/payroll/timesheet/export APIs. `/` redirects to `/home` when signed in
 or `/login` otherwise. Mobile navigation exposes Home, Team, Schedule and
-Timesheets plus access to profile/leave/availability/payroll as role allows.
+Timesheets plus access to profile/leave/availability/payroll as role allows;
+managers additionally have Pay Categories links in the desktop primary nav and
+manager mobile account drawer/menu.
 
 ### Payroll rules (exact defaults)
 
@@ -1241,6 +1485,16 @@ Timesheets plus access to profile/leave/availability/payroll as role allows.
   overtime, super $28.80; weekday 9h at $30.00 = $240.00 + $45.00 overtime,
   super $28.80; Sunday 8h at $30.00 = $360.00; public holiday 8h at $30.00 =
   $600.00.
+- Pay-category override (RYA-99, `ANSWERS.md` Q-017): staff assigned to a pay
+  category use its fixed Normal/Sunday/Public-holiday hourly rates directly
+  instead of the global day multipliers (Saturday uses Normal; global
+  overtime threshold/multiplier still applies on top of the day's category
+  rate; super/PAYG rules unchanged). Uncategorized staff keep the multiplier
+  rules and golden checks above. Default categories: Casual `$33.05/$46.00/
+  $72.00` (Normal/Sunday/Public holiday), Part-time(Employees) and
+  Part-time(Managers) `$0.00/$0.00/$0.00`; category edits apply immediately to
+  assigned staff, draft pay runs and schedule cost, while finalised payslips
+  stay immutable snapshots.
 
 ### Timesheets and schedule rules
 
@@ -1285,13 +1539,15 @@ Timesheets plus access to profile/leave/availability/payroll as role allows.
   with no write. The manager Schedule page exposes inline Manage shift areas
   (add + delete/replacement dialogs with usage counts) and Settings → Areas
   uses the same replacement behavior and stays in sync.
-- **Schedule cost (AC-53):** `GET /api/schedule` returns manager-only
-  `costs` (`currency`, `dailyCents` for the seven dates, `weeklyCents`)
-  computed as `Math.round(durationMinutes × hourlyRateCents / 60)` per
-  assigned shift, summed per work date and across the week; draft + published
-  assigned shifts included, open/unassigned excluded, location filter applied,
-  employee search ignored, employee responses omit costs. Desktop shows each
-  day's formatted cost in the day header (`day-cost`) and weekly total in the
+- **Schedule cost (AC-53; AC-62 for RYA-99):** `GET /api/schedule` returns
+  manager-only `costs` (`currency`, `dailyCents` for the seven dates,
+  `weeklyCents`) computed as `Math.round(durationMinutes × hourlyRateCents /
+  60)` per assigned shift (for category-assigned employees, using the
+  category's Public-holiday/Sunday/Normal day rate as resolved in AC-62),
+  summed per work date and across the week; draft + published assigned shifts
+  included, open/unassigned excluded, location filter applied, employee
+  search ignored, employee responses omit costs. Desktop shows each day's
+  formatted cost in the day header (`day-cost`) and weekly total in the
   toolbar (`weekly-cost`); manager mobile shows selected-day
   `mobile-daily-cost` + `weekly-cost` in both day and week views; employees
   see no cost UI/data.
@@ -1325,6 +1581,45 @@ Timesheets plus access to profile/leave/availability/payroll as role allows.
   remain manager-only server-side; employee/unauthenticated responses stay
   401/403 as before; existing schedule CRUD/open-shift/offer/swap/mobile
   flows and test IDs remain intact.
+
+### Pay categories and employee wage assignment (RYA-99)
+
+- `pay_categories`: id, case-insensitively unique trimmed name (≤120),
+  `normal_rate_cents`, `sunday_rate_cents`, `public_holiday_rate_cents`
+  (non-negative integer cents), timestamps. `employee_profiles.pay_category_id`
+  nullable FK; at most one category per employee. Seeded/bootstrapped defaults
+  in order: `Casual` (3305/4600/7200), `Part-time(Employees)` (0/0/0),
+  `Part-time(Managers)` (0/0/0). Existing migrated/provisioned staff remain
+  unassigned with unchanged hourly rates. Migration 008 is forward-only,
+  D1-compatible, inserts defaults only on an existing baseline, and inserts
+  nothing on a fresh empty schema.
+- Manager-only APIs under `/api/pay-categories`: list with assigned counts,
+  create, update (Normal-rate edit atomically syncs assigned employees'
+  `hourly_rate_cents`), `PUT /{id}/employees` exact-list mass assignment/
+  unassignment/move (atomic, idempotent), and delete with optional
+  `replacementCategoryId` or `unassignEmployees=true` (atomic, 409 when in use
+  without a choice or when deleting the last category). Error shapes/status
+  codes `400/401/403/404/409`; unknown fields rejected; parameterised SQL;
+  no partial writes. Staff manager API adds `payCategoryId`/
+  `payCategoryName`, keeps `hourlyRateCents` derived from category Normal
+  rate, and rejects conflicting direct hourly-rate edits for assigned staff;
+  `/api/profile` omits pay-category/rate fields.
+- `/pay-categories` manager page: category list with formatted AUD rates
+  (`$33.05/hr`, etc.) and counts; create/edit forms (including editing
+  defaults); delete confirmation dialog with replacement select or explicit
+  unassign; per-category employee checkbox checklist to mass assign/unassign;
+  error `role="alert"`, success `role="status"`, persistence across reload;
+  desktop manager nav + manager mobile drawer link; employee/unauth redirects;
+  ≥40px mobile targets, keyboard/focus/Escape support, no horizontal overflow
+  at 1280px or 390px. Staff page shows category name/derived Normal rate and
+  disables direct hourly-rate editing for assigned staff.
+- Calculations: assigned staff use category day rates in Schedule cost
+  (Public holiday > Sunday > Normal, Saturday = Normal) and Payroll
+  (ordinary = roundHalfUp(minutes × dayRate / 60); overtime uses global
+  threshold/multiplier on top of day rate; super/PAYG unchanged); uncategorized
+  staff keep existing multiplier behavior. Finalised payslips remain immutable;
+  draft previews/current schedule loads reflect edited rates. Employee
+  responses never expose costs, rates, or category data.
 
 ### Messaging and news
 

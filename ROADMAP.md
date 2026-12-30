@@ -1267,3 +1267,181 @@ baseline location assertions updated (single `Digipark Sydney` location).
   counts and orphans; live manager desktop 1280px schedule hours counter
   (zero/draft+published/drag assignment/week switch) and Settings add/delete
   temporary location at `https://digipark.digipark.workers.dev`.
+
+## Phase 14: Manager-only Pay Categories page, default categories and mass employee assignment (RYA-99)
+
+**Status:** PLANNED — Zone 1 awaiting Board approval (clarification answers
+recorded in `ANSWERS.md` Q-017, interaction
+`2bc7015d-7aac-4fd9-a4ed-7967243e966b`, answered 2026-12-30). No Zone 2
+sub-issues or implementation work have started; this phase starts only after
+explicit Board approval of `SPEC.md` AC-59–AC-63 and this phase plan.
+
+**Branch:** `factory/phase-14-pay-categories` (from `main` `be1fc01`, which
+includes the released Phase 13 completion record)
+
+### Outcome
+
+Managers have a dedicated, manager-only **Pay Categories** page at
+`/pay-categories` where they can create pay categories, edit existing ones
+(including the three defaults), and mass-assign employees by ticking them in
+a list. Each category stores three AUD hourly rates — Normal (weekday and
+Saturday), Sunday and Public holiday. Defaults are `Casual`
+($33.05 / $46.00 / $72.00), `Part-time(Employees)` ($0.00 / $0.00 / $0.00)
+and `Part-time(Managers)` ($0.00 / $0.00 / $0.00). An employee belongs to at
+most one category; the category is the source of truth for that employee's
+hourly rate and drives their Schedule cost and Payroll day rates. Employees
+without a category keep their existing individual hourly rate and global
+payroll multiplier behavior, and existing/production staff are not
+auto-assigned by the migration.
+
+### Included work
+
+- **Data model, defaults, seed/bootstrap and migration 008 (AC-59):** add
+  `pay_categories` (trimmed case-insensitively unique name ≤120, non-negative
+  integer `normal_rate_cents`/`sunday_rate_cents`/
+  `public_holiday_rate_cents`, timestamps) and nullable
+  `employee_profiles.pay_category_id REFERENCES pay_categories(id)` plus
+  index. Seed (`src/lib/seed.ts`) and fresh production bootstrap
+  (`src/lib/bootstrap.ts`) insert exactly the three defaults in order
+  (`Casual` 3305/4600/7200, `Part-time(Employees)` 0/0/0,
+  `Part-time(Managers)` 0/0/0) and leave every staff profile unassigned with
+  its existing hourly rate unchanged; seed/reset remains deterministic and
+  idempotent. Add D1-compatible forward-only
+  `migrations/008_phase14_pay_categories.sql`: create table/column/index,
+  insert the three defaults only when a baseline business row exists
+  (duplicate-guarded; zero rows on fresh empty schema), preserve all
+  existing staff rows/rates/roles/areas/locations with null category, work via
+  both `db.exec` and split-statement D1 batch, keep `provision:staff` behavior
+  compatible with new/reused accounts unassigned.
+- **Manager-only pay-category API and Staff synchronization (AC-60):**
+  `GET /api/pay-categories` (list with `assignedEmployeeCount`),
+  `POST /api/pay-categories` (required name + three rates; 201), `PATCH
+  /api/pay-categories/{id}` (partial; 404/409; atomically syncs assigned
+  employees' `hourly_rate_cents` to a changed Normal rate),
+  `PUT /api/pay-categories/{id}/employees` (exact `employeeIds` list makes
+  membership; listed employees assigned/moved and synced to Normal rate,
+  omitted prior members unassigned retaining last synced hourly rate;
+  atomic/idempotent), and `DELETE /api/pay-categories/{id}` with
+  `?replacementCategoryId=<other>` or `?unassignEmployees=true` (unused needs
+  neither; in-use without choice 409; last category 409; replacement/
+  unassignment and delete atomic; 400/401/403/404/409 `{ error }` shapes,
+  unknown keys rejected, parameterised SQL, no partial writes). Extend
+  manager Staff API records with `payCategoryId`/`payCategoryName`, keep
+  `hourlyRateCents` derived from the category Normal rate, and reject
+  conflicting direct `hourlyRateCents` PATCHes on assigned staff while
+  allowing other field edits/unchanged rates; `/api/profile` omits category/
+  rate fields.
+- **Manager `/pay-categories` page and navigation (AC-61):** server-protected
+  `src/app/(app)/pay-categories/page.tsx` + client UI with category list
+  (name, formatted AUD Normal/Sunday/Public-holiday rates, assigned count),
+  create/edit forms (including defaults), delete confirmation dialog showing
+  affected count with replacement select or explicit leave-unassigned option
+  (disabled until choice; Cancel/Escape/backdrop no request; last category
+  blocked), per-category mass-assignment employee checklist (pre-ticked
+  members; save assigns/moves/unassigns; count/Staff refresh), `role="alert"`
+  errors and `role="status"` success messages, persistence across reload.
+  Add **Pay Categories** link to manager desktop nav and manager mobile
+  account drawer/menu; employees/unauth cannot reach page/API; no horizontal
+  overflow at 1280px/390px, ≥40px mobile targets, visible labels, keyboard/
+  focus/Escape behavior. Staff UI shows assigned category and read-only/
+  disabled derived hourly-rate field with guidance; uncategorized staff keep
+  editable hourly rate.
+- **Schedule cost and Payroll category day-rate calculations (AC-62):**
+  category-assigned employees use category day rates for Schedule cost
+  (Public holiday > Sunday > weekday/Saturday = Normal rate; per-shift
+  `Math.round(durationMinutes × dayRateCents / 60)`, daily/weekly sums;
+  draft+published assigned, location-scoped, open excluded, search ignored)
+  and Payroll (ordinary = `roundHalfUp(ordinaryMinutes × dayRateCents / 60)`;
+  global overtime threshold/multiplier applied on top of day rate; Saturday
+  Normal; super/PAYG unchanged; draft previews reflect current rates;
+  finalised payslips immutable; existing CSV/payslip flows retained).
+  Uncategorized employees keep existing normal-rate Schedule estimate and
+  global multiplier payroll golden checks. Employee schedule/calendar/profile
+  responses expose no category/rate/cost data.
+- **Tests, docs, regression and release gate (AC-63):** new Node acceptance
+  tests for seed/bootstrap/migration 008 matrix, pay-category API validation/
+  RBAC/CRUD/assignment/delete replacement/unassign/last-category/atomicity,
+  Staff sync/rejection, schedule-cost and payroll day-rate goldens (including
+  Casual $33.05/$46/$72 and 9h weekday `$264.40 + $49.58` overtime) and
+  uncategorized fallback; new Playwright spec covering manager desktop
+  1280px and manager mobile 390px Pay Categories list/create/edit/delete/
+  assignment/Staff/Schedule Sunday+PH cost/payroll draft preview/RBAC/no
+  overflow; update existing superseded assertions (e.g. StaffRecord shape or
+  nav assertions) without weakening/skipping. Update `README.md`,
+  `docs/CLOUDFLARE_DEPLOYMENT.md`, `AGENTS.md` (migration 008), planning
+  docs after verifier PASS. Release only after Independent Verifier PASS and
+  explicit Board release approval: merge/push, CI apply migration 008, deploy
+  `digipark`, smoke, read-only D1/live verification (three defaults exact, 24
+  existing staff unassigned with unchanged hourly rates, live page/create/
+  edit/assign/delete/Schedule cost/payroll preview smoke and cleanup).
+
+### Acceptance criteria covered
+
+AC-59, AC-60, AC-61, AC-62, AC-63; cumulative regression of AC-1–AC-58.
+
+### Dependencies and risks
+
+- `main` is at released Phase 13 record `be1fc01` (verified implementation
+  `8dfaaff`; migrations 001–007 applied in production D1; 24 provisioned
+  profiles, 1 baseline location `Digipark Sydney`, 6 default areas, no
+  shifts/timesheets). Migration 008 must add the new table/column without
+  altering any existing profile row/rate and insert defaults only when the
+  baseline business exists; fresh local seed and fresh production bootstrap
+  create the same defaults independently.
+- Existing tests/fixtures may assert exact Staff API/record keys, seed/business
+  table counts, navigation link sets or exact HTML; adding `payCategoryId`/
+  `payCategoryName` and a manager nav link must update superseded assertions
+  without weakening coverage. Existing schedule-cost/payroll golden tests use
+  uncategorized staff and must remain green; category tests must cover
+  public-holiday priority over Sunday, Saturday = Normal, rounding half-up,
+  overtime on top of day rate, draft vs finalised snapshot and location/search
+  scope.
+- Category rates drive existing `hourly_rate_cents`: Normal-rate edits,
+  assignments/moves and replacement-deletion must update assigned staff in the
+  same atomic batch as category mutations, avoid partial writes on
+  invalid/duplicate/unknown input, and keep Staff PATCH safe for unrelated
+  field edits. Unassignment retains the last synced hourly rate so pay never
+  silently drops to zero.
+- Migration 008 must remain D1-compatible (no transaction control/PRAGMA/
+  SQLite-only syntax outside supported `ALTER TABLE ADD COLUMN ... REFERENCES`/
+  `INSERT ... SELECT ... WHERE`), apply identically via `db.exec` and
+  `splitSqlStatements` D1 batch, and avoid inserts on a fresh empty schema.
+- No employee access to pay-category management, rates, costs or category
+  fields; no secrets/generated DB files committed; release actions remain
+  gated by explicit Board approval after Independent Verifier PASS.
+
+### Exit criteria
+
+- AC-59–AC-63 satisfied: three default categories with exact names/rates in
+  seed/bootstrap/migration 008, existing staff unassigned and unchanged;
+  manager-only pay-category API/UI with validation/RBAC/atomic mass
+  assignment/move/unassign/delete replacement/last-category guard; Staff
+  source-of-truth display/read-only rate behavior; category day rates in
+  Schedule cost and Payroll with uncategorized fallback; docs updated;
+  cumulative AC-1–AC-58 regression green without weakened/skipped tests.
+- At exact Phase 14 HEAD: `npm run db:reset`, `npm run lint`,
+  `npm run typecheck`, `npm test`, `npm run build`, `npm run gate`,
+  `npm run test:e2e`, `npm run build:worker`, `git diff --check` and
+  `git status --short` pass; Independent Verifier PASS and assessment-only
+  PR-readiness PASS; at most 3 verify ⇄ fix rounds.
+- After explicit Board release approval: verified HEAD merged/pushed to
+  `main`, GitHub Actions deploy run green (gate → remote D1 migration 008 →
+  Worker build/deploy `digipark` → smoke), read-only D1 verification confirms
+  the three default categories with exact rates and 24 existing staff
+  unassigned with unchanged hourly rates, and live desktop/mobile Pay
+  Categories + Schedule cost + payroll preview smoke checks pass and clean up.
+
+### Validation
+
+- Automated: `npm run db:reset`; `npm run lint`; `npm run typecheck`;
+  `npm test`; `npm run build`; `npm run gate`; `npm run test:e2e`;
+  `npm run build:worker`; `git diff --check`; `git status --short`; targeted
+  Phase 14 Node/Playwright specs; D1 migration probe for migration 008 via
+  local/split-statement path; remote D1 migration during approved release
+  only.
+- Manual/post-release: read-only production D1 verification of
+  `pay_categories` rows/rates and `employee_profiles.pay_category_id` null for
+  all 24 staff with unchanged hourly rates; live manager desktop 1280px and
+  manager mobile 390px `/pay-categories` create/edit/mass-assign/delete
+  cleanup, Schedule Sunday/public-holiday cost and draft payroll preview
+  checks at `https://digipark.digipark.workers.dev`.

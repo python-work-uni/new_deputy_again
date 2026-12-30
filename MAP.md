@@ -9,6 +9,21 @@ available as a desktop website and installable mobile PWA.
 
 ## Frontier
 
+Phase 14 manager-only Pay Categories page, default categories and mass
+employee assignment (RYA-99) is **in Zone 1 planning awaiting Board approval**
+on branch `factory/phase-14-pay-categories` from `main` `be1fc01`. All ten
+clarification questions were answered by the Board (interaction
+`2bc7015d-7aac-4fd9-a4ed-7967243e966b`, `ANSWERS.md` Q-017): defaults
+`Casual` ($33.05/$46.00/$72.00 Normal/Sunday/Public holiday),
+`Part-time(Employees)` ($0/$0/$0), `Part-time(Managers)` ($0/$0/$0);
+Normal/Sunday/Public-holiday rates only; category is source of truth for
+assigned staff hourly rate and drives Schedule cost + Payroll (uncategorized
+staff keep existing behavior); one category per employee with checklist mass
+assignment; no auto-assignment on migration/seed; delete with replacement or
+unassign (last category protected); standalone manager-only `/pay-categories`
+page. Planned AC-59–AC-63, `ROADMAP.md` Phase 14 and `TASKS.md` P14-T1..T5 are
+committed; no Zone 2 sub-issues or implementation work have started.
+
 Phase 13 employee strip assigned-hours counter and single baseline
 `Digipark Sydney` location (RYA-95) is COMPLETE and released (main deploy of
 `297941e`; GitHub Actions run `52297571591` green with migration
@@ -52,8 +67,9 @@ None.
 
 ## Fog
 
-None for Phase 13; planning details are pinned in `SPEC.md` (AC-1–AC-58),
-`ANSWERS.md` (Q-001–Q-016), `ROADMAP.md` (phases 1–13) and `TASKS.md`.
+None for Phase 14; planning details are pinned in `SPEC.md` (AC-1–AC-63),
+`ANSWERS.md` (Q-001–Q-017), `ROADMAP.md` (phases 1–14) and `TASKS.md`
+(Phase 14 plan awaiting Board approval).
 
 ## Completed
 
@@ -73,3 +89,4 @@ None for Phase 13; planning details are pinned in `SPEC.md` (AC-1–AC-58),
 - [x] [Production staff onboarding and self-service account changes](ANSWERS.md#q-014-production-staff-onboarding-and-self-service-account-changes-rya-78) (`Q-014`) — 24 listed accounts only; reuse manager01→digipark@ and keep ryan@ as RYAN; first-name lowercase emails; exact `Demo1234` for them and new Staff; in-app confirm + current password; all-session sign-out; blank last names for single-word names; safe placeholder profiles.
 - [x] [Manager schedule cost, shift areas and drag-and-drop assignment](ANSWERS.md#q-015-manager-schedule-cost-shift-areas-and-drag-and-drop-assignment-rya-84) (`Q-015`) — six unique fixed areas replacing legacy defaults; reassignment-aware delete; inline Schedule + Settings area management; base-rate all-assigned daily/weekly cost; desktop columns + mobile selected day/week; desktop drag-and-drop with accessible fallback; empty cell opens prefilled Add shift dialog.
 - [x] [Employee strip assigned-hours counter and Digipark Sydney baseline location](ANSWERS.md#q-016-employee-strip-assigned-hours-counter-and-digipark-sydney-baseline-location-rya-95) (`Q-016`) — viewed week; paid time minus unpaid break; draft+published assigned; follows location filter; desktop strip only; nearest 0.01 `X.XX hrs`; no overnight splitting; one baseline location `Digipark Sydney` with manager-addable locations retained.
+- [x] [Pay Categories page, default categories and mass employee assignment](ANSWERS.md#q-017-pay-categories-page-default-categories-and-mass-employee-assignment-rya-99) (`Q-017`) — manager-only `/pay-categories`; three defaults (`Casual` $33.05/$46/$72, Part-time(Employees) and Part-time(Managers) $0); Normal/Sunday/Public-holiday rates only; one category per employee via checklist; category source of truth for Staff/Schedule cost/Payroll; delete with replacement or unassign; no auto-assignment; uncategorized staff unchanged.

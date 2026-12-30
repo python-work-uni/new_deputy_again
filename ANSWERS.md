@@ -507,3 +507,83 @@ provisioning and migration 007; retained tested manager add/edit/delete
 locations; update all superseded two-location tests/fixtures/docs without
 weakening; release/deploy/migrate production D1 only after Independent
 Verifier PASS and explicit Board release approval.
+
+## Q-017: Pay Categories page, default categories and mass employee assignment (RYA-99)
+
+**Answer (Board, 2026-12-30, RYA-99 interaction
+`2bc7015d-7aac-4fd9-a4ed-7967243e966b`):**
+
+- **Default category names (`default_names` → `corrected_names`):** exact
+  display names are **`Casual`**, **`Part-time(Employees)`** (typo
+  `employess` corrected, no space before parentheses) and
+  **`Part-time(Managers)`**.
+- **Day rate fields (`rate_fields` → `normal_sunday_public_holiday`):** each
+  pay category stores/applies exactly three AUD hourly rates — **Normal
+  (weekday; Saturday uses Normal)**, **Sunday**, and **Public holiday**. No
+  separate Saturday rate and no per-category overtime fields.
+- **Default rates (`default_rates` → `casual_confirmed_others_zero`):**
+  `Casual` = **$33.05/hr Normal**, **$46.00/hr Sunday**, **$72.00/hr Public
+  holiday** (3305/4600/7200 cents); `Part-time(Employees)` and
+  `Part-time(Managers)` = **$0.00/$0.00/$0.00** placeholders until managers
+  edit them.
+- **Payroll integration (`payroll_integration` →
+  `category_rates_drive_pay`):** for assigned employees, category rates drive
+  **both Payroll and Schedule cost directly** instead of the global day
+  multipliers (Normal/Sunday/Public holiday; Saturday uses Normal; existing
+  global overtime threshold/multiplier still applies on top of the day's
+  category rate; super/PAYG rules unchanged). Employees without a category
+  keep today's hourly rate × global multipliers behavior.
+- **Staff rate edits (`staff_rate_edit` → `category_is_source_of_truth`):**
+  the category is the **source of truth** for an assigned employee's Normal
+  hourly rate: assigning sets/displays their hourly rate from the category
+  Normal rate, editing the category updates all assigned employees
+  immediately, and Staff shows the category plus derived rate (read-only/
+  disabled rate editing while assigned). Changing an assigned rate means
+  editing the category or unassigning the employee; uncategorized staff keep
+  editable individual hourly rates.
+- **Membership (`assignment_cardinality` → `one_category_per_employee`):**
+  **one category per employee**; assigning an employee elsewhere moves them.
+  The ticked employee list for a category defines its members (saving can
+  assign selected employees and unassign unticked members).
+- **Initial assignment (`initial_assignment` → `no_auto_assignment`):**
+  seed/local reset, fresh bootstrap and existing/production migration create
+  the three categories only and **leave all existing staff unassigned** with
+  unchanged hourly rates; managers tick employees on the Pay Category page.
+- **Deletion (`category_delete` → `delete_with_reassign_or_unassign`):**
+  managers can delete categories with confirmation; deleting an in-use
+  category requires choosing a **replacement category** or explicitly
+  **leaving affected employees unassigned**, with reassignment/delete
+  performed atomically. Deleting the last remaining category is rejected.
+- **Schedule cost (`schedule_cost` → `use_category_day_rates`):** manager
+  Schedule daily/weekly cost uses the assigned employee's category day rate
+  for each shift's day type (Public holiday > Sunday > Normal; Saturday =
+  Normal). Uncategorized employees keep the existing normal-rate estimate.
+- **Page placement (`page_placement` → `standalone_manager_page`):** a
+  standalone **manager-only `/pay-categories` page** linked in manager
+  desktop navigation and manager mobile account menu/drawer; employees and
+  unauthenticated users remain forbidden; works at 1280px and 390px.
+
+**Rationale:** Direct Board answers to the ten RYA-99 clarification questions
+after inspecting the current Staff hourly-rate field/API, Payroll global day
+multipliers and payslip snapshots, Schedule cost calculation, manager
+navigation/Settings UI, seed/bootstrap/provisioning and migrations 001–007.
+The user's motivation was avoiding manual per-person hourly-wage edits and
+managing Casual/Part-time pay rates (Normal, Sunday, Public holiday) by
+category with mass employee assignment.
+
+**Consequences:** Implement AC-59–AC-63 on the Phase 14 branch
+`factory/phase-14-pay-categories` from `main` `be1fc01`: add
+`pay_categories` plus nullable `employee_profiles.pay_category_id` and
+D1-compatible forward-only `migrations/008_phase14_pay_categories.sql`
+(create table/column/index; insert the three defaults only when a baseline
+business exists; fresh empty schema inserts zero categories); seed/bootstrap
+create the three defaults with all staff unassigned; manager-only
+`/api/pay-categories` list/create/update/exact-list assignment/delete-with-
+replacement-or-unassign, Staff API/category sync and read-only Staff rate
+behavior, and the manager-only `/pay-categories` desktop+mobile UI with
+mass-assignment checklist; category day rates in Schedule cost and Payroll
+(including payslip lines/draft preview) while preserving uncategorized
+`$30/hr` golden behavior and finalised payslip immutability; update/add
+Node/Playwright tests and docs without weakening coverage; release/deploy/
+migrate production D1 only after Independent Verifier PASS and explicit Board
+release approval.
