@@ -167,6 +167,7 @@ test("AC-6: desktop shell has 64px top bar, flat #d8d8d8 active tab, type scale 
     ["Timesheets", "/timesheets"],
     ["Team", "/team"],
     ["Payroll", "/payroll"],
+    ["Pay Categories", "/pay-categories"],
     ["Staff", "/staff"],
     ["Settings", "/settings"],
   ] as const) {
@@ -214,8 +215,11 @@ test("AC-6: employee desktop nav is role-appropriate and has no dead ends", asyn
     await expect(link).toHaveAttribute("href", href);
   }
   await expect(nav.getByRole("link", { name: "Staff", exact: true })).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Pay Categories", exact: true })).toHaveCount(0);
   await expect(nav.getByRole("link", { name: "Settings", exact: true })).toHaveCount(0);
-  await expect(nav.locator('a[href="/staff"], a[href="/settings"]')).toHaveCount(0);
+  await expect(
+    nav.locator('a[href="/staff"], a[href="/settings"], a[href="/pay-categories"]'),
+  ).toHaveCount(0);
 
   for (const route of ["/home", "/schedule", "/calendar", "/timesheets", "/team", "/payroll", "/profile"]) {
     await expectRouteLoads(page, route);

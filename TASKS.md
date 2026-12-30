@@ -7481,3 +7481,442 @@ before implementation.
   24 existing staff unassigned/unchanged hourly rates; live desktop/mobile
   Pay Categories create/edit/assign/delete and Schedule cost/payroll preview
   smoke pass and clean up.
+
+## Phase 14 acceptance contract (adopted at /acceptance, 2026-12-30)
+
+Phase 14 (RYA-100 -> Implementer -> Independent Verifier; parent RYA-99)
+encodes AC-59, AC-60, AC-61, AC-62 and AC-63 on phase branch
+`factory/phase-14-pay-categories` from planning commit `bd9e9b2` (`main`
+`be1fc01`). `src/**` and `migrations/**` remain at `bd9e9b2` in the acceptance
+commit; only red tests, this contract and superseded legacy assertions are
+committed. No production feature code is implemented by acceptance. All
+AC-1..AC-58 behavior/tests remain green unless explicitly superseded below.
+
+### Pinned files
+
+- Migration: `migrations/008_phase14_pay_categories.sql`.
+- Pure helpers: `src/lib/schedule-cost.ts`, `src/lib/payroll.ts` (extended
+  additively; existing exports/signatures remain valid).
+- Store: `src/lib/pay-categories-store.ts` exporting
+  `listPayCategories`, `createPayCategory`, `updatePayCategory`,
+  `assignPayCategoryEmployees`, `deletePayCategory`; Staff sync in
+  `src/lib/store.ts` (`StaffRecord` gains `payCategoryId: number | null` and
+  `payCategoryName: string | null`); schedule/payroll integration in
+  `src/lib/schedule-store.ts` and `src/lib/payroll-store.ts`.
+- API routes: `src/app/api/pay-categories/route.ts`,
+  `src/app/api/pay-categories/[id]/route.ts`,
+  `src/app/api/pay-categories/[id]/employees/route.ts`; existing
+  `src/app/api/staff*` and `src/app/api/profile/route.ts` updated per AC-60.
+- UI: `src/app/(app)/pay-categories/page.tsx` (+ `PayCategoriesClient.tsx` or
+  equivalent), `src/components/AppShell.tsx` manager nav/drawer/topbar,
+  `src/components/StaffClient.tsx`; existing Schedule/Payroll clients gain no
+  new API shape beyond AC-62 behavior.
+- Seed/bootstrap: `src/lib/seed.ts` and `src/lib/bootstrap.ts` insert the
+  three default categories while leaving every profile unassigned.
+
+### AC-59 data model, migration 008, seed, bootstrap and provisioning
+
+**`pay_categories` schema (exact):**
+`id INTEGER PRIMARY KEY AUTOINCREMENT`; `name TEXT NOT NULL COLLATE NOCASE
+UNIQUE`; `normal_rate_cents INTEGER NOT NULL CHECK (normal_rate_cents >= 0)`;
+`sunday_rate_cents INTEGER NOT NULL CHECK (sunday_rate_cents >= 0)`;
+`public_holiday_rate_cents INTEGER NOT NULL CHECK (public_holiday_rate_cents
+>= 0)`; `created_at TEXT NOT NULL`; `updated_at TEXT NOT NULL`.
+`employee_profiles` gains nullable `pay_category_id INTEGER REFERENCES
+pay_categories(id)` and an index on `pay_category_id`.
+
+**Default categories (exact order/ids on empty table):**
+1. `Casual` — `3305/4600/7200` (Normal/Sunday/Public holiday cents).
+2. `Part-time(Employees)` — `0/0/0`.
+3. `Part-time(Managers)` — `0/0/0`.
+
+**Migration 008 fixture matrix (all pinned by
+`tests/acceptance/ac-59-migration-008.test.mjs`):**
+- D1-compatible forward-only SQL; no `BEGIN`/`COMMIT`/`ROLLBACK`/`VACUUM`/
+  `ATTACH`/`DETACH`/`PRAGMA`.
+- Legacy DB (migrations 001..007 + business, baseline/custom locations and
+  areas, users/profiles with varied roles/rates/leave, shifts, clock sessions,
+  timesheets): after 008 exactly the three defaults exist in id order; every
+  existing profile keeps every prior field/rate/role/area/location and has
+  `pay_category_id IS NULL`; `PRAGMA foreign_key_check` empty; duplicate
+  case-insensitive category name and negative rates are rejected by
+  constraints.
+- Fresh empty schema (migrations 001..007, zero rows): 008 creates
+  table/column/index and inserts **zero** category rows. A fresh all-migrations
+  DB records `008_phase14_pay_categories` and has zero categories before
+  seed/bootstrap.
+- Existing pre-created `pay_categories` row (e.g. custom `Casual` 9000/9100/
+  9200) plus baseline business: 008 preserves the row untouched and inserts
+  only missing default names; re-executing the three guarded `INSERT`
+  statements never duplicates or overwrites rows.
+- Default inserts are guarded by `EXISTS (SELECT 1 FROM business)` and
+  `NOT EXISTS (SELECT 1 FROM pay_categories WHERE lower(name) = ...)`.
+- Identical state via `db.exec` and via `splitSqlStatements` + async
+  `db.batch` (at least 6 statements).
+
+**Seed/bootstrap/provisioning (pinned by
+`tests/acceptance/ac-59-pay-categories-data.test.mjs`):**
+- `npm run db:reset` (isolated `DATABASE_PATH`) produces exactly the three
+  defaults in order with non-empty timestamps; all 9 seeded profiles have
+  `pay_category_id NULL`, unchanged rates/roles/areas/locations/leave, and
+  sample shifts remain. Repeated reset and direct `seedDatabaseIfEmpty` are
+  deterministic/idempotent; no auto-assignment by employment type or role.
+- `bootstrapProductionManager` on a fresh migrated DB (008 inserted zero on
+  empty schema) creates business 1, Digipark Sydney location 1, six areas,
+  private manager and the same three defaults in its atomic batch; manager
+  profile `pay_category_id NULL`, full-time, Manager/Supervisor, rate 0,
+  20/10 leave, start date; second run refuses without changes; a mid-batch
+  trigger failure rolls back business/locations/areas/users/profiles **and**
+  categories.
+- `provisionStaffAccounts` on a simulated production baseline (001..007 +
+  baseline rows + migration 008 defaults) keeps exact 24/5/19/22/2 result,
+  all 24 profiles unassigned with manifest rates unchanged (Ryan 3305, others
+  0), categories byte-identical before/after, secret-free result, second-run
+  refusal with zero changes, and atomic rollback preserving categories/
+  profiles/sessions on a failing batch.
+
+### AC-60 manager-only pay-category API, store and Staff sync
+
+**Common rules:** all routes manager-only server-side — unauthenticated `401
+{ error }`, employee `403 { error }`; consistent `{ error }` JSON bodies with
+no stack/hash/token leaks; parameterised SQL via async layer; multi-row
+mutations in one atomic `db.batch` with zero partial writes; JSON body must
+be an object, unknown keys `400`; all validation failures write nothing.
+
+**PayCategory JSON object (exact keys):** `{ id, name, normalRateCents,
+sundayRateCents, publicHolidayRateCents, assignedEmployeeCount }` (integers
+for id/rates/count; non-negative; `assignedEmployeeCount` is current staff
+count). Store functions return this exact shape; list responses order by id.
+
+**Store API (`src/lib/pay-categories-store.ts`):**
+- `listPayCategories(): Promise<PayCategory[]>`
+- `createPayCategory({ name, normalRateCents, sundayRateCents,
+  publicHolidayRateCents }): Promise<PayCategory>`
+- `updatePayCategory(id, { name?, normalRateCents?, sundayRateCents?,
+  publicHolidayRateCents? }): Promise<PayCategory>`
+- `assignPayCategoryEmployees(id, employeeIds: number[]): Promise<{ ok: true,
+  payCategory: PayCategory, employeeIds: number[] }>`
+- `deletePayCategory(id, options?: { replacementCategoryId?: number,
+  unassignEmployees?: boolean }): Promise<{ ok: true, deletedCategoryId:
+  number, replacementCategoryId: number | null, moved: { employeeCount:
+  number } }>`
+Store read/write functions also enforce name/cents validation (`ApiError`
+status 400) and missing/duplicate statuses (404/409) so direct store use
+cannot bypass the API rules. Errors are `ApiError` with numeric `status`.
+
+**Routes:**
+- `GET /api/pay-categories` -> `200 { payCategories: PayCategory[] }` ordered
+  by id; defaults show 0 assigned initially.
+- `POST /api/pay-categories` accepts exactly `{ name, normalRateCents,
+  sundayRateCents, publicHolidayRateCents }` (all required; unknown key `400`;
+  non-object/invalid JSON `400`). `name` must be string, trimmed non-empty,
+  length <=120 (stored trimmed); rates must be JSON numbers that are finite
+  safe integers >=0 (negative/fractional/string/null/boolean/unsafe/NaN not
+  possible in JSON -> `400`). Case-insensitive duplicate of any existing name
+  (including defaults) -> `409 { error }`. Success `201 { payCategory }`
+  (`assignedEmployeeCount: 0`).
+- `PATCH /api/pay-categories/{id}`: invalid id -> `400`; missing -> `404`;
+  body object with any subset (including `{}` no-op) of the four fields;
+  unknown keys `400`; same field validation; duplicate name of another
+  category case-insensitive -> `409`; success `200 { payCategory }`. When
+  `normalRateCents` changes, every currently assigned employee's
+  `hourly_rate_cents` is updated to the new Normal rate in the same atomic
+  batch; Sunday/Public-holiday-only changes never touch staff
+  `hourly_rate_cents`; a failed update (including duplicate name + rate in one
+  request) changes neither category nor staff.
+- `PUT /api/pay-categories/{id}/employees`: invalid id `400`; missing `404`;
+  accepts exactly `{ employeeIds: number[] }` (unknown keys/missing/non-array
+  `400`). Each entry must be a safe integer >0 identifying an existing user
+  with an `employee_profiles` row (active or inactive allowed); duplicates are
+  accepted and deduplicated; invalid/unknown ids -> `400` with zero writes.
+  In one atomic batch: listed employees get `pay_category_id = id` (moving
+  from any other category) and `hourly_rate_cents = category Normal rate`;
+  employees previously in this category but omitted get `pay_category_id =
+  NULL` while retaining their existing `hourly_rate_cents` (last synced);
+  employees in other categories not listed are untouched. Re-submitting the
+  same list is idempotent. Success `200 { ok: true, payCategory: PayCategory,
+  employeeIds: number[] }` with `employeeIds` sorted ascending deduplicated
+  current membership. Failure leaves no partial writes.
+- `DELETE /api/pay-categories/{id}`: invalid id `400`; missing `404`.
+  Query `replacementCategoryId` must be a positive integer if present
+  (malformed/<1/fractional `400`), must differ from target (`400`), must name
+  an existing category (`404`); `unassignEmployees` accepts absent/`true`/
+  `false` (other values `400`). Supplying both replacement and
+  `unassignEmployees=true` -> `400` conflict; `unassignEmployees=false` is
+  treated as absent. Last remaining category (total count 1) -> `409` with
+  zero writes regardless of options. In-use category with neither option ->
+  `409` with zero writes. In-use with `replacementCategoryId=<other>`: one
+  atomic batch moves its staff to the replacement (`pay_category_id = other`,
+  `hourly_rate_cents = replacement Normal rate`) and deletes the category.
+  In-use with `unassignEmployees=true`: one atomic batch sets its staff
+  `pay_category_id = NULL` retaining their last synced `hourly_rate_cents`
+  and deletes. Unused category deletes with no option (valid options accepted
+  with moved 0). Success `200 { ok: true, deletedCategoryId,
+  replacementCategoryId: number | null, moved: { employeeCount: number } }`
+  (`replacementCategoryId` is the replacement id or null for unassign/unused;
+  `employeeCount` is the number of affected staff moved/unassigned). A failed
+  batch rolls back both staff changes and deletion.
+
+**Staff API integration (pinned in `src/lib/store.ts` + e2e):**
+- Manager `GET /api/staff` and `GET /api/staff/{id}` records include existing
+  `StaffRecord` fields plus `payCategoryId: number | null` and
+  `payCategoryName: string | null`; `hourlyRateCents` is the stored profile
+  rate, kept equal to the assigned category Normal rate (including after
+  category rate edits). Uncategorized staff expose null category fields and
+  their editable individual rate.
+- `POST /api/staff` keeps its existing allow-list (no category fields accepted;
+  unknown fields `400`), creates uncategorized staff (`pay_category_id NULL`)
+  with submitted individual rate; blank last names/`Demo1234` default remain
+  unchanged.
+- `PATCH /api/staff/{id}` keeps its existing allow-list (no category fields
+  accepted). For assigned staff, omitting `hourlyRateCents` or sending the
+  current derived category Normal rate updates other fields normally and
+  preserves the category/derived rate; sending any different
+  `hourlyRateCents` rejects `409 { error }` with zero writes (validated in the
+  store so direct store updates cannot bypass). Uncategorized staff continue
+  editable rate updates/validation. `PATCH /api/profile` remains limited to
+  preferredName/phone.
+- `/api/profile` GET/PATCH omits `hourlyRateCents`, `payCategoryId` and
+  `payCategoryName` for all roles (no category/rate data); employee
+  schedule/calendar/shift responses never expose costs, rates, category
+  fields or category rate names; employee `/api/payroll/payslips` remains
+  own-only.
+
+### AC-61 `/pay-categories` UI, navigation and Staff UI
+
+**Access/RBAC/navigation:** `/pay-categories` server-protected with
+`requireManagerPage` (unauthenticated redirect `/login`, employee redirect
+`/home`); manager desktop `Primary navigation` gains link accessible name
+`Pay Categories` href `/pay-categories`; manager mobile account drawer gains
+link accessible name `Pay Categories` href `/pay-categories`; manager mobile
+topbar title for `/pay-categories` is `Pay Categories` with a `Back` link
+(>=40px). Employee desktop/mobile nav shows no Pay Categories link. Existing
+manager routes/links remain intact. No horizontal overflow at 1280px or
+390px; primary mobile controls >=40px; visible labels, focus-visible,
+accessible names, keyboard operable.
+
+**Pinned selectors/roles/labels:**
+- Root `[data-testid="pay-categories-page"]`, heading `h1` accessible name
+  `Pay Categories`.
+- List `[data-testid="pay-categories-list"]`; each visible row
+  `[data-testid="pay-category-row"][data-category-id][data-category-name]`
+  (ordered by id) containing:
+  - `[data-testid="pay-category-name"]` exact category name;
+  - visible labels `Normal`, `Sunday`, `Public holiday`;
+  - `[data-testid="pay-category-normal-rate"]` text exact `$33.05/hr`,
+    `$0.00/hr`, etc (`$<dollars>.<2 decimals>/hr`, comma thousands if any);
+  - `[data-testid="pay-category-sunday-rate"]` e.g. `$46.00/hr`;
+  - `[data-testid="pay-category-public-holiday-rate"]` e.g. `$72.00/hr`;
+  - `[data-testid="pay-category-assigned-count"]` exact text
+    `<n> assigned`;
+  - buttons accessible names `Edit <CategoryName>`,
+    `Delete <CategoryName>`, `Assign employees to <CategoryName>`.
+- Create trigger button accessible name `Add pay category`. Create/edit form
+  container `[data-testid="pay-category-form"]` with labelled inputs `Name`,
+  `Normal rate (AUD/hr)`, `Sunday rate (AUD/hr)`, `Public holiday rate
+  (AUD/hr)` (dollar strings converted to integer cents) and buttons `Save
+  category`, `Cancel`. Add form heading/title `Add pay category`; edit form
+  title `Edit pay category` (may include category name), prefilled with
+  current name and 2-decimal dollar values. Cancel closes with no request;
+  saving POST/PATCH persists and closes; success shows visible `role="status"`
+  matching `/saved|updated/i`; API/network failure shows visible
+  `role="alert"` with error/network copy, keeps form open/values and rows
+  unchanged.
+- Delete dialog uses accessible modal (`role="dialog"`, `aria-modal="true"`,
+  accessible name `Delete pay category` or `Delete <CategoryName>`; pinned
+  testid `delete-pay-category-dialog`), overlay backdrop `.hl-overlay`.
+  Contains `[data-testid="delete-affected-count"]` text `<n> assigned
+  employee`/`<n> assigned employees` (0 -> `0 assigned employees`). For in-use
+  category: labelled select `Replacement category` (placeholder option empty
+  value; each other category option value its id/name; option
+  `Leave employees unassigned` value `unassign`) and confirm button
+  accessible name `Delete category` (pinned testid
+  `confirm-delete-category`) disabled until a non-empty choice is selected.
+  For unused category (`0 assigned`) confirm is enabled with no choice needed.
+  Cancel button `Cancel`; Escape and clicking the `.hl-overlay` backdrop close
+  with zero request. Confirm sends `DELETE /api/pay-categories/{id}` with
+  `?replacementCategoryId=<id>` for a chosen replacement or
+  `?unassignEmployees=true` for `unassign` (no query for unused). Success
+  removes row, refreshes counts/list and shows `role="status"`; failure keeps
+  dialog/row and shows `role="alert"` (including last-category `409`).
+- Mass-assignment panel `[data-testid="mass-assignment-panel"]
+  [data-category-id="<id>"]` opens toggled by `Assign employees to
+  <CategoryName>`; list `[data-testid="mass-assignment-list"]` contains every
+  staff returned by `GET /api/staff` ordered by id, each row
+  `[data-testid="mass-assignment-row"][data-employee-id]` with visible
+  `[data-testid="mass-assignment-employee"]` trimmed name,
+  `[data-testid="mass-assignment-email"]` email,
+  `[data-testid="mass-assignment-current-category"]` current category name or
+  `Unassigned`, and checkbox `[data-testid="assign-employee-checkbox"]` with
+  accessible name `Assign <FullName> (<email>)`; pre-ticked iff employee
+  belongs to this category. Buttons `Save assignments` (sends one `PUT
+  /api/pay-categories/{id}/employees` with sorted checked ids) and `Cancel`
+  (closes panel, no request). Success updates counts/rows/membership, shows
+  `role="status"` matching `/saved|updated/i`, persists on reload; moving
+  between categories reassigns and updates old/new counts; unchecking saves
+  unassignment. API/network failure shows visible `role="alert"`, leaves
+  persisted list/counts/membership unchanged, keeps panel open with editable
+  selection.
+- Staff page: each staff row/card shows `[data-testid="staff-category"]`
+  with assigned category name or `Unassigned`. Edit form shows
+  `[data-testid="staff-assigned-category"]` and
+  `[data-testid="staff-rate-category-guidance"]` guidance (`controlled by
+  category` / edit category or unassign). For assigned staff the existing
+  `Hourly rate (AUD)` input (`#staff-hourly-rate`) is `disabled` and
+  `readOnly` displaying the derived Normal rate (e.g. `33.05`); saving
+  unrelated edits persists without changing category/rate. Uncategorized
+  staff keep the input enabled/editable and normal save flow; new staff are
+  created `Unassigned`.
+
+### AC-62 Schedule cost and Payroll category day rates
+
+**Pure `schedule-cost.ts` extension:** `ScheduleCostInputShift` unchanged;
+`computeScheduleCosts` accepts optional `categoryRatesByEmployeeId:
+Record<string | number, { normalRateCents, sundayRateCents,
+publicHolidayRateCents } | null | undefined>` and optional `publicHolidays:
+string[]` in addition to existing `weekStart`, `shifts`,
+`hourlyRatesByEmployeeId`. For an assigned shift whose employee has a
+non-null category entry, effective day rate = `publicHolidayRateCents` when
+the shift date is in `publicHolidays`; else `sundayRateCents` on UTC calendar
+Sunday; else `normalRateCents` (weekday and Saturday). Uncategorized/missing
+category entry uses `hourlyRatesByEmployeeId` normal rate for every day.
+Per-shift cost remains `Math.round(durationMinutes * dayRateCents / 60)`
+(positive half-up); daily = sum of shifts on date; weekly = sum of seven
+daily totals; open/null employee excluded; same returned `{ currency: "AUD",
+dailyCents, weeklyCents }` shape with all seven dates.
+
+**Schedule store/API/UI:** manager `listSchedule`/`GET /api/schedule` loads
+category rates joined from `pay_categories` and configured `public_holidays`
+dates and feeds the pure helper (draft + published assigned included, open
+excluded, week/date scope, location filter scoped, search/employeeId/areaId
+display filters ignored, costs shape unchanged, category rate edits visible on
+next load); uncategorized staff keep existing base normal-rate estimate every
+day. Employee schedule/calendar/shift responses omit `costs`, all cost/rate/
+category fields. Existing desktop `day-cost`/`weekly-cost` and mobile
+`mobile-daily-cost`/`weekly-cost` displays render API costs.
+
+**Pure `payroll.ts` extension:** `calculatePayslip` accepts optional
+`categoryRates?: { normalRateCents, sundayRateCents, publicHolidayRateCents }
+| null`. With non-null `categoryRates`, day type is resolved by
+`classifyDayType(workDate, publicHolidays)` (public holiday > Saturday >
+Sunday > weekday) and effective category day rate = `publicHolidayRateCents`
+for public holiday, `sundayRateCents` for Sunday, `normalRateCents` for
+Saturday and weekday. Ordinary/overtime minutes use existing threshold
+(default 480m). Ordinary pay = `roundHalfUpRatio(ordinaryMinutes *
+dayRateCents, 60)`; overtime pay = `roundHalfUpRatio(overtimeMinutes *
+dayRateCents * overtimeMultiplierBps, 60 * 10000)` using the settings
+overtime multiplier (default 15000 = 1.5x) and ignoring global day
+multipliers. Super/PAYG/adjustments/net rules unchanged. Uncategorized
+(`categoryRates` absent/null) keeps existing hourlyRateCents × global day
+multiplier behavior and golden outputs. `PayslipDay` object shape stays
+`{ workDate, dayType, minutes, ordinaryMinutes, overtimeMinutes,
+ordinaryPayCents, overtimePayCents }` (no added fields; legacy exact-shape
+tests remain green). Category goldens: Casual 3305/4600/7200 8h weekday =
+`26440` ($264.40) ordinary; 8h Saturday = `26440` (Normal); 8h Sunday =
+`36800` ($368.00); 8h public holiday = `57600` ($576.00); 9h weekday =
+`26440` ordinary + `4958` ($49.58) overtime (60m × 3305 × 1.5, half-up);
+Sunday/PH priority rate; custom overtime threshold/multiplier applies on top
+of category day rate. Uncategorized $30/hr regression: weekday 8h `24000`,
+weekday 9h `24000 + 4500`, Saturday 8h `30000`, Sunday 8h `36000`, PH 8h
+`60000`; existing golden tests unchanged.
+
+**Payroll store/UI/finalise:** draft previews (`getPayRunDetail`/`listPayRuns`)
+join each employee's assigned category rates and recompute current rates on
+every draft load/recalculate (no stale caching); uncategorized use existing
+multipliers. Finalisation freezes immutable payslips/snapshots; later category
+rate edits never change finalised run/payslip amounts or lines. `payslip_lines`
+ordinary/overtime rows for category-assigned employees record the effective
+day rate in `hourly_rate_cents` (e.g. 3400 weekday, 7500 PH, 4800 Sunday) and
+`day_multiplier_bps = 10000`; overtime rows also record
+`overtime_multiplier_bps = settings.overtimeMultiplierBps`; payslip
+`hourly_rate_cents` snapshots the employee's Normal rate at finalise.
+Uncategorized payslip lines keep existing hourly rate + global day multiplier
+recording. Existing CSV export, payslip views, manager/employee RBAC, draft
+delete/recalculate/finalise and claim flows remain intact.
+
+### Test inventory (mapped to ACs)
+
+New Node acceptance tests:
+- `tests/acceptance/ac-59-pay-categories-data.test.mjs` — AC-59 seed defaults
+  and unassigned/unchanged staff + idempotency; fresh bootstrap defaults/
+  unassigned/refusal/atomic rollback; provision compatibility/rates/refusal/
+  atomic rollback on a migrated production baseline.
+- `tests/acceptance/ac-59-migration-008.test.mjs` — AC-59 schema/constraints,
+  legacy fixture preservation, fresh-empty zero rows, duplicate guards/
+  pre-existing category preservation, `db.exec` vs split-statement D1 batch
+  equivalence.
+- `tests/acceptance/ac-60-pay-categories-api.test.mjs` — AC-60 route source
+  contract (RBAC/allow-lists/validation/status/shape/parameterised store),
+  store CRUD/validation/duplicate/Normal-rate sync, exact mass assignment/
+  move/unassign/idempotence/atomic rollback, delete replacement/unassign/
+  unused/in-use/last-category/validation/atomic rollback, Staff store
+  sync/rejection/unrelated edits.
+- `tests/acceptance/ac-62-category-rates.test.mjs` — AC-62 schedule-cost pure
+  category day rates/rounding/PH>SUN>Normal/uncategorized fallback; schedule
+  store DB integration/holidays/location/search/rate edits/employee privacy;
+  payroll pure Casual goldens/overtime/custom multiplier/rounding/PH
+  priority/uncategorized regression; payroll store draft recompute/finalise
+  snapshot/payslip lines/CSV list/uncategorized regression.
+- `tests/acceptance/ac-63-phase14-docs.test.mjs` — AC-63 README/runbook/AGENTS/
+  planning docs assertions, migration 008/index docs, no secrets/hashes/
+  generated DB files.
+
+New Playwright spec `e2e/37-phase14-pay-categories.spec.ts` (AC-60/61/62 UI +
+HTTP API):
+1. HTTP API contract/RBAC: unauth 401 and employee 403 `{ error }` on all
+   pay-category routes; GET defaults/order/shape; create validation exact
+   required/unknown/name/rate cases, duplicate 409, 201; PATCH partial/
+   unknown/missing/duplicate/normal-rate sync vs Sunday/PH no-sync; PUT
+   membership validation/move/unassign/reject atomically; DELETE in-use 409/
+   replacement/unassign/unused/last-category 409/conflicting/invalid with zero
+   writes and exact success shape; Staff API fields/sync/conflicting PATCH 409
+   and `/api/profile` omission of rate/category fields; employee responses
+   omit category/rate/cost.
+2. Manager desktop 1280px `/pay-categories`: nav link, page list/rates
+   formatting `$33.05/hr`/`$46.00/hr`/`$72.00/hr`/counts, create/edit
+   defaults/custom, successful status and reload persistence, API failure
+   alert retains state, mass assignment ticks/unticks/save/move between
+   categories/reload + count refresh, delete dialog in-use count/replacement/
+   leave-unassigned/disabled-until-choice/Cancel/Escape/backdrop no request,
+   last-category error surfaced `role="alert"`, accessibility roles/focus/
+   keyboard, no overflow.
+3. Manager mobile 390px `/pay-categories`: drawer link/topbar title/back,
+   list/rate formatting, create/edit/mass assign/save persistence, delete
+   choice flow, API failure alert, >=40px touch targets, no horizontal
+   overflow, keyboard/Escape.
+4. Staff UI + Schedule/Payroll integration: assigned Staff category name +
+   disabled/read-only derived rate with guidance and unrelated edit save vs
+   uncategorized editable rate; Schedule week with category-assigned shifts on
+   weekday/Sunday/PH shows `data-cents` and formatted daily/weekly costs
+   (draft+published, open excluded, location filter scoped, search ignored);
+   Payroll draft preview shows category day-rate amounts and updates after
+   category edit; finalised snapshot immutable (existing `e2e/20`–`23`
+   regression kept green); employee/unauthenticated `/pay-categories` RBAC
+   page redirects; all created fixtures cleaned up restoring defaults/unassigned
+   staff.
+
+Superseded legacy assertions updated in this acceptance commit (without
+weakening/skipping):
+- `tests/acceptance/ac-36-remote-batch.test.mjs` — expected remote migration
+  names include `008_phase14_pay_categories` and 8 migration batch requests
+  (was 7).
+- `tests/acceptance/ac-36-data-layer.test.mjs` — local migration checks
+  include 007 and 008.
+- `tests/acceptance/ac-38-bootstrap-health.test.mjs` — fresh bootstrap counts
+  include `pay_categories: 3`.
+- `e2e/05-design-shell.spec.ts` — manager desktop nav includes `Pay
+  Categories` -> `/pay-categories`; employee nav has none.
+- `e2e/06-mobile-shell.spec.ts` / `e2e/32-phase9-manager-mobile.spec.ts` —
+  manager mobile drawer/options include `Pay Categories` -> `/pay-categories`
+  (click-through loop includes it); employee drawer exclusions include
+  `/pay-categories`.
+- `e2e/01-seed-auth.spec.ts` — unauthenticated `/pay-categories` page redirect
+  and `/api/pay-categories` 401 checks.
+
+Manual validation (not automated): subjective visual review of desktop 1280px
+and manager mobile 390px Pay Categories page/list/forms/checklist/delete
+dialog styling; real handset/screen-reader walkthrough of announcements/
+focus order; post-deploy live D1 read-only verification of three default
+categories with exact rates and 24 existing staff unassigned with unchanged
+hourly rates plus live create/edit/assign/delete/Schedule cost/Payroll preview
+smoke and cleanup.

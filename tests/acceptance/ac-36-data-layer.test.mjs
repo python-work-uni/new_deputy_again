@@ -214,6 +214,8 @@ test("AC-36: local Node adapter preserves DATABASE_PATH, db:reset, deterministic
       "004_phase4_payroll",
       "005_phase5_team",
       "006_phase12_schedule_areas",
+      "007_phase13_location",
+      "008_phase14_pay_categories",
     ]) {
       assert.ok(migrations.includes(name), `local migrations table must include ${name}`);
     }

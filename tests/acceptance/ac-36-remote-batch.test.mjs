@@ -263,6 +263,7 @@ globalThis.fetch = async (url, init = {}) => {
       "005_phase5_team",
       "006_phase12_schedule_areas",
       "007_phase13_location",
+      "008_phase14_pay_categories",
     ]) {
       assert.match(
         migrate.stdout,
@@ -274,7 +275,7 @@ globalThis.fetch = async (url, init = {}) => {
     const migrateBatches = migrateRequests.filter((request) => request.kind === "batch");
     assert.equal(
       migrateBatches.length,
-      7,
+      8,
       "each pending migration must be applied with exactly one atomic batch request",
     );
     for (const batch of migrateBatches) {

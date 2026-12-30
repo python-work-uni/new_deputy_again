@@ -243,6 +243,7 @@ test("AC-42: mobile Account menu exposes role-allowed tasks (manager Preferences
     ["Profile", "/profile"],
     ["Preferences", "/preferences"],
     ["Payroll", "/payroll"],
+    ["Pay Categories", "/pay-categories"],
     ["Staff", "/staff"],
     ["Settings", "/settings"],
     ["Leave", "/leave"],
@@ -269,7 +270,7 @@ test("AC-42: mobile Account menu exposes role-allowed tasks (manager Preferences
   await expect(employeeDrawer.getByRole("link", { name: /^payroll$/i })).toBeVisible();
   await expect(
     employeeDrawer.locator(
-      'a[href="/staff"], a[href="/settings"], a[href="/leave"], a[href="/availability"], a[href="/calendar"]',
+      'a[href="/staff"], a[href="/settings"], a[href="/leave"], a[href="/availability"], a[href="/calendar"], a[href="/pay-categories"]',
     ),
   ).toHaveCount(0);
 });
@@ -283,7 +284,7 @@ test("AC-7 / AC-45: every manager and employee route loads at 390px without hori
     "/staff": '[data-testid="deputy-staff"]',
     "/settings": '[data-testid="deputy-settings"]',
   };
-  for (const route of ["/home", "/schedule", "/calendar", "/timesheets", "/team", "/payroll", "/profile", "/staff", "/settings"]) {
+  for (const route of ["/home", "/schedule", "/calendar", "/timesheets", "/team", "/payroll", "/pay-categories", "/profile", "/staff", "/settings"]) {
     await expectRouteLoads(page, route);
     if (managerDeputyRoots[route]) {
       await expect(
@@ -306,7 +307,7 @@ test("AC-7 / AC-45: every manager and employee route loads at 390px without hori
     await expectRouteLoads(page, route);
     await expectNoHorizontalOverflow(page, `mobile employee ${route}`);
   }
-  for (const route of ["/staff", "/settings"]) {
+  for (const route of ["/staff", "/settings", "/pay-categories"]) {
     const response = await page.goto(route, { waitUntil: "domcontentloaded" });
     const pathname = new URL(page.url()).pathname;
     expect(pathname !== route || response?.status() === 403 || response?.status() === 401).toBe(true);
@@ -319,7 +320,7 @@ test("AC-7 / AC-6: all routes and login have no horizontal overflow at 1280px fo
   await page.goto("/login");
   await expectNoHorizontalOverflow(page, "desktop /login");
   await signIn(page, SEED_MANAGER_EMAIL, SEED_PASSWORD);
-  for (const route of ["/home", "/schedule", "/calendar", "/timesheets", "/team", "/payroll", "/profile", "/staff", "/settings"]) {
+  for (const route of ["/home", "/schedule", "/calendar", "/timesheets", "/team", "/payroll", "/pay-categories", "/profile", "/staff", "/settings"]) {
     await expectRouteLoads(page, route);
     await expectNoHorizontalOverflow(page, `desktop manager ${route}`);
   }

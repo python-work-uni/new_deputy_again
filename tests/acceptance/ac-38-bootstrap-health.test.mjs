@@ -139,6 +139,10 @@ test("AC-38: production bootstrap creates one scrypt-hashed manager with baselin
         "bootstrap must create the six Phase 12 default areas in seed order with exact colours",
       );
 
+      const payCategoryTable = await valid
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'pay_categories'")
+        .first();
+      assert.ok(payCategoryTable, "production bootstrap requires the pay_categories table (migration 008)");
       const counts = {};
       for (const table of [
         "business",
@@ -149,6 +153,7 @@ test("AC-38: production bootstrap creates one scrypt-hashed manager with baselin
         "payroll_settings",
         "public_holidays",
         "tax_brackets",
+        "pay_categories",
         "news_posts",
         "channels",
         "conversations",
@@ -171,6 +176,7 @@ test("AC-38: production bootstrap creates one scrypt-hashed manager with baselin
         payroll_settings: 1,
         public_holidays: 11,
         tax_brackets: 5,
+        pay_categories: 3,
         news_posts: 0,
         channels: 0,
         conversations: 0,

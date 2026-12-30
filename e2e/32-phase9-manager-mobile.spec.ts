@@ -278,6 +278,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       for (const [name, href] of [
         ["Preferences", "/preferences"],
         ["Payroll", "/payroll"],
+        ["Pay Categories", "/pay-categories"],
         ["Staff", "/staff"],
         ["Settings", "/settings"],
         ["Leave", "/leave"],
@@ -296,6 +297,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       for (const [name, href] of [
         ["Preferences", "/preferences"],
         ["Payroll", "/payroll"],
+        ["Pay Categories", "/pay-categories"],
         ["Staff", "/staff"],
         ["Settings", "/settings"],
         ["Leave", "/leave"],
@@ -341,7 +343,7 @@ test.describe("Phase 9 manager mobile Deputy shell, Home and shared tabs", () =>
       ).toBeVisible();
       await expect(
         employeeDrawer.locator(
-          'a[href="/staff"], a[href="/settings"], a[href="/leave"], a[href="/availability"], a[href="/calendar"]',
+          'a[href="/staff"], a[href="/settings"], a[href="/leave"], a[href="/availability"], a[href="/calendar"], a[href="/pay-categories"]',
         ),
         "employee drawer does not expose manager-only options",
       ).toHaveCount(0);
