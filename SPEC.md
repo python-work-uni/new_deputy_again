@@ -50,8 +50,15 @@ pay-category phase (AC-59–AC-63, RYA-99, Board-clarified 2026-12-30) adds a
 manager-only **Pay Categories** page for creating/editing categories with
 Normal/Sunday/Public-holiday hourly rates, mass-assigning employees to one
 category each, and using category rates in Staff, Schedule cost and Payroll
-while preserving existing behavior for uncategorized staff. This file is
-canonical for `ROADMAP.md` and `TASKS.md`.
+while preserving existing behavior for uncategorized staff. A schedule-workflow
+phase (AC-64–AC-69, RYA-104) speeds up weekly roster building on the manager
+Schedule page with a persisted, editable Default Week Template, explicit
+one-click **Load default shifts** and **Copy previous week** actions, a
+one-click Copy/Clone on every shift card that always creates an unassigned
+draft, lighter/dashed empty-slot draft cards with direct draft delete and
+compact responsive actions, and a publish-all safeguard that prevents
+unassigned template drafts from being silently broadcast as public Open shifts.
+This file is canonical for `ROADMAP.md` and `TASKS.md`.
 
 ## Acceptance criteria
 
@@ -1255,6 +1262,320 @@ canonical for `ROADMAP.md` and `TASKS.md`.
       pre-existing staff remain unassigned with unchanged hourly rates, and
       live manager Pay Categories create/edit/assign/delete/Schedule cost/
       payroll preview flows pass and clean up temporary data.
+64. **AC-64:** Default Week Template data model, seed/bootstrap, migration 009
+    and manager-only template API (RYA-104; `ANSWERS.md` Q-018):
+    - New `week_template_slots` table: `id INTEGER PRIMARY KEY AUTOINCREMENT`,
+      `area_id INTEGER NOT NULL REFERENCES areas(id)`, `start_time TEXT NOT
+      NULL` and `end_time TEXT NOT NULL` (`HH:MM`), `break_minutes INTEGER NOT
+      NULL DEFAULT 0 CHECK (break_minutes >= 0)`, `active_days TEXT NOT NULL`
+      (canonical seven-character Monday–Sunday `'1'`/`'0'` string, at least one
+      `'1'`), `created_at TEXT NOT NULL`, `updated_at TEXT NOT NULL`, plus an
+      index on `area_id`. Each shift area (including manager-created custom
+      areas) may define zero or more template slots; each slot stores start
+      time, end time, unpaid break minutes and active days of the week
+      (Mon–Sun, supporting weekday-only, weekend-only, split-day and
+      multi-slot patterns). Template slots carry no location, employee, notes
+      or status.
+    - Fresh local seed/reset (`npm run db:reset`) and fresh production
+      bootstrap (`src/lib/bootstrap.ts`) create exactly six default slots, in
+      this order and with these exact values:
+      1. `Manager/Supervisor` — 09:00–17:00, 30 break, Mon–Fri (`1111100`)
+      2. `Retail` — 09:00–17:00, 30 break, Mon–Sun (`1111111`)
+      3. `Birthday Party` — 10:00–16:00, 0 break, Fri–Sun (`0000111`)
+      4. `Reception and 7D Cinema` — 09:00–17:00, 30 break, Mon–Sun
+         (`1111111`)
+      5. `Guest Experience` — 09:00–17:00, 30 break, Mon–Sun (`1111111`)
+      6. `7D` — 09:00–17:00, 30 break, Mon–Sun (`1111111`)
+      Seed/bootstrap remain deterministic and idempotent (no duplicate default
+      slots on repeated runs).
+    - D1-compatible forward-only migration
+      `migrations/009_phase15_week_shift_templates.sql` (no transaction
+      control, `PRAGMA`, `VACUUM`, `ATTACH` or `DETACH`) creates the table and
+      index and inserts those six default slots only when a baseline business
+      row exists and the matching baseline area row exists, guarded against an
+      existing identical slot (same area, start/end, break and active days).
+      Existing databases keep all staff, areas (including custom areas),
+      shifts, timesheets, pay categories and other data untouched; custom
+      areas receive no seeded slots. A fresh empty schema inserts zero slots
+      (seed/bootstrap own the defaults). It applies identically through
+      `db.exec` and the split-statement D1 migration batch, and re-application
+      is duplicate-safe.
+    - Area deletion compatibility (AC-52 preserved): `DELETE /api/areas/{id}`
+      removes any `week_template_slots` belonging to the deleted area in the
+      same atomic batch; when a replacement area is supplied, slots of the
+      deleted area are removed while the replacement area's slots remain
+      unchanged. Deleting an area referenced only by template slots succeeds
+      without a replacement; existing four usage-count fields and responses
+      remain unchanged.
+    - Manager-only API (401 `{ error }` unauthenticated, 403 `{ error }`
+      employee, parameterised SQL, consistent `{ error }` validation):
+      - `GET /api/week-template` returns `200 { "slots": [...] }` ordered by
+        `areaId`, `startTime`, `endTime`, `id`; each slot is `{ id, areaId,
+        areaName, areaColour, startTime, endTime, breakMinutes, activeDays }`
+        where `activeDays` is an ordered array of lowercase weekday names
+        (`"monday"`…`"sunday"`), normalized Monday–Sunday.
+      - `POST /api/week-template` accepts exactly `{ areaId, startTime,
+        endTime, breakMinutes?, activeDays }` (unknown keys `400`;
+        `breakMinutes` defaults to 0; `areaId` must reference an existing
+        area `400`; `startTime`/`endTime` valid `HH:MM`, different and span
+        <= 24h; `breakMinutes` integer >= 0 and less than span; `activeDays`
+        non-empty array of unique valid weekday names), returns `201 { "slot":
+        {...} }`.
+      - `PATCH /api/week-template/{id}` accepts any subset of the same fields
+        (unknown keys `400`, invalid id/values `400`, missing slot `404`,
+        merged validation), updates `updated_at` and returns `200 { "slot":
+        {...} }`.
+      - `DELETE /api/week-template/{id}` returns `200 { "ok": true,
+        "deletedSlotId": id }` or `404` for a missing slot.
+65. **AC-65:** Explicit Load default shifts, Copy previous week and Week
+    template manager UI (RYA-104; `ANSWERS.md` Q-018):
+    - `POST /api/schedule/load-defaults` (manager-only, exact body `{ weekStart,
+      locationId }`; unknown/invalid/unknown location/`weekStart` not a Monday
+      `400`, 401/403, `{ error }`) atomically creates unassigned `draft`
+      shifts for the viewed Monday–Sunday week at the requested location from
+      the persisted Default Week Template: for every template slot and each of
+      the seven dates whose weekday is active in that slot, a candidate shift
+      has `employeeId: null`, `status: "draft"`, that `locationId`, the slot's
+      `areaId`, the date, and the slot's `startTime`/`endTime`/`breakMinutes`
+      with `notes: ""`. A candidate is skipped when any existing shift already
+      matches the same `locationId`, `date`, `areaId`, `startTime`, `endTime`
+      and `breakMinutes` (regardless of existing employee, status or notes).
+      All remaining inserts happen in one atomic `db.batch()` with no
+      notifications; existing shifts are never modified, repeated calls do not
+      duplicate slots, and an empty template creates zero shifts. Returns `200
+      { "createdCount", "skippedCount", "shifts": [ShiftRecord...] }` (newly
+      created records). Browsing or navigating to any week never auto-creates
+      shifts; only this explicit action does.
+    - `POST /api/schedule/copy-week` (manager-only, exact body `{ weekStart,
+      locationId, mode }` with `mode` `"slots"` or `"assigned"`; unknown
+      keys/invalid values/location/weekStart `400`, 401/403) reads the previous
+      Monday–Sunday week (`weekStart − 7 days` through `weekStart − 1 day`)
+      for that location (draft and published, assigned, unassigned and open),
+      and attempts to create each as a `draft` on `date + 7 days` preserving
+      `areaId`, `locationId`, `startTime`, `endTime`, `breakMinutes` and
+      `notes`. A source shift is skipped (`skippedExistingCount`) when the
+      target location already has a shift with the same target date, area,
+      start/end and break (any employees/status/notes). In `"slots"` mode every
+      created shift has `employeeId: null`. In `"assigned"` mode the source
+      `employeeId` is kept only when the source employee exists and is active,
+      has no approved leave on the target date, and has no hard interval
+      overlap with any existing shift for that employee (any status/location)
+      or any earlier assigned copy in the same request; otherwise the copy is
+      created unassigned and reported in `unassigned` with `{ sourceShiftId,
+      date, employeeId, employeeName, reason }` where `reason` is
+      `"inactive"`, `"leave"` or `"conflict"`. Source-unassigned shifts remain
+      unassigned drafts and are not conflict entries. All inserts run in one
+      atomic `db.batch()` with no notifications and no modification of existing
+      shifts; returns `200 { "mode", "createdCount", "skippedExistingCount",
+      "created": [ShiftRecord...], "unassigned": [...] }` (empty previous week
+      returns zero counts/arrays).
+    - Manager Schedule (desktop and manager mobile) exposes a **Week template**
+      control in the toolbar (`data-testid="week-template-button"`,
+      accessible name **Week template**) and another entry inside the Manage
+      shift areas panel; both open an accessible dialog (`data-testid=
+      "week-template-dialog"`) listing the slots with area name, start–end,
+      unpaid break minutes and active days, and allowing add/edit/delete of
+      slots for any live area (including custom areas) with Monday–Sunday
+      checkboxes, validation errors in `role="alert"`, status in
+      `role="status"`, persisted CRUD across reload, Cancel/Escape/backdrop
+      no-write close, focus management, >=40px mobile targets and no
+      horizontal overflow at 1280px/390px. Employees never see the control or
+      dialog and receive 403 from template APIs.
+    - Manager toolbar exposes **Load default shifts**
+      (`data-testid="load-default-shifts-button"`) and **Copy previous week**
+      (`data-testid="copy-previous-week-button"`) at all times; when the viewed
+      week has zero shifts in the current location scope, a prominent
+      empty-week banner (`data-testid="empty-week-banner"`) is shown with both
+      actions. When `All locations` is selected, both actions use the
+      first/default location (same convention as the empty-cell Add shift
+      drag/drop), display that target location, and never create shifts for all
+      locations. Clicking **Load default shifts** immediately calls the API for
+      the viewed week/target location (no confirmation), reloads the schedule,
+      and shows a `role="status"` summary of created and skipped counts; errors
+      show `role="alert"`. Clicking **Copy previous week** opens an accessible
+      confirmation dialog (`data-testid="copy-week-dialog"`) with two radio
+      options — **Slots only (Recommended)** (default) and **Include assigned
+      staff** — a target week/location summary, confirm and Cancel; no request
+      until confirm, Cancel/Escape/backdrop sends no request, errors use
+      `role="alert"`, and success reloads showing a `role="status"` summary
+      including created/skipped counts and, in assigned mode, the list/count of
+      unassigned conflicts with their reasons. Offline mutation failures show
+      `role="alert"` and are not replayed/queued. Newly created unassigned
+      drafts keep cost at `$0.00` and employee hours unchanged.
+66. **AC-66:** One-click Copy/Clone on every shift card (RYA-104;
+    `ANSWERS.md` Q-018):
+    - Manager-only `POST /api/shifts/{id}/clone` accepts exactly `{}` (unknown
+      keys or malformed body `400`, invalid id `400`, missing source `404`,
+      401/403, `{ error }`) and atomically creates a new shift with the same
+      `date`, `areaId`, `locationId`, `startTime`, `endTime`, `breakMinutes`
+      and `notes` as the source, explicitly `employeeId: null` and `status:
+      "draft"`, regardless of whether the source is assigned/unassigned,
+      draft/published or has linked timesheet entries. It performs no employee
+      conflict validation and creates no notifications; returns `201 { "shift":
+      ShiftRecord, "warnings": [] }`. Existing `POST /api/shifts/{id}/duplicate`
+      behavior and tests remain unchanged.
+    - Every manager shift card — desktop `shift-block`, manager mobile day row
+      `mobile-shift`, and manager mobile week block `deputy-week-block` —
+      exposes a direct Copy button (`data-testid="copy-shift"`, accessible
+      name **Copy**, with a `title` tooltip) for assigned or unassigned and
+      draft or published shifts. One click calls the clone API immediately
+      without confirmation, reloads the schedule, and renders the new shift in
+      the same date/cell as an unassigned draft empty-slot card while leaving
+      the source untouched; live cost/hour counters exclude the new unassigned
+      draft. Errors surface in `role="alert"` without partial UI changes;
+      offline failures show `role="alert"` with no replay. Employees never see
+      Copy or manager actions.
+    - The optional "Copy to other days…" multi-day picker in the Edit Shift
+      dialog is deferred and not part of Phase 15.
+67. **AC-67:** Empty-slot draft distinction, one-click draft delete and compact
+    accessible cards (RYA-104; `ANSWERS.md` Q-018):
+    - Unassigned `draft` shifts (`employeeId === null && status === "draft"`)
+      are visually distinct lighter/dashed **empty slot** cards (different
+      background/border from assigned drafts, published assigned shifts and
+      published open shifts) on desktop and manager mobile day/week views, and
+      expose `data-empty-slot="true"` on `shift-block`, manager `mobile-shift`
+      and manager `deputy-week-block` (absent/false for other shifts). Existing
+      `data-status`, `data-open`, `data-shift-id`, `data-date` attributes and
+      existing "Open"/"Open Shift" text remain present, plus a visible empty
+      slot label/badge; published open shifts keep their existing open styling
+      and legend keys/counts remain intact. Employees never see draft cards.
+    - Manager schedule `GET /api/schedule` shift records include
+      `hasLinkedTimesheets: boolean` (true when at least one
+      `timesheet_entries.shift_id` references the shift); employee responses
+      remain unchanged and expose no draft/template data. Draft cards on
+      desktop and manager mobile day/week expose a direct Delete button
+      (`data-testid="delete-shift"`, accessible name **Delete**, title tooltip)
+      only when `hasLinkedTimesheets` is false; one click calls the existing
+      `DELETE /api/shifts/{id}` immediately without confirmation, removes the
+      card on success by reloading, and surfaces 409/API/network errors in
+      `role="alert"` while keeping the card. Drafts with linked timesheets do
+      not render quick Delete; published cards never render quick Delete and
+      retain the existing Edit-dialog Delete flow and linked-timesheet 409
+      protection (`DELETE` enforces manager RBAC and linked-timesheet guard
+      server-side regardless).
+    - Desktop shift cards stay tidy inside the seven-column grid without
+      vertical bloat or action-button wrapping: compact icon/action buttons
+      with `title` tooltips and explicit `aria-label`s (Copy, Assign, Delete on
+      eligible drafts, Edit), no action-row wrapping/overflow at 1280px, and
+      existing accessible names/tokens "Assign" (`assign-shift`) and "Edit"
+      preserved. Clicking a card's non-action body or Edit opens the Edit shift
+      dialog; action button clicks do not open it; existing drag-and-drop and
+      accessible Assign behavior remain intact. Manager mobile day/week cards
+      keep Copy/Assign/Delete (draft) buttons at >=40px touch targets, wrap
+      actions within the card as needed, and have zero horizontal overflow at
+      390px. All new buttons have visible focus, keyboard activation, tooltips
+      and accessible names; existing schedule toolbar, legend, dialog and
+      drag/drop behavior remains green.
+68. **AC-68:** Safeguard Publish all drafts against accidental open shifts
+    (RYA-104; `ANSWERS.md` Q-018):
+    - `POST /api/shifts/publish-all` remains manager-only (401/403) and accepts
+      `{ weekStart, locationId?, mode? }` (unknown keys `400`; invalid
+      location/weekStart/mode `400`; `{ error }` shapes) where `mode` is
+      `"assigned"`, `"assigned_and_delete_unassigned"` or `"all"`, and an
+      omitted mode defaults safely to `"assigned"`. It scopes drafts to the
+      viewed Monday–Sunday week and optional location. It returns `200 { mode,
+      published, shifts, warnings, assignedPublished, openPublished,
+      unassignedDeleted, unassignedRemaining }` (`published` total newly
+      published shifts, `shifts` published records, `warnings` array):
+      - `"assigned"`: validate and publish only assigned drafts (employeeId not
+        null) with existing timing/active-employee/conflict/pairwise checks;
+        unassigned drafts remain `draft` untouched; `assignedPublished` count,
+        `openPublished: 0`, `unassignedDeleted: 0`, `unassignedRemaining`
+        count in scope.
+      - `"assigned_and_delete_unassigned"`: validate/publish assigned drafts
+        and delete all unassigned drafts in scope; if any unassigned draft has
+        linked timesheet entries reject `409` with zero changes;
+        `unassignedDeleted` count, `unassignedRemaining: 0`; notifications only
+        for assigned employees.
+      - `"all"`: existing semantics, publishing assigned drafts and unassigned
+        drafts as published Open shifts after validation; `openPublished`
+        count, no deletes/remaining.
+      - All updates, deletes and notifications run in one atomic batch; any
+        validation failure (`400`/`409`) leaves every draft, delete and
+        notification unchanged (all-or-nothing). Omitted mode with only
+        assigned drafts matches legacy publish results; with unassigned drafts
+        it leaves them as drafts.
+    - Schedule UI: clicking **Publish all drafts** in a scope with only
+      assigned drafts (`assignedDrafts > 0`, `unassignedDrafts === 0`) calls
+      the API immediately with `mode: "assigned"` as before. When any
+      unassigned drafts exist in the viewed week/location scope, it opens an
+      accessible confirmation dialog (`data-testid="publish-all-dialog"`,
+      role dialog) showing the counts (e.g., "18 assigned drafts, 4 unassigned
+      drafts") and three radio options: (1) **Publish assigned shifts only**
+      (default/recommended; leave unassigned slots as drafts), (2) **Publish
+      assigned shifts & delete unassigned drafts**, (3) **Publish all
+      (including unassigned as Open shifts)**. Confirming sends the selected
+      mode; Cancel/Escape/backdrop closes with no request and no changes;
+      errors use `role="alert"`; success closes, reloads and shows
+      `role="status"`. Dialog is focus-managed, labelled, keyboard accessible
+      and >=40px touch targets on mobile. Employees never see the button/dialog
+      and receive 403 from the API; existing assigned-only publish-all flows
+      and tests remain green.
+69. **AC-69:** Regression, documentation, tests and release for RYA-104:
+    - New Node acceptance tests cover: migration
+      `009_phase15_week_shift_templates.sql` on a legacy 001–008 database
+      (preserves all staff/areas/custom areas/shifts/timesheets/pay categories
+      and inserts exactly the six default slots only for matching baseline
+      areas), fresh empty schema (zero rows), split-statement D1 parity,
+      duplicate-safety, schema/index exactness and forward-only policy; seed/
+      bootstrap defaults/exact fields/order and idempotency; template CRUD
+      validation/ordering/RBAC/atomicity and area-delete slot cleanup; load
+      defaults active-day/week filtering, location scope, duplicate skip,
+      repeated-call idempotency, atomic failure rollback and RBAC;
+      copy-week `slots`/`assigned` modes preserving fields including notes,
+      skipping existing exact slots, invalid/inactive/leave/conflict handling,
+      unassigned summary and atomicity/RBAC; clone-as-unassigned-draft from
+      assigned/published/draft/linked-timesheet sources, same-date field
+      preservation, 404/400/RBAC and unchanged existing duplicate behavior;
+      publish-all all modes including assigned-only, delete-unassigned,
+      publish-open, omitted safe default, counts/response, validation-failure
+      all-or-nothing and RBAC; manager `hasLinkedTimesheets` and employee
+      privacy/omission; service-worker mutation caching unchanged.
+    - New Playwright spec (for example `e2e/38-phase15-schedule-ux.spec.ts`)
+      covers desktop 1280px and manager mobile 390px: Week template dialog from
+      toolbar and Manage shift areas (list/add/edit/delete/validation/reload/
+      custom area/≥40px/no overflow); empty-week banner and Load default shifts
+      weekday filtering/repeat skip/no auto-create on week navigation; Copy
+      previous week dialog options/cancel/Escape/result/conflict summary; Copy
+      on assigned/unassigned/draft/published desktop and mobile day/week
+      creating same-date unassigned drafts; draft quick Delete, hidden for
+      published/linked, error alert; empty-slot visual attributes/classes;
+      compact desktop no-wrap/no vertical bloat, mobile ≥40px targets/no
+      horizontal overflow; card body/Edit opens Edit dialog; drag-and-drop and
+      Assign fallback preserved; publish-all assigned-only immediate vs mixed
+      dialog counts/default/three modes/Cancel/Escape/error; employee and
+      unauthenticated RBAC (UI hidden, 401/403 APIs); cost `$0.00`/hours
+      `0.00 hrs` unaffected by unassigned drafts. Superseded existing test
+      assertions/fixtures are updated without weakening or skipping; no
+      `.skip`/`.only`.
+    - Documentation is updated consistently: `SPEC.md` (AC-64–AC-69),
+      `ROADMAP.md` Phase 15, `TASKS.md` plan/evidence, `ANSWERS.md` Q-018,
+      `MAP.md`; `README.md` covers the Default Week Template defaults/editing,
+      Load default shifts behavior/dedupe/no auto-create, Copy previous week
+      modes/conflict handling, one-click clone-as-unassigned-draft, empty-slot
+      visual/draft quick delete/compact actions, publish-all safeguard modes,
+      new APIs/RBAC and migration 009; `docs/CLOUDFLARE_DEPLOYMENT.md` covers
+      migration `009_phase15_week_shift_templates.sql` (fresh-empty safety,
+      existing baseline default slot inserts, custom area preservation,
+      forward-only rollback guidance, live verification); `AGENTS.md` layout/
+      migrations notes mention `009_phase15_week_shift_templates` and the
+      schedule workflow APIs/routes; no secrets/credentials/generated DB files
+      committed.
+    - At the exact Phase 15 HEAD after implementation: `npm run db:reset`,
+      `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`,
+      `npm run gate`, `npm run test:e2e`, `npm run build:worker`,
+      `git diff --check` and `git status --short` pass; Independent Verifier
+      read-only PASS at the exact SHA writing `.pipeline/verify-<short-sha>.md`
+      and assessment-only PR-readiness PASS; at most 3 verify ⇄ fix rounds.
+      Release (merge/push verified HEAD to `main`, approved GitHub Actions
+      pipeline applying migration 009 to D1, deploy `digipark`, smoke) occurs
+      only after Independent Verifier PASS and explicit Board release approval
+      per current policy, followed by read-only D1/live verification that
+      migration 009 and the six default template slots are present with
+      existing data/profiles/areas preserved, and live manager desktop 1280px +
+      manager mobile 390px template/edit/load default shifts/copy previous
+      week/clone/draft quick delete/publish-all modes/RBAC checks pass and clean
+      up without auto-creating or auto-publishing unintended shifts.
 
 ## In scope
 
@@ -1336,6 +1657,19 @@ canonical for `ROADMAP.md` and `TASKS.md`.
   hourly rate, and category day-rate calculations in Schedule cost and
   Payroll while uncategorized staff retain existing behavior; seed/bootstrap/
   migration 008 leave existing staff unassigned.
+- Manager schedule workflow (Board-specified 2026-12-30, RYA-104,
+  `ANSWERS.md` Q-018): persisted manager-editable Default Week Template
+  (start/end/unpaid break/active Mon–Sun days per area, multiple slots per
+  area) with six seeded defaults and editable Week template dialog; explicit
+  1-click Load default shifts (never auto-populating on week navigation) and
+  Copy previous week dialog (slots-only default or include-assigned-staff with
+  conflict/unassigned summary); one-click Copy/Clone on every desktop and
+  manager-mobile shift card creating an unassigned draft on the same date;
+  lighter/dashed empty-slot styling for unassigned drafts, direct draft
+  Delete when no linked timesheet, compact accessible actions (desktop
+  no-wrap; manager mobile >=40px targets/no overflow); and publish-all
+  safeguard dialog/modes so unassigned drafts are not accidentally broadcast
+  as Open shifts.
 
 ## Out of scope
 
@@ -1390,6 +1724,14 @@ canonical for `ROADMAP.md` and `TASKS.md`.
   recalculation of finalised payslips, employee-visible pay-category
   management or pay-category data in employee schedule/profile responses,
   and auto-syncing pay categories from employment type/role.
+- Schedule workflow extras beyond RYA-104's required scope: the optional
+  Edit-dialog "Copy to other days…" multi-day picker (deferred), multiple
+  named templates or per-location/per-employee templates, template fields
+  beyond start/end/unpaid break/active weekdays (no template notes or
+  employee/status), drag-and-drop template editing, automatic shift creation
+  on browsing or loading a week, automatic draft publishing, hard-blocking
+  managers from deleting/renaming areas with template slots, recurring-series
+  shifts, or changing employee draft/open visibility rules.
 
 ## Requirements
 
@@ -1620,6 +1962,69 @@ manager mobile account drawer/menu.
   staff keep existing multiplier behavior. Finalised payslips remain immutable;
   draft previews/current schedule loads reflect edited rates. Employee
   responses never expose costs, rates, or category data.
+
+### Schedule workflow: Default Week Template, load/copy week, clone, draft pruning and publish safeguard (RYA-104)
+
+- **Template persistence (AC-64):** `week_template_slots` is the single global
+  Default Week Template store (one header-less set of slots; no named template
+  versions). Each slot belongs to one area and stores start/end time, unpaid
+  break and active weekdays; areas may have multiple slots. Seed/bootstrap and
+  `migrations/009_phase15_week_shift_templates.sql` create the exact six
+  defaults in AC-64 only on fresh baseline/existing baseline respectively,
+  preserve custom data, and leave fresh empty schemas empty. Managers manage
+  slots through manager-only `/api/week-template` CRUD and the Week template
+  dialog (toolbar + Manage shift areas); employees never access template data.
+- **Load default shifts (AC-65):** manager-only explicit
+  `POST /api/schedule/load-defaults` expands active template weekdays for the
+  viewed week and target location into unassigned `draft` shifts (`notes: ""`),
+  skipping exact existing slots, in one atomic batch, returning
+  created/skipped counts. No hooks run on week navigation/load; the action is
+  only the toolbar/banner button. When `All locations` is selected the UI uses
+  the first/default location. New unassigned drafts contribute zero cost and
+  zero assigned hours.
+- **Copy previous week (AC-65):** manager-only
+  `POST /api/schedule/copy-week` copies previous-week shifts at the target
+  location forward +7 days as drafts preserving area/location/time/break/notes,
+  skipping exact target slots, in one atomic batch. `mode: "slots"` leaves all
+  copies unassigned; `mode: "assigned"` keeps employees only when active, not
+  on approved leave at target date, and free of hard overlap with existing or
+  same-request copies, otherwise creates the draft unassigned with a structured
+  reason reported in `unassigned`. UI dialog defaults to Slots only, offers
+  Include assigned staff, confirms before any write, and summarizes results.
+- **One-click clone (AC-66):** manager-only `POST /api/shifts/{id}/clone`
+  always creates an exact same-date field copy with `employeeId: null`,
+  `status: "draft"` (no conflict error/notification); existing `/duplicate`
+  behavior stays untouched. Every desktop and manager-mobile shift card has a
+  one-click Copy action; the copy appears as an unassigned draft empty slot in
+  the same cell.
+- **Empty-slot cards and fast pruning (AC-67):** unassigned drafts use a
+  lighter/dashed empty-slot card style and `data-empty-slot="true"` plus an
+  empty-slot badge while retaining existing Open text/data attributes. Manager
+  schedule responses include `hasLinkedTimesheets`; draft cards with no linked
+  timesheet expose one-click Delete calling existing `DELETE /api/shifts/{id}`
+  (no confirmation, errors in `role="alert"`); published cards keep the
+  Edit-dialog delete flow and linked-timesheet protection. Action rows remain
+  compact/no-wrap on desktop; manager mobile uses >=40px targets and has no
+  horizontal overflow at 390px; all actions have tooltips, aria-labels,
+  keyboard activation and focus-visible styles. Clicking desktop card body or
+  Edit opens the Edit dialog.
+- **Publish-all safeguard (AC-68):** `POST /api/shifts/publish-all` supports
+  `mode` `"assigned"` (default/safe when omitted), `"assigned_and_delete_unassigned"`
+  and `"all"`, all atomic and validated all-or-nothing with counts in the
+  response. UI publishes immediately only when the scope has no unassigned
+  drafts; otherwise an accessible dialog shows assigned/unassigned counts and
+  three radio options defaulting to Publish assigned shifts only, with
+  Cancel/Escape no-op. Unassigned published drafts in `"all"` become Open
+  shifts via existing semantics; notifications only for assigned employees.
+- **Security/compatibility/regression:** all new routes are manager-only
+  server-side (401/403 JSON `{ error }`), parameterised SQL, async SQL +
+  `batch()` atomic writes, D1-compatible forward-only migration 009, no
+  Node-only modules on the Worker path; new mutation endpoints are not cached
+  or queued by the service worker and offline failures show `role="alert"`
+  without replay. Existing desktop drag-and-drop assignment, overwrite
+  confirm, Assign fallback, hours/cost counters, dialog/publish/delete flows
+  and cumulative AC-1–AC-63 tests remain green (superseded assertions updated
+  without weakening/skipping).
 
 ### Messaging and news
 

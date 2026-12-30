@@ -1,6 +1,6 @@
 # Project roadmap
 
-Canonical acceptance criteria live in [SPEC.md](SPEC.md) (`AC-1`–`AC-58`).
+Canonical acceptance criteria live in [SPEC.md](SPEC.md) (`AC-1`–`AC-69`).
 Phases are ordered so each has a demonstrable outcome and its own single phase
 branch (`factory/phase-N-<slug>`). Each phase is executed only after the
 previous phase reaches a verified `PASS`, with the per-phase Acceptance →
@@ -23,7 +23,14 @@ desktop drag-and-drop assignment plus accessible fallback. Phase 13 (RYA-95,
 Board-clarified 2026-12-28) adds the per-employee current-week assigned-hours
 counter to that desktop employee strip and consolidates the baseline/production
 location to a single `Digipark Sydney` location with manager-addable locations
-retained.
+retained. Phase 14 (RYA-99, Board-clarified 2026-12-30) adds manager-only Pay
+Categories with default/editable Normal/Sunday/Public-holiday rates, mass
+employee assignment and category-driven Schedule cost/Payroll. Phase 15
+(RYA-104, Board-specified 2026-12-30, Zone 1 awaiting approval) speeds up
+weekly roster building with a persisted Default Week Template, explicit Load
+default shifts and Copy previous week actions, one-click clone-as-unassigned-
+draft on every shift card, empty-slot draft styling/quick delete/compact
+actions, and a publish-all safeguard against accidental Open shifts.
 
 ## Phase 1: Foundation, authentication, staff/HR and design shell
 
@@ -1466,3 +1473,212 @@ AC-59, AC-60, AC-61, AC-62, AC-63; cumulative regression of AC-1–AC-58.
   manager mobile 390px `/pay-categories` create/edit/mass-assign/delete
   cleanup, Schedule Sunday/public-holiday cost and draft payroll preview
   checks at `https://digipark.digipark.workers.dev`.
+
+## Phase 15: Schedule UX — Default Week Template, copy previous week, one-click clone, draft pruning and publish-all safeguard (RYA-104)
+
+**Status:** PLANNED — Zone 1 planning complete, awaiting Board approval of
+`SPEC.md` AC-64–AC-69 and this Phase 15 plan (interaction pending; no Zone 2
+sub-issues created, no implementation code touched). Planning defaults pinned
+in `ANSWERS.md` Q-018 from the Board's RYA-104 request.
+
+**Branch:** `factory/phase-15-schedule-ux` (from `main` `387b2e3`, which
+includes the released Phase 14 completion record and migration 008; planning
+commit on this branch, not pushed)
+
+### Outcome
+
+Managers build weekly rosters much faster on the Schedule page (desktop
+1280px and manager mobile 390px): maintain a persisted, editable Default Week
+Template of standard shift slots per area (start/end, unpaid break, active
+Mon–Sun days, multiple slots per area); load those slots into the viewed week
+for the active location with one click only when explicitly requested; copy
+the previous week's shifts forward either as unassigned drafts (default) or
+with valid assigned staff; clone any shift into an unassigned draft in the same
+cell with one click; scan lighter/dashed empty-slot drafts, delete unwanted
+drafts in one click and keep cards compact and accessible; and publish drafts
+safely with an explicit three-option dialog whenever unassigned template drafts
+exist so leftover slots are not accidentally broadcast as public Open shifts.
+Existing drag-and-drop assignment, hours/cost counters, dialogs, RBAC, offline
+behavior and cumulative AC-1–AC-63 remain green.
+
+### Included work
+
+- **Data model, defaults, seed/bootstrap, migration 009 and template API
+  (AC-64):** add D1-compatible forward-only
+  `migrations/009_phase15_week_shift_templates.sql` creating
+  `week_template_slots` (`id`, `area_id REFERENCES areas(id)`,
+  `start_time`, `end_time`, `break_minutes CHECK >= 0`, canonical Mon–Sun
+  `active_days` 7-char `'1'/'0'`, timestamps, `area_id` index).
+  Seed (`db:reset`) and fresh bootstrap create exactly six editable defaults:
+  Manager/Supervisor 09:00–17:00 break 30 Mon–Fri; Retail, Reception and 7D
+  Cinema, Guest Experience and 7D each 09:00–17:00 break 30 Mon–Sun; Birthday
+  Party 10:00–16:00 break 0 Fri–Sun. Migration inserts the six defaults only
+  on an existing baseline (business + matching baseline area present,
+  duplicate-guarded; zero rows on fresh empty schema), preserves all custom
+  areas/staff/shifts/timesheets/pay categories, works through `db.exec` and
+  split-statement D1 batch. Manager-only `/api/week-template` GET/POST and
+  `/api/week-template/{id}` PATCH/DELETE with validation (`400`), missing
+  `404`, RBAC `401/403`, ordered `activeDays` weekday arrays, `{ error }`
+  shapes, parameterised SQL. Area deletion atomically removes the deleted
+  area's template slots without changing existing usage-count shapes;
+  deleting an area with only template slots succeeds.
+- **Load default shifts and Copy previous week APIs (AC-65):** manager-only
+  `POST /api/schedule/load-defaults` expands template active weekdays for the
+  viewed Monday–Sunday week and requested location into unassigned `draft`
+  shifts (`notes: ""`), skipping candidates matched by existing
+  location/date/area/start/end/break, in one atomic `batch()` with no
+  notifications; returns `{ createdCount, skippedCount, shifts }`; repeated
+  calls do not duplicate; no auto-create on week navigation. Manager-only
+  `POST /api/schedule/copy-week` (`mode: "slots" | "assigned"`) copies previous
+  week shifts at the target location +7 days as drafts preserving
+  area/location/time/break/notes, skipping exact target slots, in one atomic
+  batch; `slots` leaves all unassigned; `assigned` keeps employees only when
+  active, not on approved leave at target date and free of hard conflicts
+  against existing shifts or earlier copies, otherwise creates the draft
+  unassigned and reports `{ sourceShiftId, date, employeeId, employeeName,
+  reason }`; returns created/skipped/created records/unassigned summary.
+- **Schedule template/load/copy UI (AC-65):** manager desktop/mobile toolbar
+  **Week template** button plus entry in Manage shift areas open an accessible
+  Week template dialog listing slots (area, times, break, active days) with
+  add/edit/delete for any live area, Mon–Sun checkboxes, `role="alert"`/
+  `role="status"`, reload persistence, Escape/Cancel no-write, focus
+  management, >=40px mobile targets and no overflow at 1280px/390px. Toolbar
+  **Load default shifts** (1-click API + status summary) and **Copy previous
+  week** (confirmation dialog with Slots only recommended default vs Include
+  assigned staff, target week/location summary, no request until confirm,
+  Escape/Cancel no-op, post-copy summary incl. conflict reasons) plus a
+  prominent empty-week banner with both actions when the viewed location scope
+  has zero shifts. `All locations` uses the first/default location and shows
+  the target; unassigned drafts keep $0.00 and 0.00 hrs. Employees never see
+  actions/templates; offline errors use `role="alert"` with no replay.
+- **One-click clone and draft pruning/compact cards (AC-66, AC-67):**
+  manager-only `POST /api/shifts/{id}/clone` exact-body `{}` creates an
+  unassigned `draft` copy with same date/area/location/start/end/break/notes
+  regardless of source assignment/status/linked timesheets, returning `201
+  { shift, warnings: [] }`; existing `/duplicate` untouched. Every desktop
+  `shift-block` and manager-mobile `mobile-shift`/`deputy-week-block` gets a
+  Copy button (`data-testid="copy-shift"`, accessible name Copy, tooltip)
+  calling clone immediately and rendering the same-cell unassigned draft.
+  Unassigned drafts use lighter/dashed empty-slot styling, `data-empty-slot=
+  "true"` and visible empty-slot label/badge while preserving existing Open
+  text/attributes. Manager schedule responses add `hasLinkedTimesheets`;
+  draft cards without linked timesheets get one-click Delete
+  (`data-testid="delete-shift"`, accessible name Delete) calling existing
+  DELETE with error alert and no confirmation; published/linked cards retain
+  Edit-dialog delete + 409 guard. Compact no-wrap icon/action buttons with
+  tooltips/aria-labels (Copy, Assign, Delete on eligible drafts, Edit;
+  existing Assign/Edit names and `assign-shift` preserved); desktop card body
+  or Edit opens Edit dialog; mobile >=40px targets and zero horizontal
+  overflow at 390px; focus-visible/keyboard support. Optional Copy to other
+  days picker deferred/out of scope.
+- **Publish-all safeguard (AC-68):** extend manager-only
+  `POST /api/shifts/publish-all` with optional `mode`: `assigned` (safe
+  default when omitted), `assigned_and_delete_unassigned`, `all`; response
+  `{ mode, published, shifts, warnings, assignedPublished, openPublished,
+  unassignedDeleted, unassignedRemaining }`. Assigned-only publishes assigned
+  drafts and leaves unassigned drafts; assigned+delete removes unassigned
+  drafts (409 if linked timesheets) and publishes assigned; all publishes
+  assigned plus open shifts; all updates/deletes/notifications atomic and
+  validation failures 400/409 leave zero changes. UI publishes immediately
+  only when no unassigned drafts exist; otherwise accessible
+  `publish-all-dialog` shows "N assigned drafts, M unassigned drafts" and
+  three radio options defaulting to Publish assigned shifts only, Cancel/
+  Escape no-op, alert/status feedback, existing assigned-only flow unchanged.
+- **Tests, docs, full gate, independent verification and release (AC-69):**
+  new Node acceptance tests for migration 009 matrix (legacy/fresh/split/
+  idempotent/custom data), seed/bootstrap, template CRUD/validation/RBAC/area
+  delete cleanup, load-defaults atomicity/weekdays/location/dedupe, copy-week
+  modes/conflicts/skip/atomicity, clone-as-unassigned-draft, publish-all modes
+  and failure rollback, `hasLinkedTimesheets`/employee privacy and unchanged
+  service-worker mutation behavior; new Playwright spec
+  `e2e/38-phase15-schedule-ux.spec.ts` at desktop 1280px and manager mobile
+  390px covering all UI flows/RBAC/visual/compact/touch/no-overflow and
+  regression; update superseded assertions without weakening/skipping (no
+  `.skip`/`.only`). Update README (template/load/copy/clone/draft actions/
+  publish modes/APIs/migration 009), docs/CLOUDFLARE_DEPLOYMENT.md (migration
+  009 behavior/fresh-empty/baseline defaults/custom areas/forward-only
+  rollback/live verification), AGENTS.md layout/migrations notes, planning
+  docs status only after Independent Verifier PASS; no secrets/generated DB.
+  Exact HEAD checks: `npm run db:reset`, lint, typecheck, `npm test`, build,
+  `npm run gate`, `npm run test:e2e`, `npm run build:worker`, `git diff
+  --check`, `git status --short`; Independent Verifier PASS + assessment-only
+  PR-readiness PASS; max 3 verify ⇄ fix rounds; release only after explicit
+  Board release approval (push/merge, CI migration 009, deploy `digipark`,
+  smoke, read-only D1/live verification and cleanup).
+
+### Acceptance criteria covered
+
+AC-64, AC-65, AC-66, AC-67, AC-68, AC-69; cumulative regression of AC-1–AC-63.
+
+### Dependencies and risks
+
+- `main` is at released Phase 14 completion record `387b2e3` (verified
+  implementation `13fdbc1`; migrations 001–008 applied in production D1; 24
+  provisioned profiles, 1 baseline location `Digipark Sydney`, 6 default
+  areas, 3 default pay categories, 0 shifts/timesheets/clock sessions).
+  Migration 009 adds a new table/index and default slots only for matching
+  baseline areas when the business row exists; fresh seed/bootstrap create
+  defaults independently; custom areas and all existing data remain
+  untouched.
+- Schedule UI/state and API shape compatibility: adding toolbar/actions/card
+  controls and `hasLinkedTimesheets` must not break existing selectors
+  (`shift-block`, `mobile-shift`, `deputy-week-block`, `assign-shift`,
+  accessible names Edit/Assign, legend keys, drag/drop, cost/hours counts) or
+  existing E2E flows. Existing tests that assert exact action counts/layout or
+  publish-all direct behavior may need superseded updates without weakening.
+- Publish-all transactional safety: pairwise conflict validation, notifications
+  and deletes must stay in one atomic batch; any validation error must leave
+  all drafts/statuses/notifications unchanged. Unassigned drafts must never be
+  published as Open shifts except under explicit `mode: "all"` from the
+  dialog/API.
+- Copy-week semantics: skip exact target slots to avoid duplicates, use target
+  location only, preserve notes/times/break/area, mark all new shifts draft,
+  and leave employees unassigned when inactive/on approved leave/hard
+  conflict; no notifications or modifications to source/existing shifts.
+- New routes must remain D1/Worker compatible (async SQL + `batch()`, no
+  `node:sqlite`/`node:fs` on Worker path), parameterised SQL, consistent
+  `{ error }` JSON, manager-only RBAC, and no schema changes requiring SQLite-
+  only syntax. Service worker caches only existing schedule/calendar/timesheets
+  GETs; new write endpoints are not cached/queued and offline errors surface
+  via `role="alert"` with no replay.
+- Optional multi-day copy picker is deferred; if Board wants it, scope it
+  before Zone 2 rather than expanding silently. Release remains gated by
+  Independent Verifier PASS and explicit Board approval.
+
+### Exit criteria
+
+- AC-64–AC-69 satisfied: migration 009/seed/bootstrap defaults exact and
+  forward-only D1-compatible; template CRUD manager-only with validation/
+  atomic area-delete cleanup; Load default shifts and Copy previous week
+  atomic, deduped, location-scoped and no auto-create on navigation; one-click
+  Clone creates unassigned same-date drafts; empty-slot styling/attribute,
+  direct draft Delete with linked-timesheet protection, compact actions and
+  mobile accessibility/no-overflow; publish-all modes/dialog safeguard counts
+  and atomicity; new Node/Playwright tests and docs; cumulative AC-1–AC-63
+  regression green without weakened/skipped tests.
+- At exact Phase 15 HEAD: `npm run db:reset`, `npm run lint`,
+  `npm run typecheck`, `npm test`, `npm run build`, `npm run gate`,
+  `npm run test:e2e`, `npm run build:worker`, `git diff --check` and
+  `git status --short` pass; Independent Verifier PASS and assessment-only
+  PR-readiness PASS; at most 3 verify ⇄ fix rounds.
+- After explicit Board release approval: verified HEAD merged/pushed to
+  `main`, GitHub Actions deploy run green (gate → remote D1 migration 009 →
+  Worker build/deploy `digipark` → `smoke:live`), read-only D1 verification
+  confirms migration 009 and the six default template slots with existing
+  staff/areas/data preserved, and live desktop 1280px + manager mobile 390px
+  template/load/copy/clone/draft delete/publish-all (+ RBAC) smoke checks pass
+  and clean up restoring baseline data.
+
+### Validation
+
+- Automated: `npm run db:reset`; `npm run lint`; `npm run typecheck`;
+  `npm test`; `npm run build`; `npm run gate`; `npm run test:e2e`;
+  `npm run build:worker`; `git diff --check`; `git status --short`; targeted
+  Phase 15 Node/Playwright specs; D1 migration probe for migration 009 via
+  local/split-statement path; remote D1 migration only during approved release.
+- Manual/post-release: read-only production D1 verification of
+  `week_template_slots` (six default slots exact, custom data intact,
+  migrations 001–009); live manager desktop 1280px and manager mobile 390px
+  Week template edit, Load default shifts, Copy previous week both modes,
+  one-click Copy/draft Delete, publish-all dialog modes and RBAC/cleanup at
+  `https://digipark.digipark.workers.dev`.

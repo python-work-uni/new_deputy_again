@@ -587,3 +587,96 @@ mass-assignment checklist; category day rates in Schedule cost and Payroll
 Node/Playwright tests and docs without weakening coverage; release/deploy/
 migrate production D1 only after Independent Verifier PASS and explicit Board
 release approval.
+
+## Q-018: Schedule page week templates, copy previous week, one-click clone, draft pruning and publish safeguard (RYA-104)
+
+**Answer (Board request 2026-12-30 + Factory Lead pinned planning defaults
+for Zone 1 approval):**
+
+- **Template storage and defaults:** one global persisted Default Week
+  Template stored in `week_template_slots` (per-area rows with
+  `start_time`/`end_time`/`break_minutes`/`active_days` Mon–Sun; multiple
+  slots per area; no template notes/location/status). Seed/bootstrap and D1
+  migration `009_phase15_week_shift_templates.sql` create six editable default
+  slots: Manager/Supervisor 09:00–17:00 break 30 Mon–Fri; Retail 09:00–17:00
+  break 30 Mon–Sun; Birthday Party 10:00–16:00 break 0 Fri–Sun; Reception and
+  7D Cinema, Guest Experience and 7D each 09:00–17:00 break 30 Mon–Sun.
+  Existing custom areas/data are preserved and receive no seeded slots; fresh
+  empty schemas insert no rows.
+- **Template API/UI:** manager-only `/api/week-template` GET/POST and
+  `/api/week-template/{id}` PATCH/DELETE (`activeDays` weekday-name arrays;
+  validation `400`, missing `404`, RBAC `401/403`, `{ error }`). Week template
+  dialog reachable from the manager Schedule toolbar and Manage shift areas
+  panel on desktop and manager mobile.
+- **Load default shifts:** explicit manager-only
+  `POST /api/schedule/load-defaults` (`{ weekStart, locationId }`) creating
+  unassigned draft shifts (`notes: ""`) for active weekdays at the target
+  location, skipping slots already matched by date+area+time+break, atomic
+  batch, 200 created/skipped counts; no shifts are auto-created by week
+  navigation. UI uses the active location, or the first/default location when
+  `All locations` is selected; toolbar button always visible plus empty-week
+  banner when the viewed scope has no shifts.
+- **Copy previous week:** manager-only `POST /api/schedule/copy-week`
+  (`{ weekStart, locationId, mode: "slots" | "assigned" }`) copies the
+  previous week at the target location +7 days as drafts preserving fields and
+  notes, skipping target exact slots. `slots` (default/recommended) copies all
+  unassigned; `assigned` retains an employee only if active, not on approved
+  leave at the target date and free of hard conflicts with existing or
+  same-request copies, otherwise leaves the copy unassigned and reports the
+  reason. Confirm dialog before any write; summary status after.
+- **One-click clone:** manager-only `POST /api/shifts/{id}/clone` copies same
+  date/area/location/time/break/notes as an unassigned `draft`
+  (`employeeId: null`, `status: "draft"`) without conflict/notification,
+  regardless of source assignment/status/linked timesheets. Every desktop and
+  manager-mobile shift card has one-click Copy; optional "Copy to other
+  days…" picker is deferred/out of scope for this phase.
+- **Draft cards and pruning:** unassigned drafts are lighter/dashed empty-slot
+  cards with `data-empty-slot="true"` and badge while retaining existing
+  Open text/attributes. Manager schedule responses include
+  `hasLinkedTimesheets`; draft cards with no linked timesheet expose one-click
+  Delete calling existing DELETE; published cards keep Edit-dialog delete
+  protection. Compact no-wrap desktop actions; manager mobile actions are
+  >=40px targets with no horizontal overflow at 390px; card body/Edit opens
+  Edit dialog on desktop.
+- **Publish-all safeguard:** `POST /api/shifts/publish-all` gets `mode`
+  `"assigned"` (safe default when omitted), `"assigned_and_delete_unassigned"`
+  and `"all"`, atomic all-or-nothing with count fields. UI publishes
+  immediately only when no unassigned drafts exist; otherwise opens a
+  confirmation dialog showing assigned/unassigned counts with three radio
+  options defaulting to Publish assigned shifts only, plus Cancel/Escape
+  no-op. Unassigned drafts only become public Open shifts under explicit
+  `"all"`.
+- **Location scope/atomicity/security:** all new APIs are manager-only
+  server-side (`401`/`403`, `{ error }`), parameterised SQL, async SQL
+  `batch()` atomic writes, D1-compatible forward-only migration 009, no
+  Node-only modules on the Worker path; service worker does not cache/queue
+  new mutations and offline failures show `role="alert"` with no replay.
+  Existing AC-1–AC-63 behavior/tests remain green, with superseded assertions
+  updated without weakening/skipping.
+
+**Rationale:** The Board's RYA-104 request specifies the required workflow and
+constraints but leaves the exact seeded template values, API shapes, duplicate/
+conflict handling and optional picker to planning. These defaults follow
+existing repository conventions (Monday-first week bounds, active-location/
+first-location fallback for `All locations`, async SQL batch atomicity,
+manager-only `{ error }` routes, accessible Modal/dialog patterns, and
+existing shift-time validation). They are recorded as proposed decisions for
+explicit Board sign-off at the Zone 1 gate before any Zone 2 work starts.
+
+**Evidence:** RYA-104 issue description (2026-12-30); `SPEC.md` AC-64–AC-69;
+existing code patterns in `src/lib/schedule-store.ts`, `src/lib/rostering.ts`,
+`src/lib/store.ts`, `src/lib/seed.ts`, `src/lib/bootstrap.ts`,
+`src/migrations/008_phase14_pay_categories.sql` and
+`src/components/ScheduleClient.tsx` / `Modal.tsx` / `ShiftDialog.tsx`.
+
+**Consequences:** Implement Phase 15 (AC-64–AC-69) on branch
+`factory/phase-15-schedule-ux` from `main` `387b2e3`: add
+`migrations/009_phase15_week_shift_templates.sql`, template/load/copy/clone
+manager APIs and Schedule UI/dialogs, empty-slot/draft actions, publish-all
+modes/dialog, Node/Playwright coverage and docs; verification/release behind
+Independent Verifier PASS and explicit Board release approval.
+
+**Revisit when:** Board rejects or changes any pinned default/API/UI behavior
+at Zone 1 approval, or a later schedule requirement introduces named/
+location-specific templates, template notes, or the optional multi-day copy
+picker.
